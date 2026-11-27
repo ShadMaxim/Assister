@@ -1,7 +1,9 @@
 pluginManagement {
+    includeBuild("build-logic")
     repositories {
         gradlePluginPortal()
         mavenCentral()
+        google()
     }
 }
 
@@ -14,5 +16,24 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Assister"
-include(":composeApp")
+
+include(":apps:desktop")
+
+include(":shared:core:coroutines")
+include(":shared:core:decompose")
+include(":shared:core:di")
+include(":shared:core:time")
 include(":shared:core:ui")
+
+include(":shared:domain:api")
+include(":shared:domain:impl")
+
+include(":shared:data:prototype")
+
+include(":shared:feature:root:api")
+include(":shared:feature:root:impl")
+include(":shared:feature:root:ui")
+
+include(":shared:feature:board:api")
+include(":shared:feature:board:impl")
+include(":shared:feature:board:ui")

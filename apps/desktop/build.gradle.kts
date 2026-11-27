@@ -1,0 +1,51 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
+plugins {
+    alias(libs.plugins.assister.kmp.compose)
+    alias(libs.plugins.assister.metro)
+}
+
+kotlin {
+    sourceSets {
+        named("desktopMain") {
+            dependencies {
+                implementation(compose.desktop.currentOs)
+                runtimeOnly(libs.coroutines.swing)
+                implementation(libs.decompose)
+                implementation(libs.decompose.compose)
+
+                implementation(project(":shared:core:coroutines"))
+                implementation(project(":shared:core:decompose"))
+                implementation(project(":shared:core:di"))
+                implementation(project(":shared:core:time"))
+                implementation(project(":shared:core:ui"))
+                implementation(project(":shared:domain:api"))
+                implementation(project(":shared:domain:impl"))
+                implementation(project(":shared:data:prototype"))
+                implementation(project(":shared:feature:root:api"))
+                implementation(project(":shared:feature:root:impl"))
+                implementation(project(":shared:feature:root:ui"))
+                implementation(project(":shared:feature:board:api"))
+                implementation(project(":shared:feature:board:impl"))
+                implementation(project(":shared:feature:board:ui"))
+            }
+        }
+    }
+}
+
+compose.desktop {
+    application {
+        from(kotlin.targets["desktop"])
+        mainClass = "app.assister.desktop.MainKt"
+
+        nativeDistributions {
+            targetFormats(TargetFormat.Dmg)
+            packageName = "Assister"
+            packageVersion = "1.0.0"
+
+            macOS {
+                bundleID = "app.assister.desktop"
+            }
+        }
+    }
+}

@@ -1,0 +1,15 @@
+plugins {
+    alias(libs.plugins.assister.feature.ui)
+}
+
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project(":shared:feature:board:api"))
+        }
+    }
+}
+
+tasks.withType<Test>().configureEach {
+    systemProperty("assister.renderDir", layout.buildDirectory.dir("screen-preview").get().asFile.absolutePath)
+}

@@ -141,6 +141,9 @@ class TokensSyncTest {
             "android.chip" to AssisterSizes.Android.chip,
             "android.button" to AssisterSizes.Android.button,
             "android.checkbox" to AssisterSizes.Android.checkbox,
+            "stroke.hairline" to AssisterSizes.Stroke.hairline,
+            "stroke.control" to AssisterSizes.Stroke.control,
+            "stroke.progress" to AssisterSizes.Stroke.progress,
         ),
     )
 

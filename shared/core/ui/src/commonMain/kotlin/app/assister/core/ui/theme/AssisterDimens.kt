@@ -36,6 +36,13 @@ object AssisterSizes {
         val button = 48.dp
         val checkbox = 18.dp
     }
+
+    /** Толщина линий: разделители и рамки, рамка чекбокса, полоса прогресса. */
+    object Stroke {
+        val hairline = 1.dp
+        val control = 1.5.dp
+        val progress = 2.dp
+    }
 }
 
 @Immutable

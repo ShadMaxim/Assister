@@ -1,13 +1,8 @@
 plugins {
-    alias(libs.plugins.kotlin.multiplatform)
-    alias(libs.plugins.compose.multiplatform)
-    alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.assister.kmp.compose)
 }
 
 kotlin {
-    jvm("desktop")
-    jvmToolchain(21)
-
     sourceSets {
         commonMain.dependencies {
             api(libs.compose.foundation)
@@ -19,9 +14,7 @@ kotlin {
 
         named("desktopTest") {
             dependencies {
-                implementation(kotlin("test"))
                 implementation(libs.kotlinx.serialization.json)
-                implementation(compose.desktop.currentOs)
             }
         }
     }

@@ -1,0 +1,78 @@
+# Assister — инструкции для агентов
+
+Приложение для недельного планирования на Kotlin Multiplatform и Compose Multiplatform. Сейчас собирается для macOS (desktop JVM); Android и Windows — следующие этапы.
+
+Источники правды:
+
+- `PRODUCT_SPEC.md` — поведение продукта, правила закрытия недели, этапы.
+- `design/DESIGN.md` и `design/tokens.json` — интерфейс и токены темы.
+- `docs/` — результаты технических проверок этапа 0.
+
+## Команды
+
+Нужен JDK 21.
+
+```sh
+export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
+./gradlew :apps:desktop:run                      # запустить приложение
+./gradlew desktopTest                            # все тесты
+./gradlew compileKotlinDesktop                   # собрать все модули
+./gradlew :apps:desktop:createDistributable      # собрать .app
+```
+
+Об успехе сборки суди по строке `BUILD SUCCESSFUL` или `BUILD FAILED`, а не по коду выхода конвейера с `| tail`.
+
+## Модули
+
+```text
+build-logic/                    convention plugins (included build)
+apps/desktop/                   точка входа macOS: окно, граф Metro, жизненный цикл Decompose
+shared/core/coroutines/         AppDispatchers
+shared/core/decompose/          componentScope, Store → StateFlow UI-состояния, labels
+shared/core/di/                 общая StoreFactory MVIKotlin
+shared/core/time/               Clock и часовой пояс аккаунта
+shared/core/ui/                 тема AssisterTheme, шрифты, общие компоненты
+shared/domain/api/              модели, контракты репозиториев и use case
+shared/domain/impl/             use case и календарь недель
+shared/data/prototype/          BoardRepository поверх базы прототипа (SQLite JDBC, только desktop)
+shared/feature/root/{api,impl,ui}   корень навигации (ChildStack)
+shared/feature/board/{api,impl,ui}  доска проекта
+```
+
+Новый модуль — каталог с `build.gradle.kts` и строка `include(...)` в `settings.gradle.kts`. Модуль применяет один convention plugin по слою:
+
+| Плагин | Для чего |
+| --- | --- |
+| `assister.kmp.library` | общий KMP-модуль без Compose |
+| `assister.kmp.compose` | KMP-модуль с Compose |
+| `assister.metro` | добавить к модулю с аннотациями Metro |
+| `assister.feature.api` | `feature/<name>/api` |
+| `assister.feature.impl` | `feature/<name>/impl` (уже включает Metro, MVIKotlin, Decompose, core и domain api) |
+| `assister.feature.ui` | `feature/<name>/ui` (уже включает Compose, Decompose, `shared:core:ui`) |
+
+Версии библиотек — только в `gradle/libs.versions.toml`.
+
+## Устройство фичи
+
+- `api` — интерфейс `XxxComponent` с `uiState: StateFlow<XxxUiState>`, `onIntent(...)` и `fun interface Factory`; `@Immutable` UI-состояние со списками `ImmutableList`; интенты. Никаких реализаций и доменных типов в контракте.
+- `impl` — `DefaultXxxComponent` (`@AssistedInject`, фабрика `@AssistedFactory` с `@ContributesBinding(AppScope::class)`), MVIKotlin Store в `store/` (`Intent → Executor → Message → Reducer → State`, `State.Initial`), маппер `State → UiState` в `mapper/`. Store вызывает use case, не репозиторий.
+- `ui` — `XxxContent(component, modifier)` собирает `uiState` и передаёт интенты. Внутренний `XxxScreen(state, onIntent)` рендерится в тестах.
+- Новый раздел подключается в `RootComponent` отдельным `Child` и в `RootContent`.
+- Образец — фича `board`. Если в Assister нет ответа, как что-то сделать, образцом служит проект android-native (подробности — в скиле `dev-assister`).
+
+## Правила
+
+- `api` и `ui` не зависят от `impl`: convention plugins роняют сборку при такой зависимости.
+- Репозиторий внедряется только в use case. Компоненты и сторы получают use case.
+- В интерфейсе только токены `AssisterTheme`, `AssisterSpacing`, `AssisterSizes`, `AssisterRadius`. Нет нужного значения — добавь токен в `design/tokens.json` и в `shared/core/ui`; `TokensSyncTest` проверит, что они совпадают.
+- Время и часовой пояс — только через `Clock` и `AccountTimeZoneProvider`. Граница недели — понедельник 00:00 по поясу аккаунта (`WeekCalendar`).
+- Данные экрана хранятся в Store. Текст в поле ввода до отправки может жить в локальном состоянии Compose.
+- Корутины — в `componentScope` компонента или `scope` экзекьютора, диспетчеры — через `AppDispatchers`.
+- Реальная база прототипа — `~/Library/Application Support/Assister/assister.db`. Тесты работают с временными файлами; в проверках эту базу не меняй.
+- Room, синхронизация, речь и Android-цель ещё не подключены: открытые решения этапа 0 перечислены в `PRODUCT_SPEC.md`, без решения пользователя их не выбирай.
+
+## Проверка
+
+- `./gradlew desktopTest` — юнит-тесты, сверка токенов и рендер экранов без окна.
+- Снимки рендера: `shared/core/ui/build/theme-preview/` и `shared/feature/board/ui/build/screen-preview/`. Снимок экрана запущенного приложения может быть недоступен без разрешения на запись экрана, поэтому внешний вид проверяется по этим PNG.
+- На машине могут работать другие экземпляры приложения: свой процесс определяй по запущенной задаче Gradle, а не по имени класса.
