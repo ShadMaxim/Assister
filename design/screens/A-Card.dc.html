@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Карточка · Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#C6F36B;text-decoration:none}a:hover{color:#E2FBB5}
+button,input{font:inherit}
+</style>
+</helmet>
+<div style="width: 412px; height: 915px; overflow: hidden; position: relative; box-sizing: border-box; background: #0E1014; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px; color: #E7EAF0; display: flex; flex-direction: column">
+  <header style="padding: 8px 4px; display: flex; align-items: center; gap: 4px; border-bottom: 1px solid #1A1F27">
+    <button aria-label="Назад" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 24px; background: transparent; color: #E7EAF0; cursor: pointer">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+    </button>
+    <span style="flex: 1; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">ANDROID / ТЕКУЩАЯ НЕДЕЛЯ</span>
+    <button aria-label="Действия карточки" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 24px; background: transparent; color: #E7EAF0; cursor: pointer">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg>
+    </button>
+  </header>
+
+  <div style="flex: 1; min-height: 0; overflow: hidden; padding: 16px 16px 0; display: flex; flex-direction: column; gap: 16px">
+    <h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">Обновить экран поиска</h1>
+    <button aria-pressed="false" style="height: 48px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid #2B3240; border-radius: 12px; background: #171B22; color: #E7EAF0; font-weight: 600; cursor: pointer">
+      <span aria-hidden="true" style="width: 18px; height: 18px; box-sizing: border-box; border-radius: 5px; border: 1.5px solid #6B7484"></span>
+      Отметить выполненной
+    </button>
+
+    <dl style="margin: 0; display: grid; grid-template-columns: 96px minmax(0, 1fr); row-gap: 10px; font-size: 13px">
+      <dt style="color: #9AA3B2">дедлайн</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace">пн 30.11</dd>
+      <dt style="color: #9AA3B2">колонка</dt><dd style="margin: 0">Текущая неделя</dd>
+      <dt style="color: #9AA3B2">метки</dt><dd style="margin: 0; display: flex; gap: 6px"><span style="padding: 0 8px; border-radius: 5px; background: #1C212A; border: 1px solid #2B3240">ui</span><span style="padding: 0 8px; border-radius: 5px; background: #1C212A; border: 1px solid #2B3240">поиск</span></dd>
+      <dt style="color: #9AA3B2">перенос</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace; color: #F5B544">↻1 · из W47</dd>
+    </dl>
+
+    <p style="margin: 0; color: #C9CFDA">Новая выдача с подсветкой совпадений, пустое состояние и пагинация. Поведение как в веб-версии.</p>
+
+    <section style="display: flex; flex-direction: column">
+      <h2 style="margin: 0 0 4px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #9AA3B2">ЧЕК-ЛИСТ 2/5</h2>
+      <sc-for list="{{ checklist }}" as="item" hint-placeholder-count="5">
+        <label style="display: flex; align-items: center; gap: 12px; min-height: 40px; cursor: pointer">
+          <input type="checkbox" checked="{{ item.done }}" style="width: 18px; height: 18px; margin: 0; accent-color: #C6F36B">
+          <span style="color: {{ item.color }}; text-decoration: {{ item.deco }}">{{ item.text }}</span>
+        </label>
+      </sc-for>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 6px">
+      <h2 style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #9AA3B2">ССЫЛКИ</h2>
+      <a href="#">Макеты экрана поиска</a>
+      <a href="#">MR !412 · search-redesign</a>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 6px">
+      <h2 style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #9AA3B2">ЖУРНАЛ</h2>
+      <div style="display: grid; grid-template-columns: 48px minmax(0, 1fr); column-gap: 10px; row-gap: 6px; font-size: 13px">
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">25.11</span><span>Вы: подсветку делаем через AnnotatedString, без WebView.</span>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">23.11</span><span style="color: #C9CFDA">перенесена из W47 автоматически</span>
+      </div>
+    </section>
+  </div>
+
+  <div style="padding: 8px 12px 16px; display: flex; gap: 8px; border-top: 1px solid #1A1F27; background: #0E1014">
+    <label style="flex: 1; display: flex; align-items: center; height: 48px; padding: 0 14px; border: 1px solid #2B3240; border-radius: 24px; background: #171B22">
+      <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Комментарий</span>
+      <input type="text" placeholder="Комментарий" style="flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: #E7EAF0; font-size: 15px">
+    </label>
+    <button aria-label="Надиктовать комментарий" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 24px; background: #C6F36B; color: #0E1014; cursor: pointer">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+    </button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":915}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const checklist = [
+      { text: 'Разметка выдачи', done: true },
+      { text: 'Пустое состояние', done: true },
+      { text: 'Подсветка совпадений', done: false },
+      { text: 'Пагинация', done: false },
+      { text: 'UI-тесты', done: false }
+    ].map((i) => ({ ...i, color: i.done ? '#7D8594' : '#E7EAF0', deco: i.done ? 'line-through' : 'none' }));
+    return { checklist };
+  }
+}
+</script>
+</body>
+</html>

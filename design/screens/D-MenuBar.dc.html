@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Меню в строке меню</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit}
+</style>
+</helmet>
+<section aria-label="Меню Assister" style="width: 320px; height: 480px; box-sizing: border-box; overflow: hidden; padding: 6px; background: #171B22; border: 1px solid #2B3240; border-radius: 12px; font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 18px; color: #E7EAF0; display: flex; flex-direction: column; gap: 2px">
+  <div style="padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid #2B3240">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <span style="flex: 1; font-weight: 600">Assister</span>
+      <span style="display: inline-flex; align-items: center; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: #C6F36B"></span>синхронизировано</span>
+    </div>
+    <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">W48 · 12 открыто · 7 выполнено · закрытие через 1д 6ч</div>
+    <div aria-hidden="true" style="height: 3px; border-radius: 2px; background: #262C36"><div style="width: 37%; height: 3px; border-radius: 2px; background: #C6F36B"></div></div>
+  </div>
+
+  <sc-for list="{{ actions }}" as="a" hint-placeholder-count="2">
+    <button style="display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border: none; border-radius: 6px; background: {{ a.bg }}; color: #E7EAF0; text-align: left; cursor: pointer">
+      <span style="flex: 1">{{ a.label }}</span>
+      <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">{{ a.key }}</span>
+    </button>
+  </sc-for>
+
+  <div style="margin-top: 6px; padding: 8px 10px 4px; border-top: 1px solid #2B3240; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">БЛИЖАЙШИЕ ДЕДЛАЙНЫ</div>
+  <sc-for list="{{ deadlines }}" as="d" hint-placeholder-count="4">
+    <button style="display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; border: none; border-radius: 6px; background: transparent; color: #E7EAF0; text-align: left; cursor: pointer">
+      <span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 2px; background: {{ d.dot }}"></span>
+      <span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ d.title }}</span>
+      <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: {{ d.color }}">{{ d.date }}</span>
+    </button>
+  </sc-for>
+
+  <div style="margin-top: auto; padding-top: 4px; border-top: 1px solid #2B3240; display: flex; flex-direction: column; gap: 2px">
+    <sc-for list="{{ footer }}" as="f" hint-placeholder-count="3">
+      <button style="display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border: none; border-radius: 6px; background: transparent; color: #E7EAF0; text-align: left; cursor: pointer">
+        <span style="flex: 1">{{ f.label }}</span>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">{{ f.key }}</span>
+      </button>
+    </sc-for>
+  </div>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":320,"height":480}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const actions = [
+      { label: 'Быстро добавить…', key: '⌥⌘N', active: true },
+      { label: 'Голосовая команда', key: '⌥Space' }
+    ].map((a) => ({ ...a, bg: a.active ? '#1F2530' : 'transparent' }));
+    const deadlines = [
+      { title: 'Урок с преподавателем', date: 'просрочено', dot: '#A78BFA', late: true },
+      { title: 'Проверить авторизацию', date: 'просрочено', dot: '#4ADE80', late: true },
+      { title: 'Схема БД под синхронизацию', date: 'вс 29.11', dot: '#60A5FA' },
+      { title: 'Оплатить интернет', date: 'пн 30.11', dot: '#FBBF24' }
+    ].map((d) => ({ ...d, color: d.late ? '#FF7A6B' : '#9AA3B2' }));
+    const footer = [
+      { label: 'Открыть Assister', key: '⌘O' },
+      { label: 'Настройки…', key: '⌘,' },
+      { label: 'Завершить', key: '⌘Q' }
+    ];
+    return { actions, deadlines, footer };
+  }
+}
+</script>
+</body>
+</html>

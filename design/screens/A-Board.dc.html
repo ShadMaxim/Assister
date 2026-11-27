@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Доска проекта · Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit}
+</style>
+</helmet>
+<div style="width: 412px; height: 915px; overflow: hidden; position: relative; box-sizing: border-box; background: #0E1014; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px; color: #E7EAF0; display: flex; flex-direction: column">
+  <header style="padding: 12px 4px 0 16px; display: flex; align-items: center">
+    <button style="flex: 1; min-height: 48px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 0; border: none; background: transparent; color: #E7EAF0; text-align: left; cursor: pointer">
+      <span style="font-size: 20px; line-height: 26px; font-weight: 600">Android ▾</span>
+      <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">W48 · 23–29.11 · 3/7 · закрытие 1д 6ч</span>
+    </button>
+    <button aria-label="Поиск" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 24px; background: transparent; color: #E7EAF0; cursor: pointer">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+    </button>
+    <button aria-label="Быстро добавить" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 24px; background: transparent; color: #E7EAF0; cursor: pointer">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+    </button>
+  </header>
+
+  <div style="display: flex; padding: 0 8px; border-bottom: 1px solid #222832; overflow-x: auto">
+    <sc-for list="{{ tabs }}" as="tab" hint-placeholder-count="4">
+      <button aria-pressed="{{ tab.pressed }}" style="flex: 0 0 auto; height: 48px; padding: 0 10px; border: none; border-bottom: 2px solid {{ tab.line }}; background: transparent; color: {{ tab.color }}; font-size: 13px; font-weight: 600; cursor: pointer">
+        {{ tab.title }} <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 400">{{ tab.count }}</span>
+      </button>
+    </sc-for>
+  </div>
+
+  <div style="height: 2px; background: #1A1F27"><div style="width: 43%; height: 2px; background: #C6F36B"></div></div>
+
+  <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column">
+    <sc-for list="{{ rows }}" as="row" hint-placeholder-count="5">
+      <article style="display: flex; align-items: center; min-height: 60px; padding-right: 16px; border-bottom: 1px solid #1A1F27">
+        <button aria-label="Выполнено" aria-pressed="false" style="flex: 0 0 auto; width: 48px; height: 48px; padding: 0; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer">
+          <span style="width: 18px; height: 18px; box-sizing: border-box; border-radius: 5px; border: 1.5px solid #6B7484"></span>
+        </button>
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+          <span>{{ row.title }}</span>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 14px; color: #9AA3B2; display: flex; flex-wrap: wrap; gap: 8px">
+            <sc-if value="{{ row.hasDeadline }}" hint-placeholder-val="{{ false }}"><span style="color: {{ row.deadlineColor }}">до {{ row.deadline }}</span></sc-if>
+            <sc-if value="{{ row.hasChecklist }}" hint-placeholder-val="{{ false }}"><span>[{{ row.checklist }}]</span></sc-if>
+            <sc-if value="{{ row.hasComments }}" hint-placeholder-val="{{ false }}"><span>{{ row.comments }} комм</span></sc-if>
+            <sc-if value="{{ row.hasCarry }}" hint-placeholder-val="{{ false }}"><span style="color: #F5B544">↻{{ row.carry }}</span></sc-if>
+          </span>
+        </div>
+      </article>
+    </sc-for>
+    <button style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; border: none; background: transparent; color: #9AA3B2; text-align: left; cursor: pointer">
+      <span aria-hidden="true" style="width: 18px; height: 18px; margin: 0 1px; box-sizing: border-box; border-radius: 5px; background: #3A4150"></span>
+      <span style="flex: 1">Выполнено · 3</span>
+      <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px">показать</span>
+    </button>
+  </div>
+
+  <div style="flex: 0 0 80px">
+    <dc-import name="DroidNav" active="projects" hint-size="412px,80px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":915}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const tabs = [
+      { title: 'Текущая', count: '3/7', active: true },
+      { title: 'Следующая', count: '4' },
+      { title: 'На проверке', count: '2' },
+      { title: 'Позже', count: '4' }
+    ].map((t) => ({ ...t, pressed: t.active ? 'true' : 'false', line: t.active ? '#C6F36B' : 'transparent', color: t.active ? '#E7EAF0' : '#9AA3B2' }));
+    const rows = [
+      { title: 'Обновить экран поиска', deadline: '30.11', checklist: '2/5', comments: '3', carry: '1' },
+      { title: 'Сравнить Room и SQLDelight', comments: '1', carry: '2' },
+      { title: 'Проверить авторизацию', deadline: '27.11', late: true, checklist: '3/4' },
+      { title: 'Миграция на Kotlin 2.4', checklist: '1/4' }
+    ].map((r) => ({
+      ...r,
+      hasDeadline: !!r.deadline,
+      hasChecklist: !!r.checklist,
+      hasComments: !!r.comments,
+      hasCarry: !!r.carry,
+      deadlineColor: r.late ? '#FF7A6B' : '#9AA3B2'
+    }));
+    return { tabs, rows };
+  }
+}
+</script>
+</body>
+</html>

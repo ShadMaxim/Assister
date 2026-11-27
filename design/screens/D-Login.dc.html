@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Вход по коду · desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font:inherit}
+</style>
+</helmet>
+<div style="width: 960px; height: 640px; box-sizing: border-box; overflow: hidden; background: #0E1014; border: 1px solid #2B3240; border-radius: 14px; font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 18px; color: #E7EAF0; display: flex; align-items: center; justify-content: center">
+  <section aria-label="Вход по коду" style="width: 440px; box-sizing: border-box; padding: 32px; border-radius: 14px; background: #171B22; border: 1px solid #2B3240; display: flex; flex-direction: column; gap: 18px">
+    <button style="align-self: flex-start; height: 26px; padding: 0 8px; margin-left: -8px; border: none; border-radius: 6px; background: transparent; color: #9AA3B2; cursor: pointer">← Изменить email</button>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">Код из письма</h1>
+      <p style="margin: 0; color: #C9CFDA">Отправили 6 цифр на <b style="font-weight: 600; color: #E7EAF0">you@example.com</b>. Код действует 10 минут.</p>
+    </div>
+
+    <fieldset style="margin: 0; padding: 0; border: none">
+      <legend style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Код подтверждения</legend>
+      <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{ digits }}" as="d" hint-placeholder-count="6">
+          <label style="display: block">
+            <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Цифра {{ d.n }}</span>
+            <input type="text" inputmode="numeric" maxlength="1" value="{{ d.v }}" style="width: 100%; box-sizing: border-box; height: 52px; border: 1px solid {{ d.border }}; border-radius: 10px; background: #0E1014; color: #E7EAF0; font-family: 'JetBrains Mono', monospace; font-size: 22px; text-align: center; outline: none">
+          </label>
+        </sc-for>
+      </div>
+    </fieldset>
+
+    <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">отправить снова через 0:42</div>
+
+    <label style="display: flex; gap: 10px; padding: 12px; border-radius: 10px; background: #0E1014; border: 1px solid #222832; cursor: pointer">
+      <input type="checkbox" checked="{{ true }}" style="margin: 2px 0 0; accent-color: #C6F36B">
+      <span style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-weight: 600">Добавить в аккаунт локальные проекты</span>
+        <span style="font-size: 12px; color: #9AA3B2">Android, Дом, Здоровье — 3 проекта, 41 карточка. Идентификаторы сохранятся, повтор не создаст дублей.</span>
+      </span>
+    </label>
+
+    <button style="height: 40px; border: none; border-radius: 8px; background: #C6F36B; color: #0E1014; font-weight: 600; cursor: pointer">Войти</button>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":640}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const values = ['4', '8', '1', '2', '', ''];
+    const digits = values.map((v, i) => ({ n: i + 1, v, border: i === 4 ? '#C6F36B' : '#2B3240' }));
+    return { digits };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Входящие · Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font:inherit}
+</style>
+</helmet>
+<div style="width: 412px; height: 915px; overflow: hidden; position: relative; box-sizing: border-box; background: #0E1014; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px; color: #E7EAF0; display: flex; flex-direction: column">
+  <header style="padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">Входящие</h1>
+      <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">3 открыто · без проекта и колонки</span>
+    </div>
+    <label style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border: 1px solid #2B3240; border-radius: 12px; background: #171B22">
+      <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Записать во входящие</span>
+      <input type="text" placeholder="Записать во входящие" style="flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: #E7EAF0; font-size: 15px">
+    </label>
+  </header>
+
+  <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column">
+    <article style="display: flex; flex-direction: column; gap: 12px; padding: 12px 16px 16px; background: #171B22; border-top: 1px solid #222832; border-bottom: 1px solid #222832">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 15px">Посмотреть доклад про Compose Hot Reload</span>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">голос · 26.11</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">В ПРОЕКТ</span>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px">
+          <sc-for list="{{ projects }}" as="p" hint-placeholder-count="5">
+            <button aria-pressed="{{ p.pressed }}" style="height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 6px; border: 1px solid {{ p.border }}; border-radius: 18px; background: {{ p.bg }}; color: {{ p.color }}; font-size: 13px; cursor: pointer"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 2px; background: {{ p.dot }}"></span>{{ p.name }}</button>
+          </sc-for>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">КОЛОНКА</span>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px">
+          <sc-for list="{{ columns }}" as="c" hint-placeholder-count="4">
+            <button aria-pressed="{{ c.pressed }}" style="height: 36px; padding: 0 12px; border: 1px solid {{ c.border }}; border-radius: 18px; background: {{ c.bg }}; color: {{ c.color }}; font-size: 13px; cursor: pointer">{{ c.name }}</button>
+          </sc-for>
+        </div>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <button style="flex: 1; height: 44px; border: 1px solid #2B3240; border-radius: 10px; background: transparent; color: #E7EAF0; cursor: pointer">Оставить</button>
+        <button style="flex: 1.4; height: 44px; border: none; border-radius: 10px; background: #C6F36B; color: #0E1014; font-weight: 600; cursor: pointer">Переместить</button>
+      </div>
+    </article>
+
+    <sc-for list="{{ items }}" as="i" hint-placeholder-count="3">
+      <article style="display: flex; align-items: center; min-height: 60px; padding-right: 16px; border-bottom: 1px solid #1A1F27">
+        <button aria-label="Выполнено" aria-pressed="{{ i.pressed }}" style="flex: 0 0 auto; width: 48px; height: 48px; padding: 0; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer">
+          <span style="width: 18px; height: 18px; box-sizing: border-box; border-radius: 5px; border: 1.5px solid {{ i.checkBorder }}; background: {{ i.checkBg }}"></span>
+        </button>
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+          <span style="color: {{ i.titleColor }}; text-decoration: {{ i.deco }}">{{ i.title }}</span>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">{{ i.meta }}</span>
+        </div>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">разобрать ›</span>
+      </article>
+    </sc-for>
+  </div>
+
+  <div style="flex: 0 0 80px">
+    <dc-import name="DroidNav" active="inbox" hint-size="412px,80px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":915}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const chip = (active) => ({
+      pressed: active ? 'true' : 'false',
+      bg: active ? '#C6F36B' : 'transparent',
+      border: active ? '#C6F36B' : '#2B3240',
+      color: active ? '#0E1014' : '#E7EAF0'
+    });
+    const projects = [
+      { name: 'Android', dot: '#4ADE80', active: true },
+      { name: 'Assister', dot: '#60A5FA' },
+      { name: 'Дом', dot: '#FBBF24' },
+      { name: 'Здоровье', dot: '#F472B6' },
+      { name: 'Английский', dot: '#A78BFA' }
+    ].map((p) => ({ ...p, ...chip(p.active) }));
+    const columns = [
+      { name: 'Текущая' },
+      { name: 'Следующая', active: true },
+      { name: 'На проверке' },
+      { name: 'Позже' }
+    ].map((c) => ({ ...c, ...chip(c.active) }));
+    const items = [
+      { title: 'Идея: виджет «Моя неделя»', meta: 'быстрый ввод · 27.11' },
+      { title: 'Продлить домен', meta: 'быстрый ввод · до 05.12' },
+      { title: 'Вернуть книгу в библиотеку', meta: 'выполнено 25.11', done: true }
+    ].map((i) => ({
+      ...i,
+      pressed: i.done ? 'true' : 'false',
+      checkBg: i.done ? '#C6F36B' : 'transparent',
+      checkBorder: i.done ? '#C6F36B' : '#6B7484',
+      titleColor: i.done ? '#7D8594' : '#E7EAF0',
+      deco: i.done ? 'line-through' : 'none'
+    }));
+    return { projects, columns, items };
+  }
+}
+</script>
+</body>
+</html>

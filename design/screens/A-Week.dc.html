@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Моя неделя · Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit}
+</style>
+</helmet>
+<div style="width: 412px; height: 915px; overflow: hidden; position: relative; box-sizing: border-box; background: #0E1014; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px; color: #E7EAF0; display: flex; flex-direction: column">
+  <header style="padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">Моя неделя</h1>
+      <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">W48 · 23–29.11 · закрытие пн 00:00, через 1д 6ч</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{ stats }}" as="s" hint-placeholder-count="4">
+        <div style="padding: 8px; border-radius: 8px; background: #171B22; border: 1px solid #222832">
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 18px; line-height: 22px; color: {{ s.color }}">{{ s.value }}</div>
+          <div style="font-size: 11px; line-height: 14px; color: #9AA3B2">{{ s.label }}</div>
+        </div>
+      </sc-for>
+    </div>
+  </header>
+
+  <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 6px">
+    <sc-for list="{{ groups }}" as="g" hint-placeholder-count="3">
+      <section aria-label="{{ g.name }}" style="display: flex; flex-direction: column">
+        <div style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px">
+          <span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 2px; background: {{ g.dot }}"></span>
+          <h2 style="margin: 0; flex: 1; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #C9CFDA">{{ g.name }}</h2>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">{{ g.progress }}</span>
+        </div>
+        <sc-for list="{{ g.rows }}" as="row" hint-placeholder-count="2">
+          <article style="display: flex; align-items: center; min-height: 52px; padding-right: 16px; border-bottom: 1px solid #1A1F27">
+            <button aria-label="Выполнено" aria-pressed="false" style="flex: 0 0 auto; width: 48px; height: 48px; padding: 0; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer">
+              <span style="width: 18px; height: 18px; box-sizing: border-box; border-radius: 5px; border: 1.5px solid #6B7484"></span>
+            </button>
+            <span style="flex: 1; min-width: 0">{{ row.title }}</span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: {{ row.metaColor }}">{{ row.meta }}</span>
+          </article>
+        </sc-for>
+      </section>
+    </sc-for>
+  </div>
+
+  <div style="flex: 0 0 80px">
+    <dc-import name="DroidNav" active="week" hint-size="412px,80px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":915}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const stats = [
+      { value: '12', label: 'открыто', color: '#E7EAF0' },
+      { value: '7', label: 'готово', color: '#C6F36B' },
+      { value: '4', label: 'тянутся', color: '#F5B544' },
+      { value: '2', label: 'просрочено', color: '#FF7A6B' }
+    ];
+    const row = (r) => ({ ...r, metaColor: r.late ? '#FF7A6B' : (r.carry ? '#F5B544' : '#9AA3B2') });
+    const groups = [
+      { name: 'Android', dot: '#4ADE80', progress: '3/7', rows: [
+        { title: 'Обновить экран поиска', meta: '↻1', carry: true },
+        { title: 'Сравнить Room и SQLDelight', meta: '↻2', carry: true },
+        { title: 'Проверить авторизацию', meta: 'до 27.11', late: true },
+        { title: 'Миграция на Kotlin 2.4', meta: '[1/4]' }
+      ] },
+      { name: 'Assister', dot: '#60A5FA', progress: '2/5', rows: [
+        { title: 'Спайк: речь из подписанного .app', meta: '↻1', carry: true },
+        { title: 'Схема БД под синхронизацию', meta: 'до 29.11' },
+        { title: 'Подменяемый Clock для недели', meta: '[0/2]' }
+      ] },
+      { name: 'Дом', dot: '#FBBF24', progress: '1/3', rows: [
+        { title: 'Оплатить интернет', meta: 'до 30.11' },
+        { title: 'Купить фильтр для воды', meta: '' }
+      ] },
+      { name: 'Здоровье', dot: '#F472B6', progress: '1/2', rows: [
+        { title: 'Записаться к стоматологу', meta: '↻3', carry: true }
+      ] }
+    ].map((g) => ({ ...g, rows: g.rows.map(row) }));
+    return { stats, groups };
+  }
+}
+</script>
+</body>
+</html>

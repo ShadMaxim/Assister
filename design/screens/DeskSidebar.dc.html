@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>DeskSidebar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<nav aria-label="Разделы и проекты" style="width: 100%; min-height: 930px; box-sizing: border-box; background: #12151B; border-right: 1px solid #222832; padding: 14px 10px; display: flex; flex-direction: column; gap: 16px; font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 18px; color: #E7EAF0">
+  <div style="display: flex; align-items: center; gap: 8px; padding: 0 6px">
+    <span aria-hidden="true" style="width: 18px; height: 18px; border-radius: 5px; background: #C6F36B; color: #0E1014; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; display: flex; align-items: center; justify-content: center">a</span>
+    <span style="font-weight: 600; font-size: 14px">Assister</span>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 1px">
+    <sc-for list="{{ primary }}" as="item" hint-placeholder-count="2">
+      <button aria-current="{{ item.current }}" style="display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 8px; border: none; border-radius: 6px; background: {{ item.bg }}; color: #E7EAF0; font-weight: {{ item.weight }}; text-align: left; cursor: pointer">
+        <span style="flex: 1">{{ item.label }}</span>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">{{ item.count }}</span>
+      </button>
+    </sc-for>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 1px">
+    <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2; padding: 0 8px 4px">ЗАКРЕПЛЁННЫЕ</div>
+    <sc-for list="{{ pinned }}" as="item" hint-placeholder-count="2">
+      <button aria-current="{{ item.current }}" style="display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 8px; border: none; border-radius: 6px; background: {{ item.bg }}; color: #E7EAF0; font-weight: {{ item.weight }}; text-align: left; cursor: pointer">
+        <span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 2px; background: {{ item.dot }}"></span>
+        <span style="flex: 1">{{ item.label }}</span>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">{{ item.key }}</span>
+      </button>
+    </sc-for>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 1px">
+    <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2; padding: 0 8px 4px">ПРОЕКТЫ</div>
+    <sc-for list="{{ projects }}" as="item" hint-placeholder-count="3">
+      <button aria-current="{{ item.current }}" style="display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 8px; border: none; border-radius: 6px; background: {{ item.bg }}; color: #E7EAF0; font-weight: {{ item.weight }}; text-align: left; cursor: pointer">
+        <span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 2px; background: {{ item.dot }}"></span>
+        <span style="flex: 1">{{ item.label }}</span>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">{{ item.key }}</span>
+      </button>
+    </sc-for>
+    <button style="display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 8px; border: none; border-radius: 6px; background: transparent; color: #9AA3B2; text-align: left; cursor: pointer">+ Новый проект</button>
+  </div>
+
+  <div style="margin-top: auto; display: flex; flex-direction: column; gap: 1px">
+    <sc-for list="{{ footer }}" as="item" hint-placeholder-count="2">
+      <button aria-current="{{ item.current }}" style="display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 8px; border: none; border-radius: 6px; background: {{ item.bg }}; color: #E7EAF0; font-weight: {{ item.weight }}; text-align: left; cursor: pointer">
+        <span style="flex: 1">{{ item.label }}</span>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">{{ item.key }}</span>
+      </button>
+    </sc-for>
+  </div>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["week","inbox","android","assister","home","health","english","archive","settings","none"],"default":"android"},"$preview":{"width":208,"height":930}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'android';
+    const mark = (i) => ({
+      ...i,
+      current: i.id === active ? 'page' : 'false',
+      bg: i.id === active ? '#1F2530' : 'transparent',
+      weight: i.id === active ? '600' : '400'
+    });
+    const primary = [
+      { id: 'week', label: 'Моя неделя', count: '12' },
+      { id: 'inbox', label: 'Входящие', count: '3' }
+    ].map(mark);
+    const pinned = [
+      { id: 'android', label: 'Android', dot: '#4ADE80', key: '⌘1' },
+      { id: 'assister', label: 'Assister', dot: '#60A5FA', key: '⌘2' }
+    ].map(mark);
+    const projects = [
+      { id: 'home', label: 'Дом', dot: '#FBBF24', key: '⌘3' },
+      { id: 'health', label: 'Здоровье', dot: '#F472B6', key: '⌘4' },
+      { id: 'english', label: 'Английский', dot: '#A78BFA', key: '⌘5' }
+    ].map(mark);
+    const footer = [
+      { id: 'archive', label: 'Архив проектов', key: '' },
+      { id: 'settings', label: 'Настройки', key: '⌘,' }
+    ].map(mark);
+    return { primary, pinned, projects, footer };
+  }
+}
+</script>
+</body>
+</html>

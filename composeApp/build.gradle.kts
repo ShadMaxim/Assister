@@ -21,6 +21,7 @@ kotlin {
         named("desktopMain") {
             dependencies {
                 implementation(compose.desktop.currentOs)
+                implementation("org.xerial:sqlite-jdbc:3.50.3.0")
                 runtimeOnly(libs.coroutines.swing)
             }
         }

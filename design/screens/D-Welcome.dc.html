@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Первый запуск · desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,select{font:inherit}
+</style>
+</helmet>
+<div style="width: 960px; height: 640px; box-sizing: border-box; overflow: hidden; background: #0E1014; border: 1px solid #2B3240; border-radius: 14px; font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 18px; color: #E7EAF0; display: flex">
+  <section style="flex: 0 0 380px; box-sizing: border-box; padding: 40px 36px; background: #12151B; border-right: 1px solid #222832; display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 8px; background: #C6F36B; color: #0E1014; font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 500; display: flex; align-items: center; justify-content: center">a</span>
+      <span style="font-size: 18px; font-weight: 600">Assister</span>
+    </div>
+    <h1 style="margin: 0; font-size: 26px; line-height: 32px; font-weight: 600">Неделя, которая закрывается сама</h1>
+    <p style="margin: 0; color: #C9CFDA; line-height: 20px">В понедельник в 00:00 выполненное уходит в архив, открытое переезжает на новую неделю вместе с запланированным заранее.</p>
+    <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px">
+      <sc-for list="{{ keys }}" as="k" hint-placeholder-count="3">
+        <li style="display: flex; align-items: center; gap: 12px">
+          <kbd style="min-width: 64px; text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 3px 8px; border: 1px solid #2B3240; border-radius: 6px; color: #E7EAF0">{{ k.key }}</kbd>
+          <span style="color: #C9CFDA">{{ k.label }}</span>
+        </li>
+      </sc-for>
+    </ul>
+  </section>
+
+  <section style="flex: 1; box-sizing: border-box; padding: 40px 40px 32px; display: flex; flex-direction: column; gap: 16px">
+    <h2 style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #9AA3B2">КАК НАЧАТЬ</h2>
+    <fieldset style="margin: 0; padding: 0; border: none; display: flex; flex-direction: column; gap: 10px">
+      <legend style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Способ начать</legend>
+      <sc-for list="{{ options }}" as="o" hint-placeholder-count="2">
+        <label style="display: flex; gap: 12px; padding: 14px 16px; border-radius: 10px; border: 1px solid {{ o.border }}; background: {{ o.bg }}; cursor: pointer">
+          <input type="radio" name="start" checked="{{ o.checked }}" style="margin: 2px 0 0; accent-color: #C6F36B">
+          <span style="display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 15px; font-weight: 600">{{ o.title }}</span>
+            <span style="color: #9AA3B2; line-height: 19px">{{ o.text }}</span>
+          </span>
+        </label>
+      </sc-for>
+    </fieldset>
+
+    <div style="display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 10px; background: #171B22; border: 1px solid #222832">
+      <label for="tz" style="font-weight: 600">Часовой пояс</label>
+      <select id="tz" style="height: 34px; padding: 0 10px; border: 1px solid #2B3240; border-radius: 7px; background: #0E1014; color: #E7EAF0">
+        <option>Europe/Minsk · UTC+3 — из системы</option>
+      </select>
+      <span style="font-size: 12px; color: #9AA3B2">Неделя закрывается в пн 00:00 по этому поясу. Поездки и смена системного времени границу не сдвигают.</span>
+    </div>
+
+    <footer style="margin-top: auto; display: flex; justify-content: flex-end">
+      <button style="height: 38px; padding: 0 18px; border: none; border-radius: 8px; background: #C6F36B; color: #0E1014; font-weight: 600; cursor: pointer">Продолжить <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px">↵</span></button>
+    </footer>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":640}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const keys = [
+      { key: '⌘K', label: 'поиск и команды' },
+      { key: '⌥Space', label: 'голосовая команда' },
+      { key: '⌥⌘N', label: 'быстро добавить поверх приложений' }
+    ];
+    const options = [
+      { title: 'Войти по email', text: 'Синхронизация между macOS, Windows и Android. Вход по одноразовому коду, без пароля.', checked: true },
+      { title: 'Начать без аккаунта', text: 'Данные только на этом устройстве. Аккаунт можно подключить позже — проекты перенесутся.' }
+    ].map((o) => ({ ...o, checked: !!o.checked, border: o.checked ? '#C6F36B' : '#2B3240', bg: o.checked ? '#171B22' : 'transparent' }));
+    return { keys, options };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Настройки · desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1014}
+a{color:#C6F36B;text-decoration:none}a:hover{color:#E2FBB5;text-decoration:underline}
+button,input,select{font:inherit}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 18px; color: #E7EAF0; background: #0E1014; min-height: 960px; display: flex; flex-wrap: wrap; align-items: stretch">
+  <div style="flex: 1 1 208px; max-width: 100%; display: flex; flex-direction: column">
+    <dc-import name="DeskSidebar" active="settings" hint-size="100%,930px"></dc-import>
+  </div>
+
+  <nav aria-label="Разделы настроек" style="flex: 1 1 200px; max-width: 100%; box-sizing: border-box; padding: 20px 12px; border-right: 1px solid #222832; display: flex; flex-direction: column; gap: 2px">
+    <h1 style="margin: 0 8px 12px; font-size: 18px; font-weight: 600">Настройки</h1>
+    <sc-for list="{{ sections }}" as="s" hint-placeholder-count="5">
+      <a href="#{{ s.id }}" style="display: flex; align-items: center; height: 30px; padding: 0 8px; border-radius: 6px; background: {{ s.bg }}; color: #E7EAF0">{{ s.name }}</a>
+    </sc-for>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 32px; display: flex; flex-direction: column; gap: 28px; max-width: 900px">
+    <section id="account" style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #9AA3B2">АККАУНТ</h2>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 10px; background: #171B22; border: 1px solid #222832">
+        <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-weight: 600">you@example.com</span>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">синхронизация включена · 2 устройства · ревизия 4812</span>
+        </div>
+        <button style="height: 32px; padding: 0 12px; border: 1px solid #2B3240; border-radius: 7px; background: transparent; color: #E7EAF0; cursor: pointer">Выйти</button>
+        <button style="height: 32px; padding: 0 12px; border: 1px solid #2B3240; border-radius: 7px; background: transparent; color: #E7EAF0; cursor: pointer">Выйти на всех устройствах</button>
+      </div>
+    </section>
+
+    <section id="week" style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #9AA3B2">НЕДЕЛЯ И ВРЕМЯ</h2>
+      <div style="display: flex; flex-direction: column; border-radius: 10px; background: #171B22; border: 1px solid #222832">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #222832">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px">
+            <label for="tz" style="font-weight: 500">Часовой пояс аккаунта</label>
+            <span style="font-size: 12px; color: #9AA3B2">Изменение применится со следующей недели (W49). Текущая граница — пн 30.11, 00:00.</span>
+          </div>
+          <select id="tz" style="height: 32px; padding: 0 10px; border: 1px solid #2B3240; border-radius: 7px; background: #0E1014; color: #E7EAF0">
+            <option>Europe/Minsk · UTC+3</option>
+          </select>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-weight: 500">Скрывать выполненные на доске</span>
+            <span style="font-size: 12px; color: #9AA3B2">Они остаются в колонке до закрытия недели.</span>
+          </div>
+          <button role="switch" aria-checked="true" aria-label="Скрывать выполненные на доске" style="width: 38px; height: 22px; padding: 2px; border: none; border-radius: 11px; background: #C6F36B; display: flex; justify-content: flex-end; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #0E1014"></span></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="voice" style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #9AA3B2">ГОЛОС</h2>
+      <div style="display: flex; flex-direction: column; border-radius: 10px; background: #171B22; border: 1px solid #222832">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #222832">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-weight: 500">Распознавание</span>
+            <span style="font-size: 12px; color: #9AA3B2">Аудио не сохраняется и не уходит на наш сервер.</span>
+          </div>
+          <span style="padding: 3px 8px; border-radius: 5px; background: #1C2A14; color: #C6F36B; font-family: 'JetBrains Mono', monospace; font-size: 11px">ru-RU · на устройстве</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #222832">
+          <span style="flex: 1; font-weight: 500">Сочетание для голосовой команды</span>
+          <kbd style="font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 3px 8px; border: 1px solid #2B3240; border-radius: 6px">⌥Space</kbd>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-weight: 500">Подсказывать распознавателю названия</span>
+            <span style="font-size: 12px; color: #9AA3B2">Проекты и карточки помогают узнавать «Room», «Compose» и похожие слова.</span>
+          </div>
+          <button role="switch" aria-checked="true" aria-label="Подсказывать распознавателю названия" style="width: 38px; height: 22px; padding: 2px; border: none; border-radius: 11px; background: #C6F36B; display: flex; justify-content: flex-end; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #0E1014"></span></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="app" style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #9AA3B2">ПРИЛОЖЕНИЕ</h2>
+      <div style="display: flex; flex-direction: column; border-radius: 10px; background: #171B22; border: 1px solid #222832">
+        <div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #222832">
+          <span style="flex: 1; font-weight: 500">Работать в строке меню после закрытия окна</span>
+          <button role="switch" aria-checked="true" aria-label="Работать в строке меню" style="width: 38px; height: 22px; padding: 2px; border: none; border-radius: 11px; background: #C6F36B; display: flex; justify-content: flex-end; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #0E1014"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #222832">
+          <span style="flex: 1; font-weight: 500">Запускать при входе в систему</span>
+          <button role="switch" aria-checked="false" aria-label="Запускать при входе в систему" style="width: 38px; height: 22px; padding: 2px; border: none; border-radius: 11px; background: #3A4150; display: flex; justify-content: flex-start; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #C9CFDA"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px">
+          <span style="flex: 1; font-weight: 500">Быстро добавить поверх приложений</span>
+          <kbd style="font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 3px 8px; border: 1px solid #2B3240; border-radius: 6px">⌥⌘N</kbd>
+        </div>
+      </div>
+    </section>
+
+    <section id="data" style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #9AA3B2">ДАННЫЕ</h2>
+      <div style="display: flex; flex-direction: column; border-radius: 10px; background: #171B22; border: 1px solid #222832">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #222832">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-weight: 500">Выгрузить в JSON</span>
+            <span style="font-size: 12px; color: #9AA3B2">Все проекты, карточки и архив недель.</span>
+          </div>
+          <button style="height: 32px; padding: 0 12px; border: 1px solid #2B3240; border-radius: 7px; background: transparent; color: #E7EAF0; cursor: pointer">Выгрузить…</button>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-weight: 500; color: #FF7A6B">Удалить аккаунт</span>
+            <span style="font-size: 12px; color: #9AA3B2">Нужно заново подтвердить вход кодом. Данные на сервере удалятся без возможности восстановления.</span>
+          </div>
+          <button style="height: 32px; padding: 0 12px; border: 1px solid #FF7A6B; border-radius: 7px; background: transparent; color: #FF7A6B; cursor: pointer">Удалить…</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div style="flex: 1 1 100%; min-width: 0">
+    <dc-import name="DeskStatus" sync="ok" hints="⌘, — настройки · Esc — назад" hint-size="100%,30px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const sections = [
+      { id: 'account', name: 'Аккаунт', active: true },
+      { id: 'week', name: 'Неделя и время' },
+      { id: 'voice', name: 'Голос' },
+      { id: 'app', name: 'Приложение' },
+      { id: 'data', name: 'Данные' }
+    ].map((s) => ({ ...s, bg: s.active ? '#1F2530' : 'transparent' }));
+    return { sections };
+  }
+}
+</script>
+</body>
+</html>

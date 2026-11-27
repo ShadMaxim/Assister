@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Вход по коду · Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font:inherit}
+</style>
+</helmet>
+<div style="width: 412px; height: 915px; overflow: hidden; position: relative; box-sizing: border-box; background: #0E1014; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px; color: #E7EAF0; display: flex; flex-direction: column">
+  <header style="padding: 8px 4px 0; display: flex; align-items: center">
+    <button aria-label="Изменить email" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 24px; background: transparent; color: #E7EAF0; cursor: pointer">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+    </button>
+  </header>
+
+  <div style="flex: 1; padding: 16px 24px 0; display: flex; flex-direction: column; gap: 20px">
+    <span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 11px; background: #C6F36B; color: #0E1014; font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center">a</span>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <h1 style="margin: 0; font-size: 26px; line-height: 32px; font-weight: 600">Код из письма</h1>
+      <p style="margin: 0; color: #C9CFDA">Отправили 6 цифр на <b style="font-weight: 600; color: #E7EAF0">you@example.com</b>. Код действует 10 минут.</p>
+    </div>
+
+    <fieldset style="margin: 0; padding: 0; border: none">
+      <legend style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Код подтверждения</legend>
+      <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{ digits }}" as="d" hint-placeholder-count="6">
+          <label style="display: block">
+            <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Цифра {{ d.n }}</span>
+            <input type="text" inputmode="numeric" maxlength="1" value="{{ d.v }}" style="width: 100%; box-sizing: border-box; height: 56px; border: 1px solid {{ d.border }}; border-radius: 12px; background: #171B22; color: #E7EAF0; font-family: 'JetBrains Mono', monospace; font-size: 22px; text-align: center; outline: none">
+          </label>
+        </sc-for>
+      </div>
+    </fieldset>
+
+    <button style="align-self: flex-start; height: 40px; padding: 0; border: none; background: transparent; color: #9AA3B2; font-family: 'JetBrains Mono', monospace; font-size: 12px; cursor: pointer">отправить снова через 0:42</button>
+
+    <label style="display: flex; gap: 12px; padding: 14px; border-radius: 12px; background: #171B22; border: 1px solid #222832; cursor: pointer">
+      <input type="checkbox" checked="{{ true }}" style="width: 18px; height: 18px; margin: 1px 0 0; accent-color: #C6F36B">
+      <span style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-weight: 600">Добавить локальные проекты</span>
+        <span style="font-size: 12px; color: #9AA3B2">3 проекта, 41 карточка с этого телефона. Повторный перенос не создаст дублей.</span>
+      </span>
+    </label>
+  </div>
+
+  <footer style="padding: 12px 16px 24px">
+    <button style="width: 100%; height: 52px; border: none; border-radius: 14px; background: #C6F36B; color: #0E1014; font-size: 15px; font-weight: 600; cursor: pointer">Войти</button>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":915}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const values = ['4', '8', '1', '2', '', ''];
+    const digits = values.map((v, i) => ({ n: i + 1, v, border: i === 4 ? '#C6F36B' : '#2B3240' }));
+    return { digits };
+  }
+}
+</script>
+</body>
+</html>

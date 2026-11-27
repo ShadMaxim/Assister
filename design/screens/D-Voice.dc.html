@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Голосовая команда · desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit}
+</style>
+</helmet>
+<div role="dialog" aria-label="Голосовая команда" style="width: 720px; height: 460px; box-sizing: border-box; overflow: hidden; background: #171B22; border: 1px solid #2B3240; border-radius: 14px; font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 18px; color: #E7EAF0; display: flex; flex-direction: column">
+  <header style="display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 18px; border-bottom: 1px solid #2B3240">
+    <span aria-hidden="true" style="width: 30px; height: 30px; border-radius: 50%; background: #C6F36B; color: #0E1014; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 5px rgba(198, 243, 107, 0.18)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+    </span>
+    <span style="flex: 1; font-size: 15px; font-weight: 600">Слушаю…</span>
+    <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">ru-RU · на устройстве · Esc — отмена</span>
+  </header>
+
+  <div style="flex: 1; min-height: 0; padding: 16px 18px; display: flex; flex-direction: column; gap: 16px">
+    <div aria-hidden="true" style="display: flex; align-items: center; gap: 3px; height: 26px">
+      <sc-for list="{{ wave }}" as="bar" hint-placeholder-count="48">
+        <span style="width: 3px; height: {{ bar.h }}; border-radius: 2px; background: #C6F36B; opacity: {{ bar.o }}"></span>
+      </sc-for>
+    </div>
+    <p style="margin: 0; font-size: 17px; line-height: 25px">«добавь <b style="font-weight: 600; color: #C6F36B">подготовить демо голосовых команд</b> в проект <b style="font-weight: 600; color: #C6F36B">Android</b> на <b style="font-weight: 600; color: #C6F36B">следующую неделю</b> до <b style="font-weight: 600; color: #C6F36B">четверга</b>»</p>
+
+    <dl style="margin: 0; display: grid; grid-template-columns: 110px minmax(0, 1fr); row-gap: 8px; column-gap: 12px; padding: 12px 14px; border-radius: 10px; background: #0E1014; border: 1px solid #222832">
+      <dt style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">действие</dt><dd style="margin: 0">Добавить карточку</dd>
+      <dt style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">заголовок</dt><dd style="margin: 0">Подготовить демо голосовых команд</dd>
+      <dt style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">проект</dt><dd style="margin: 0; display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 2px; background: #4ADE80"></span>Android</dd>
+      <dt style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">колонка</dt><dd style="margin: 0">Следующая неделя <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">30.11–06.12</span></dd>
+      <dt style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">дедлайн</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace">чт 03.12</dd>
+    </dl>
+  </div>
+
+  <footer style="display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 18px; border-top: 1px solid #2B3240">
+    <span style="flex: 1; font-size: 12px; color: #9AA3B2">Добавится сразу после паузы. Отменить — ⌘Z.</span>
+    <button style="height: 34px; padding: 0 12px; border: 1px solid #2B3240; border-radius: 8px; background: transparent; color: #E7EAF0; cursor: pointer">Изменить <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">⇥</span></button>
+    <button style="height: 34px; padding: 0 14px; border: none; border-radius: 8px; background: #C6F36B; color: #0E1014; font-weight: 600; cursor: pointer">Добавить <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px">↵</span></button>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":460}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const heights = [6, 10, 16, 12, 20, 14, 8, 18, 22, 12, 9, 16, 20, 11, 7, 14, 19, 24, 13, 9, 15, 18, 10, 6, 12, 16, 8, 14, 20, 17, 11, 7, 13, 18, 22, 15, 9, 6, 10, 14, 8, 5, 7, 4, 6, 4, 5, 3];
+    const wave = heights.map((h, i) => ({ h: h + 'px', o: i > 38 ? '0.35' : '1' }));
+    return { wave };
+  }
+}
+</script>
+</body>
+</html>

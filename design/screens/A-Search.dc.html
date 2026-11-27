@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Поиск · Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font:inherit}
+</style>
+</helmet>
+<div style="width: 412px; height: 915px; overflow: hidden; position: relative; box-sizing: border-box; background: #0E1014; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px; color: #E7EAF0; display: flex; flex-direction: column">
+  <header style="padding: 12px 12px 8px 4px; display: flex; align-items: center; gap: 4px">
+    <button aria-label="Назад" style="width: 48px; height: 48px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; border: none; border-radius: 24px; background: transparent; color: #E7EAF0; cursor: pointer">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+    </button>
+    <label style="flex: 1; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 14px; border: 1px solid #C6F36B; border-radius: 24px; background: #171B22">
+      <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Поиск по всем проектам</span>
+      <input type="text" value="автор" style="flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: #E7EAF0; font-size: 16px">
+    </label>
+  </header>
+  <div style="display: flex; gap: 8px; padding: 0 16px 12px">
+    <button aria-pressed="true" style="height: 36px; padding: 0 14px; border: none; border-radius: 18px; background: #C6F36B; color: #0E1014; font-size: 13px; font-weight: 600; cursor: pointer">Активные</button>
+    <button aria-pressed="false" style="height: 36px; padding: 0 14px; border: 1px solid #2B3240; border-radius: 18px; background: transparent; color: #E7EAF0; font-size: 13px; cursor: pointer">С архивом</button>
+  </div>
+
+  <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 8px">
+    <section aria-label="Карточки" style="display: flex; flex-direction: column">
+      <h2 style="margin: 0; padding: 6px 16px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #9AA3B2">КАРТОЧКИ · 2</h2>
+      <sc-for list="{{ cards }}" as="c" hint-placeholder-count="2">
+        <button style="display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 0 16px; border: none; border-bottom: 1px solid #1A1F27; background: transparent; color: #E7EAF0; text-align: left; cursor: pointer">
+          <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 2px; background: {{ c.dot }}"></span>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+            <span>{{ c.pre }}<mark style="background: #3B4A1E; color: #E2FBB5; border-radius: 3px; padding: 0 1px">{{ c.hl }}</mark>{{ c.post }}</span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">{{ c.meta }}</span>
+          </span>
+        </button>
+      </sc-for>
+    </section>
+
+    <section aria-label="Команда" style="display: flex; flex-direction: column">
+      <h2 style="margin: 0; padding: 6px 16px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #9AA3B2">КОМАНДА</h2>
+      <button style="display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 0 16px; border: none; border-bottom: 1px solid #1A1F27; background: transparent; color: #E7EAF0; text-align: left; cursor: pointer">
+        <span aria-hidden="true" style="width: 18px; height: 18px; box-sizing: border-box; border-radius: 5px; border: 1.5px solid #6B7484"></span>
+        <span style="flex: 1">Отметить выполненной «Проверить авторизацию»</span>
+      </button>
+    </section>
+
+    <div style="margin: 8px 16px 0; padding: 12px; border-radius: 10px; border: 1px dashed #2B3240; font-size: 13px; color: #9AA3B2">В архиве ещё 1 совпадение — «Авторизация через Google», W44. Включите «С архивом», чтобы показать.</div>
+  </div>
+
+  <div style="flex: 0 0 80px">
+    <dc-import name="DroidNav" active="none" hint-size="412px,80px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":915}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const cards = [
+      { pre: 'Проверить ', hl: 'автор', post: 'изацию', meta: 'Android · Текущая · до 27.11', dot: '#4ADE80' },
+      { pre: 'Проверить ', hl: 'автор', post: 'изацию на Windows', meta: 'Android · Позже', dot: '#4ADE80' }
+    ];
+    return { cards };
+  }
+}
+</script>
+</body>
+</html>

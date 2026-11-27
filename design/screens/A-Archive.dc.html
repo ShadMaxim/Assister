@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Архив недель · Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit}
+</style>
+</helmet>
+<div style="width: 412px; height: 915px; overflow: hidden; position: relative; box-sizing: border-box; background: #0E1014; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px; color: #E7EAF0; display: flex; flex-direction: column">
+  <header style="padding: 12px 4px 4px 16px; display: flex; align-items: center">
+    <button style="flex: 1; min-height: 48px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 0; border: none; background: transparent; color: #E7EAF0; text-align: left; cursor: pointer">
+      <span style="font-size: 20px; line-height: 26px; font-weight: 600">Архив · Android ▾</span>
+      <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">пустые недели скрыты</span>
+    </button>
+    <button aria-label="Поиск в архиве" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 24px; background: transparent; color: #E7EAF0; cursor: pointer">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+    </button>
+  </header>
+
+  <div style="display: flex; gap: 8px; padding: 8px 16px 12px; overflow-x: auto">
+    <sc-for list="{{ weeks }}" as="w" hint-placeholder-count="5">
+      <button aria-pressed="{{ w.pressed }}" style="flex: 0 0 auto; height: 48px; padding: 0 12px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; border: 1px solid {{ w.border }}; border-radius: 12px; background: {{ w.bg }}; color: {{ w.color }}; cursor: pointer">
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500">{{ w.id }}</span>
+        <span style="font-size: 11px; line-height: 14px">{{ w.dates }}</span>
+      </button>
+    </sc-for>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 12px; font-family: 'JetBrains Mono', monospace; font-size: 12px">
+    <span style="padding: 2px 8px; border-radius: 5px; background: #1C2A14; color: #C6F36B">закрыто 5</span>
+    <span style="padding: 2px 8px; border-radius: 5px; background: #2A2214; color: #F5B544">перенесено 2</span>
+    <span style="padding: 2px 8px; border-radius: 5px; background: #1C212A; color: #C9CFDA">из плана 2</span>
+  </div>
+
+  <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column">
+    <sc-for list="{{ cards }}" as="c" hint-placeholder-count="5">
+      <article style="display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #1A1F27; background: {{ c.bg }}">
+        <div style="display: flex; align-items: center; gap: 14px">
+          <span aria-hidden="true" style="width: 18px; height: 18px; border-radius: 5px; background: #3A4150; color: #E7EAF0; display: flex; align-items: center; justify-content: center">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg>
+          </span>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+            <span>{{ c.title }}</span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">{{ c.meta }}</span>
+          </span>
+        </div>
+        <sc-if value="{{ c.selected }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 8px; padding-left: 32px">
+            <span style="font-size: 12px; color: #9AA3B2">Вернётся в Текущую неделю W48 со статусом «Открыта». Прошлое выполнение останется в истории.</span>
+            <button style="align-self: flex-start; height: 44px; padding: 0 16px; border: none; border-radius: 10px; background: #C6F36B; color: #0E1014; font-weight: 600; cursor: pointer">Вернуть в работу</button>
+          </div>
+        </sc-if>
+      </article>
+    </sc-for>
+  </div>
+
+  <div style="flex: 0 0 80px">
+    <dc-import name="DroidNav" active="archive" hint-size="412px,80px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":915}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const weeks = [
+      { id: 'W47', dates: '16–22 ноя', active: true },
+      { id: 'W46', dates: '09–15 ноя' },
+      { id: 'W45', dates: '02–08 ноя' },
+      { id: 'W44', dates: '26.10–01.11' },
+      { id: 'W42', dates: '12–18 окт' }
+    ].map((w) => ({
+      ...w,
+      pressed: w.active ? 'true' : 'false',
+      bg: w.active ? '#C6F36B' : 'transparent',
+      border: w.active ? '#C6F36B' : '#2B3240',
+      color: w.active ? '#0E1014' : '#E7EAF0'
+    }));
+    const cards = [
+      { title: 'Обновить Gradle Wrapper', meta: 'выполнено 17.11' },
+      { title: 'Починить падение при повороте экрана', meta: 'выполнено 18.11 · ↻1' },
+      { title: 'Добавить аналитику экрана поиска', meta: 'выполнено 19.11 · [4/4]', selected: true },
+      { title: 'Разобрать баги после релиза 3.2', meta: 'выполнено 20.11' },
+      { title: 'Созвон по архитектуре KMP', meta: 'выполнено 21.11' }
+    ].map((c) => ({ ...c, selected: !!c.selected, bg: c.selected ? '#171B22' : 'transparent' }));
+    return { weeks, cards };
+  }
+}
+</script>
+</body>
+</html>

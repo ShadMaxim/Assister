@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Голосовая команда · Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font:inherit}
+</style>
+</helmet>
+<div style="width: 412px; height: 915px; overflow: hidden; position: relative; box-sizing: border-box; background: #0E1014; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px; color: #E7EAF0; display: flex; flex-direction: column">
+  <header aria-hidden="true" style="padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 2px">
+    <span style="font-size: 20px; line-height: 26px; font-weight: 600">Android ▾</span>
+    <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">W48 · 23–29.11 · 3/7</span>
+  </header>
+  <div aria-hidden="true" style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column">
+    <sc-for list="{{ rows }}" as="r" hint-placeholder-count="4">
+      <div style="display: flex; align-items: center; gap: 15px; min-height: 60px; padding: 0 16px; border-bottom: 1px solid #1A1F27">
+        <span style="width: 18px; height: 18px; box-sizing: border-box; border-radius: 5px; border: 1.5px solid #6B7484"></span>
+        <span>{{ r }}</span>
+      </div>
+    </sc-for>
+  </div>
+
+  <div aria-hidden="true" style="position: absolute; left: 0; top: 0; right: 0; bottom: 80px; background: rgba(5, 6, 8, 0.62)"></div>
+
+  <section aria-label="Голосовая команда" style="position: absolute; left: 8px; right: 8px; bottom: 88px; box-sizing: border-box; padding: 16px; border-radius: 24px; background: #171B22; border: 1px solid #2B3240; box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <span style="flex: 1; font-weight: 600">Голосовая команда</span>
+      <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">ru-RU · на устройстве</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 14px; background: #0E1014">
+      <div aria-hidden="true" style="display: flex; align-items: center; gap: 3px; height: 22px">
+        <sc-for list="{{ wave }}" as="bar" hint-placeholder-count="28">
+          <span style="width: 3px; height: {{ bar.h }}; border-radius: 2px; background: #C6F36B; opacity: {{ bar.o }}"></span>
+        </sc-for>
+      </div>
+      <p style="margin: 0; font-size: 16px; line-height: 23px">«Отметь выполненной <b style="font-weight: 600; color: #C6F36B">проверить авторизацию</b> в проекте <b style="font-weight: 600; color: #C6F36B">Android</b>»</p>
+    </div>
+    <fieldset style="margin: 0; padding: 0; border: none; display: flex; flex-direction: column; gap: 6px">
+      <legend style="padding: 0; margin-bottom: 6px; font-size: 13px; color: #9AA3B2">Найдено 2 карточки — какую отметить?</legend>
+      <sc-for list="{{ matches }}" as="m" hint-placeholder-count="2">
+        <label style="display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 12px; border-radius: 12px; border: 1px solid {{ m.border }}; background: {{ m.bg }}; cursor: pointer">
+          <input type="radio" name="match" checked="{{ m.checked }}" style="width: 18px; height: 18px; margin: 0; accent-color: #C6F36B">
+          <span style="flex: 1; display: flex; flex-direction: column">
+            <span>{{ m.title }}</span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">{{ m.meta }}</span>
+          </span>
+        </label>
+      </sc-for>
+    </fieldset>
+    <div style="display: flex; gap: 10px">
+      <button style="flex: 1; height: 48px; border: 1px solid #2B3240; border-radius: 12px; background: transparent; color: #E7EAF0; font-weight: 600; cursor: pointer">Отмена</button>
+      <button style="flex: 1.6; height: 48px; border: none; border-radius: 12px; background: #C6F36B; color: #0E1014; font-weight: 600; cursor: pointer">Отметить выполненной</button>
+    </div>
+  </section>
+
+  <div style="flex: 0 0 80px; position: relative">
+    <dc-import name="DroidNav" active="projects" recording="{{ true }}" hint-size="412px,80px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":915}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const rows = ['Обновить экран поиска', 'Сравнить Room и SQLDelight', 'Проверить авторизацию', 'Миграция на Kotlin 2.4'];
+    const heights = [6, 10, 16, 12, 20, 14, 8, 18, 22, 12, 9, 16, 20, 11, 7, 14, 19, 22, 13, 9, 15, 18, 10, 6, 12, 16, 8, 5];
+    const wave = heights.map((h, i) => ({ h: h + 'px', o: i > 20 ? '0.35' : '1' }));
+    const matches = [
+      { title: 'Проверить авторизацию', meta: 'Android · Текущая · до 27.11', checked: true },
+      { title: 'Проверить авторизацию на Windows', meta: 'Android · Позже' }
+    ].map((m) => ({ ...m, checked: !!m.checked, border: m.checked ? '#C6F36B' : '#2B3240', bg: m.checked ? '#1F2530' : 'transparent' }));
+    return { rows, wave, matches };
+  }
+}
+</script>
+</body>
+</html>

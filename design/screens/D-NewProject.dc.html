@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Новый проект</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font:inherit}
+</style>
+</helmet>
+<section aria-label="Новый проект" style="width: 520px; height: 480px; box-sizing: border-box; overflow: hidden; padding: 20px 22px; background: #171B22; border: 1px solid #2B3240; border-radius: 14px; font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 18px; color: #E7EAF0; display: flex; flex-direction: column; gap: 16px">
+  <h1 style="margin: 0; font-size: 18px; line-height: 24px; font-weight: 600">Новый проект</h1>
+
+  <label style="display: flex; flex-direction: column; gap: 6px">
+    <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">НАЗВАНИЕ</span>
+    <input type="text" value="Книги" style="height: 38px; padding: 0 12px; border: 1px solid #C6F36B; border-radius: 8px; background: #0E1014; color: #E7EAF0; font-size: 15px; outline: none">
+  </label>
+
+  <fieldset style="margin: 0; padding: 0; border: none; display: flex; flex-direction: column; gap: 6px">
+    <legend style="padding: 0 0 6px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">ЦВЕТ</legend>
+    <div style="display: flex; gap: 8px">
+      <sc-for list="{{ colors }}" as="c" hint-placeholder-count="6">
+        <button aria-label="{{ c.name }}" aria-pressed="{{ c.pressed }}" style="width: 28px; height: 28px; padding: 0; border: 2px solid {{ c.ring }}; border-radius: 8px; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 16px; height: 16px; border-radius: 4px; background: {{ c.hex }}"></span></button>
+      </sc-for>
+    </div>
+  </fieldset>
+
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">КОЛОНКИ ПО УМОЛЧАНИЮ</span>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{ columns }}" as="col" hint-placeholder-count="3">
+        <div style="padding: 8px 10px; border-radius: 8px; background: #0E1014; border: 1px solid #222832; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 12px; font-weight: 600">{{ col.name }}</span>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">{{ col.sub }}</span>
+        </div>
+      </sc-for>
+    </div>
+    <span style="font-size: 12px; color: #9AA3B2">Системные колонки можно переименовать — их роль при закрытии недели сохранится. Свои колонки добавляются на доске.</span>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 12px">
+    <span style="flex: 1">Закрепить в боковой панели</span>
+    <button role="switch" aria-checked="false" aria-label="Закрепить в боковой панели" style="width: 38px; height: 22px; padding: 2px; border: none; border-radius: 11px; background: #3A4150; display: flex; justify-content: flex-start; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #C9CFDA"></span></button>
+  </div>
+
+  <footer style="margin-top: auto; display: flex; gap: 8px; justify-content: flex-end">
+    <button style="height: 34px; padding: 0 12px; border: 1px solid #2B3240; border-radius: 8px; background: transparent; color: #E7EAF0; cursor: pointer">Отмена</button>
+    <button style="height: 34px; padding: 0 14px; border: none; border-radius: 8px; background: #C6F36B; color: #0E1014; font-weight: 600; cursor: pointer">Создать <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px">↵</span></button>
+  </footer>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":520,"height":480}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const colors = [
+      { name: 'Зелёный', hex: '#4ADE80' },
+      { name: 'Синий', hex: '#60A5FA' },
+      { name: 'Жёлтый', hex: '#FBBF24' },
+      { name: 'Розовый', hex: '#F472B6' },
+      { name: 'Фиолетовый', hex: '#A78BFA' },
+      { name: 'Бирюзовый', hex: '#2DD4BF', active: true }
+    ].map((c) => ({ ...c, pressed: c.active ? 'true' : 'false', ring: c.active ? '#E7EAF0' : 'transparent' }));
+    const columns = [
+      { name: 'Текущая неделя', sub: '23–29.11' },
+      { name: 'Следующая неделя', sub: '30.11–06.12' },
+      { name: 'Позже', sub: 'без даты' }
+    ];
+    return { colors, columns };
+  }
+}
+</script>
+</body>
+</html>

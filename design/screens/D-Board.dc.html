@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Доска проекта · desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1014}
+a{color:#C6F36B;text-decoration:none}a:hover{color:#E2FBB5;text-decoration:underline}
+button,input{font:inherit}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 18px; color: #E7EAF0; background: #0E1014; min-height: 960px; display: flex; flex-wrap: wrap; align-items: stretch">
+  <div style="flex: 1 1 208px; max-width: 100%; display: flex; flex-direction: column">
+    <dc-import name="DeskSidebar" active="android" hint-size="100%,930px"></dc-import>
+  </div>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 14px 20px 16px; display: flex; flex-direction: column; gap: 14px">
+    <label style="display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 8px 0 14px; border: 1px solid #2B3240; border-radius: 10px; background: #171B22">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA3B2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7l5 5-5 5M12 19h7"></path></svg>
+      <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Команда или поиск</span>
+      <input type="text" placeholder="Найти или скомандовать: «добавь … в проект Android на следующую неделю»" style="flex: 1; min-width: 0; height: 40px; border: none; outline: none; background: transparent; color: #E7EAF0; font-size: 14px">
+      <kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2; border: 1px solid #2B3240; border-radius: 5px; padding: 1px 6px">⌘K</kbd>
+      <button aria-label="Голосовая команда" style="height: 30px; padding: 0 10px; display: flex; align-items: center; gap: 6px; border: none; border-radius: 7px; background: #C6F36B; color: #0E1014; font-weight: 600; cursor: pointer">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px">⌥Space</span>
+      </button>
+    </label>
+
+    <header style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px">
+      <h1 style="margin: 0; font-size: 18px; line-height: 24px; font-weight: 600">Android</h1>
+      <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA3B2">W48 · 23–29.11 · 3/7 · закрытие через 1д 6ч</span>
+      <span style="flex: 1"></span>
+      <button aria-pressed="true" style="height: 26px; padding: 0 10px; border: 1px solid #2B3240; border-radius: 6px; background: #1F2530; color: #E7EAF0; font-size: 12px; cursor: pointer">Скрыть выполненные</button>
+      <button style="height: 26px; padding: 0 10px; border: 1px solid #2B3240; border-radius: 6px; background: transparent; color: #E7EAF0; font-size: 12px; cursor: pointer">+ Колонка</button>
+      <button style="height: 26px; padding: 0 10px; border: 1px solid #2B3240; border-radius: 6px; background: transparent; color: #E7EAF0; font-size: 12px; cursor: pointer">Архив</button>
+    </header>
+
+    <div style="overflow-x: auto; display: flex; gap: 10px; align-items: flex-start; padding-bottom: 6px">
+      <sc-for list="{{ columns }}" as="col" hint-placeholder-count="4">
+        <section aria-label="{{ col.title }}" style="flex: 0 0 236px; display: flex; flex-direction: column; gap: 4px">
+          <div style="display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px">
+            <h2 style="margin: 0; flex: 1; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #C9CFDA">{{ col.title }}</h2>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">{{ col.count }}</span>
+          </div>
+          <sc-if value="{{ col.isCurrent }}" hint-placeholder-val="{{ false }}">
+            <div style="height: 2px; margin: 0 6px 4px; background: #262C36"><div style="width: 43%; height: 2px; background: #C6F36B"></div></div>
+          </sc-if>
+          <sc-for list="{{ col.cards }}" as="card" hint-placeholder-count="3">
+            <article style="display: flex; gap: 8px; align-items: flex-start; padding: 8px; border-radius: 7px; background: {{ card.bg }}; border: 1px solid {{ card.border }}; box-shadow: {{ card.ring }}">
+              <button aria-label="Выполнено" aria-pressed="false" style="flex: 0 0 auto; width: 15px; height: 15px; margin-top: 1px; padding: 0; box-sizing: border-box; border-radius: 4px; border: 1.5px solid #6B7484; background: transparent; cursor: pointer"></button>
+              <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+                <span>{{ card.title }}</span>
+                <sc-if value="{{ card.hasMeta }}" hint-placeholder-val="{{ true }}">
+                  <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 14px; color: #9AA3B2; display: flex; flex-wrap: wrap; gap: 8px">
+                    <sc-if value="{{ card.hasDeadline }}" hint-placeholder-val="{{ false }}"><span style="color: {{ card.deadlineColor }}">до {{ card.deadline }}</span></sc-if>
+                    <sc-if value="{{ card.hasChecklist }}" hint-placeholder-val="{{ false }}"><span>[{{ card.checklist }}]</span></sc-if>
+                    <sc-if value="{{ card.hasComments }}" hint-placeholder-val="{{ false }}"><span>{{ card.comments }} комм</span></sc-if>
+                    <sc-if value="{{ card.hasCarry }}" hint-placeholder-val="{{ false }}"><span style="color: #F5B544">↻{{ card.carry }}</span></sc-if>
+                  </span>
+                </sc-if>
+              </div>
+            </article>
+          </sc-for>
+          <button style="height: 28px; padding: 0 8px; border: none; border-radius: 6px; background: transparent; color: #9AA3B2; text-align: left; cursor: pointer">+ карточка <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px">N</span></button>
+        </section>
+      </sc-for>
+    </div>
+
+    <div role="status" style="margin-top: auto; align-self: center; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 14px; border-radius: 10px; background: #1F242D; border: 1px solid #2B3240; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C6F36B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
+      <span>Добавлено «Подготовить демо голосовых команд» → <b style="font-weight: 600">Android · Следующая неделя</b></span>
+      <button style="height: 26px; padding: 0 10px; border: none; border-radius: 6px; background: #2B3240; color: #E7EAF0; cursor: pointer">Отменить <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">⌘Z</span></button>
+    </div>
+  </main>
+
+  <aside aria-label="Карточка «Обновить экран поиска»" style="flex: 1 1 360px; max-width: 100%; box-sizing: border-box; background: #12151B; border-left: 1px solid #222832; padding: 16px 20px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">
+      <span style="flex: 1">ANDROID / ТЕКУЩАЯ НЕДЕЛЯ</span>
+      <span>Esc</span>
+      <button aria-label="Закрыть карточку" style="width: 26px; height: 26px; padding: 0; display: flex; align-items: center; justify-content: center; border: none; border-radius: 6px; background: #1C212A; color: #E7EAF0; cursor: pointer">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+      </button>
+    </div>
+    <h2 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 600">Обновить экран поиска</h2>
+    <dl style="margin: 0; display: grid; grid-template-columns: 84px minmax(0, 1fr); row-gap: 8px; column-gap: 10px; font-size: 12px">
+      <dt style="color: #9AA3B2">статус</dt><dd style="margin: 0">открыта <span style="font-family: 'JetBrains Mono', monospace; color: #9AA3B2">· X</span></dd>
+      <dt style="color: #9AA3B2">дедлайн</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace">пн 30.11</dd>
+      <dt style="color: #9AA3B2">метки</dt><dd style="margin: 0; display: flex; gap: 6px"><span style="padding: 0 6px; border-radius: 4px; background: #1C212A; border: 1px solid #2B3240">ui</span><span style="padding: 0 6px; border-radius: 4px; background: #1C212A; border: 1px solid #2B3240">поиск</span></dd>
+      <dt style="color: #9AA3B2">перенос</dt><dd style="margin: 0; color: #F5B544; font-family: 'JetBrains Mono', monospace">↻1 · из W47</dd>
+    </dl>
+    <p style="margin: 0; line-height: 20px; color: #C9CFDA">Новая выдача с подсветкой совпадений, пустое состояние и пагинация. Поведение как в веб-версии.</p>
+    <section style="display: flex; flex-direction: column; gap: 4px">
+      <h3 style="margin: 0 0 4px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #9AA3B2">ЧЕК-ЛИСТ 2/5</h3>
+      <sc-for list="{{ checklist }}" as="item" hint-placeholder-count="5">
+        <label style="display: flex; align-items: center; gap: 8px; min-height: 24px; cursor: pointer">
+          <input type="checkbox" checked="{{ item.done }}" style="width: 14px; height: 14px; margin: 0; accent-color: #C6F36B">
+          <span style="color: {{ item.color }}; text-decoration: {{ item.deco }}">{{ item.text }}</span>
+        </label>
+      </sc-for>
+    </section>
+    <section style="display: flex; flex-direction: column; gap: 4px">
+      <h3 style="margin: 0 0 4px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #9AA3B2">ССЫЛКИ</h3>
+      <a href="#">Макеты экрана поиска</a>
+      <a href="#">MR !412 · search-redesign</a>
+    </section>
+    <section style="display: flex; flex-direction: column; gap: 6px">
+      <h3 style="margin: 0 0 2px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #9AA3B2">ЖУРНАЛ</h3>
+      <div style="display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: 10px; row-gap: 6px; font-size: 12px">
+        <span style="font-family: 'JetBrains Mono', monospace; color: #9AA3B2">25.11</span><span>Вы: подсветку делаем через AnnotatedString, без WebView.</span>
+        <span style="font-family: 'JetBrains Mono', monospace; color: #9AA3B2">23.11</span><span style="color: #C9CFDA">перенесена из W47 автоматически</span>
+        <span style="font-family: 'JetBrains Mono', monospace; color: #9AA3B2">18.11</span><span style="color: #C9CFDA">создана голосом</span>
+      </div>
+      <label style="display: block; margin-top: 4px">
+        <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Новый комментарий</span>
+        <input type="text" placeholder="Комментарий… (C)" style="width: 100%; box-sizing: border-box; height: 32px; padding: 0 10px; border: 1px solid #2B3240; border-radius: 7px; background: #171B22; color: #E7EAF0">
+      </label>
+    </section>
+  </aside>
+
+  <div style="flex: 1 1 100%; min-width: 0">
+    <dc-import name="DeskStatus" sync="ok" hint-size="100%,30px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const deco = (c) => ({
+      ...c,
+      hasDeadline: !!c.deadline,
+      hasChecklist: !!c.checklist,
+      hasComments: !!c.comments,
+      hasCarry: !!c.carry,
+      hasMeta: !!(c.deadline || c.checklist || c.comments || c.carry),
+      bg: c.selected ? '#1F2530' : '#171B22',
+      border: c.selected ? '#C6F36B' : '#222832',
+      ring: c.selected ? '0 0 0 1px #C6F36B' : 'none',
+      deadlineColor: c.late ? '#FF7A6B' : '#9AA3B2'
+    });
+    const columns = [
+      { title: 'Текущая', count: '3/7', isCurrent: true, cards: [
+        { title: 'Обновить экран поиска', deadline: '30.11', checklist: '2/5', comments: '3', carry: '1', selected: true },
+        { title: 'Сравнить Room и SQLDelight', comments: '1', carry: '2' },
+        { title: 'Проверить авторизацию', deadline: '27.11', late: true, checklist: '3/4' },
+        { title: 'Миграция на Kotlin 2.4', checklist: '1/4' }
+      ] },
+      { title: 'Следующая', count: '4', cards: [
+        { title: 'Голосовые команды: прототип', checklist: '0/3' },
+        { title: 'Обновить зависимости' },
+        { title: 'Подготовить демо', deadline: '03.12' },
+        { title: 'Подготовить демо голосовых команд' }
+      ] },
+      { title: 'На проверке', count: '2', cards: [
+        { title: 'Экран онбординга', comments: '2' },
+        { title: 'Тёмная тема' }
+      ] },
+      { title: 'Позже', count: '4', cards: [
+        { title: 'Импорт из Trello' },
+        { title: 'Виджет для Android' },
+        { title: 'Пятничный обзор' },
+        { title: 'Проверить авторизацию на Windows' }
+      ] }
+    ].map((col) => ({ ...col, isCurrent: !!col.isCurrent, cards: col.cards.map(deco) }));
+    const checklist = [
+      { text: 'Разметка выдачи', done: true },
+      { text: 'Пустое состояние', done: true },
+      { text: 'Подсветка совпадений', done: false },
+      { text: 'Пагинация', done: false },
+      { text: 'UI-тесты', done: false }
+    ].map((i) => ({ ...i, color: i.done ? '#7D8594' : '#E7EAF0', deco: i.done ? 'line-through' : 'none' }));
+    return { columns, checklist };
+  }
+}
+</script>
+</body>
+</html>

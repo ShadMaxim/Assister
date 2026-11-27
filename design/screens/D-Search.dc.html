@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Поиск и команды ⌘K</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font:inherit}
+</style>
+</helmet>
+<div role="dialog" aria-label="Поиск и команды" style="width: 720px; height: 560px; box-sizing: border-box; overflow: hidden; background: #171B22; border: 1px solid #2B3240; border-radius: 14px; font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 18px; color: #E7EAF0; display: flex; flex-direction: column">
+  <label style="display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 16px; border-bottom: 1px solid #2B3240">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9AA3B2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+    <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Поиск или команда</span>
+    <input type="text" value="автор" style="flex: 1; min-width: 0; height: 40px; border: none; outline: none; background: transparent; color: #E7EAF0; font-size: 16px">
+    <button aria-pressed="false" style="height: 26px; padding: 0 8px; border: 1px solid #2B3240; border-radius: 6px; background: transparent; color: #9AA3B2; font-size: 12px; cursor: pointer">в архиве <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px">⌥A</span></button>
+  </label>
+
+  <div style="flex: 1; min-height: 0; overflow: hidden; padding: 8px; display: flex; flex-direction: column; gap: 10px">
+    <section aria-label="Карточки" style="display: flex; flex-direction: column; gap: 2px">
+      <h2 style="margin: 4px 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #9AA3B2">КАРТОЧКИ · 2</h2>
+      <sc-for list="{{ cards }}" as="c" hint-placeholder-count="2">
+        <button style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border: none; border-radius: 8px; background: {{ c.bg }}; color: #E7EAF0; text-align: left; cursor: pointer">
+          <span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 2px; background: {{ c.dot }}"></span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+            <span>{{ c.pre }}<mark style="background: #3B4A1E; color: #E2FBB5; border-radius: 3px; padding: 0 1px">{{ c.hl }}</mark>{{ c.post }}</span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">{{ c.meta }}</span>
+          </span>
+          <sc-if value="{{ c.selected }}" hint-placeholder-val="{{ false }}">
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #C6F36B">↵ открыть</span>
+          </sc-if>
+        </button>
+      </sc-for>
+    </section>
+
+    <section aria-label="Команды" style="display: flex; flex-direction: column; gap: 2px">
+      <h2 style="margin: 4px 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #9AA3B2">КОМАНДЫ ДЛЯ ВЫБРАННОЙ</h2>
+      <sc-for list="{{ commands }}" as="cmd" hint-placeholder-count="4">
+        <button style="display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border: none; border-radius: 8px; background: transparent; color: #E7EAF0; text-align: left; cursor: pointer">
+          <span style="flex: 1">{{ cmd.label }}</span>
+          <kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2; border: 1px solid #2B3240; border-radius: 5px; padding: 0 6px">{{ cmd.key }}</kbd>
+        </button>
+      </sc-for>
+    </section>
+
+    <div style="margin: 0 8px; padding: 10px 12px; border-radius: 8px; border: 1px dashed #2B3240; font-size: 12px; color: #9AA3B2">В архиве ещё 1 совпадение — «Авторизация через Google», W44. Нажмите ⌥A, чтобы показать.</div>
+  </div>
+
+  <footer style="height: 36px; padding: 0 16px; display: flex; align-items: center; gap: 16px; border-top: 1px solid #2B3240; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">
+    <span>↑↓ — выбор</span><span>↵ — открыть</span><span>⇥ — команды</span><span style="flex: 1"></span><span>начните с «добавь», «отметь», «создай» для команды</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const cards = [
+      { pre: 'Проверить ', hl: 'автор', post: 'изацию', meta: 'Android · Текущая · до 27.11 · [3/4]', dot: '#4ADE80', selected: true },
+      { pre: 'Проверить ', hl: 'автор', post: 'изацию на Windows', meta: 'Android · Позже', dot: '#4ADE80' }
+    ].map((c) => ({ ...c, selected: !!c.selected, bg: c.selected ? '#1F2530' : 'transparent' }));
+    const commands = [
+      { label: 'Отметить выполненной', key: 'X' },
+      { label: 'Перенести на следующую неделю', key: '⇧→' },
+      { label: 'Задать дедлайн', key: 'D' },
+      { label: 'Открыть в проекте', key: '↵' }
+    ];
+    return { cards, commands };
+  }
+}
+</script>
+</body>
+</html>

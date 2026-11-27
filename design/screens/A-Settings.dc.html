@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Настройки · Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit}
+</style>
+</helmet>
+<div style="width: 412px; height: 915px; overflow: hidden; position: relative; box-sizing: border-box; background: #0E1014; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px; color: #E7EAF0; display: flex; flex-direction: column">
+  <header style="padding: 8px 4px; display: flex; align-items: center; gap: 4px">
+    <button aria-label="Назад" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 24px; background: transparent; color: #E7EAF0; cursor: pointer">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+    </button>
+    <h1 style="margin: 0; font-size: 20px; font-weight: 600">Настройки</h1>
+  </header>
+
+  <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 8px">
+    <sc-for list="{{ sections }}" as="sec" hint-placeholder-count="4">
+      <section aria-label="{{ sec.title }}" style="display: flex; flex-direction: column">
+        <h2 style="margin: 0; padding: 8px 16px 4px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #9AA3B2">{{ sec.title }}</h2>
+        <sc-for list="{{ sec.rows }}" as="r" hint-placeholder-count="2">
+          <button style="display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; border: none; border-bottom: 1px solid #1A1F27; background: transparent; color: {{ r.color }}; text-align: left; cursor: pointer">
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+              <span>{{ r.label }}</span>
+              <sc-if value="{{ r.hasSub }}" hint-placeholder-val="{{ false }}">
+                <span style="font-size: 12px; line-height: 16px; color: #9AA3B2">{{ r.sub }}</span>
+              </sc-if>
+            </span>
+            <sc-if value="{{ r.isSwitch }}" hint-placeholder-val="{{ false }}">
+              <span aria-hidden="true" style="width: 38px; height: 22px; box-sizing: border-box; padding: 2px; border-radius: 11px; background: #C6F36B; display: flex; justify-content: flex-end"><span style="width: 18px; height: 18px; border-radius: 50%; background: #0E1014"></span></span>
+            </sc-if>
+            <sc-if value="{{ r.hasValue }}" hint-placeholder-val="{{ false }}">
+              <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">{{ r.value }}</span>
+            </sc-if>
+          </button>
+        </sc-for>
+      </section>
+    </sc-for>
+  </div>
+
+  <div style="flex: 0 0 80px">
+    <dc-import name="DroidNav" active="projects" hint-size="412px,80px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":915}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const row = (r) => ({
+      ...r,
+      color: r.danger ? '#FF7A6B' : '#E7EAF0',
+      hasSub: !!r.sub,
+      hasValue: !!r.value,
+      isSwitch: !!r.isSwitch
+    });
+    const sections = [
+      { title: 'АККАУНТ', rows: [
+        { label: 'you@example.com', sub: 'синхронизация включена · 2 устройства' },
+        { label: 'Выйти' },
+        { label: 'Выйти на всех устройствах' }
+      ] },
+      { title: 'НЕДЕЛЯ И ВРЕМЯ', rows: [
+        { label: 'Часовой пояс', sub: 'Изменение применится с W49', value: 'Europe/Minsk' }
+      ] },
+      { title: 'ГОЛОС', rows: [
+        { label: 'Распознавание', sub: 'Аудио не сохраняется и не уходит на наш сервер', value: 'ru-RU · на устройстве' },
+        { label: 'Подсказывать названия', sub: 'Проекты и карточки помогают распознаванию', isSwitch: true }
+      ] },
+      { title: 'ДАННЫЕ', rows: [
+        { label: 'Выгрузить в JSON', sub: 'Проекты, карточки и архив недель' },
+        { label: 'Удалить аккаунт', sub: 'Нужно подтвердить вход кодом', danger: true }
+      ] }
+    ].map((s) => ({ ...s, rows: s.rows.map(row) }));
+    return { sections };
+  }
+}
+</script>
+</body>
+</html>

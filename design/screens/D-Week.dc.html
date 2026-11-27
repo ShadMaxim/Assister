@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Моя неделя · desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1014}
+a{color:#C6F36B;text-decoration:none}a:hover{color:#E2FBB5;text-decoration:underline}
+button,input{font:inherit}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 18px; color: #E7EAF0; background: #0E1014; min-height: 960px; display: flex; flex-wrap: wrap; align-items: stretch">
+  <div style="flex: 1 1 208px; max-width: 100%; display: flex; flex-direction: column">
+    <dc-import name="DeskSidebar" active="week" hint-size="100%,930px"></dc-import>
+  </div>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 14px 24px 16px; display: flex; flex-direction: column; gap: 16px">
+    <label style="display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 8px 0 14px; border: 1px solid #2B3240; border-radius: 10px; background: #171B22">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA3B2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7l5 5-5 5M12 19h7"></path></svg>
+      <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Команда или поиск</span>
+      <input type="text" placeholder="Найти или скомандовать…" style="flex: 1; min-width: 0; height: 40px; border: none; outline: none; background: transparent; color: #E7EAF0; font-size: 14px">
+      <kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2; border: 1px solid #2B3240; border-radius: 5px; padding: 1px 6px">⌘K</kbd>
+      <button aria-label="Голосовая команда" style="height: 30px; padding: 0 10px; display: flex; align-items: center; gap: 6px; border: none; border-radius: 7px; background: #C6F36B; color: #0E1014; cursor: pointer">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px">⌥Space</span>
+      </button>
+    </label>
+
+    <header style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px">
+      <h1 style="margin: 0; font-size: 18px; line-height: 24px; font-weight: 600">Моя неделя</h1>
+      <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA3B2">W48 · 23–29.11 · все проекты · 12 открыто</span>
+      <span style="flex: 1"></span>
+      <button aria-pressed="true" style="height: 26px; padding: 0 10px; border: 1px solid #2B3240; border-radius: 6px; background: #1F2530; color: #E7EAF0; font-size: 12px; cursor: pointer">Скрыть выполненные</button>
+    </header>
+
+    <div style="display: flex; flex-direction: column; gap: 18px">
+      <sc-for list="{{ groups }}" as="group" hint-placeholder-count="5">
+        <section aria-label="{{ group.name }}" style="display: flex; flex-direction: column; gap: 2px">
+          <div style="display: flex; align-items: center; gap: 10px; height: 26px">
+            <span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 2px; background: {{ group.dot }}"></span>
+            <h2 style="margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #C9CFDA">{{ group.name }}</h2>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">{{ group.progress }}</span>
+            <span aria-hidden="true" style="flex: 1; height: 1px; background: #1F242D"></span>
+          </div>
+          <sc-for list="{{ group.rows }}" as="row" hint-placeholder-count="3">
+            <article style="display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 8px; border-radius: 6px; background: {{ row.bg }}">
+              <button aria-label="Выполнено" aria-pressed="false" style="flex: 0 0 auto; width: 15px; height: 15px; padding: 0; box-sizing: border-box; border-radius: 4px; border: 1.5px solid #6B7484; background: transparent; cursor: pointer"></button>
+              <span style="flex: 1; min-width: 0">{{ row.title }}</span>
+              <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2; display: flex; gap: 10px">
+                <sc-if value="{{ row.hasDeadline }}" hint-placeholder-val="{{ false }}"><span style="color: {{ row.deadlineColor }}">до {{ row.deadline }}</span></sc-if>
+                <sc-if value="{{ row.hasChecklist }}" hint-placeholder-val="{{ false }}"><span>[{{ row.checklist }}]</span></sc-if>
+                <sc-if value="{{ row.hasCarry }}" hint-placeholder-val="{{ false }}"><span style="color: #F5B544">↻{{ row.carry }}</span></sc-if>
+                <sc-if value="{{ row.selected }}" hint-placeholder-val="{{ false }}"><span style="color: #C6F36B">↵ открыть в проекте</span></sc-if>
+              </span>
+            </article>
+          </sc-for>
+          <sc-if value="{{ group.hasDone }}" hint-placeholder-val="{{ true }}">
+            <div style="padding: 4px 8px 0 33px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #7D8594">+ {{ group.done }} выполнено</div>
+          </sc-if>
+        </section>
+      </sc-for>
+    </div>
+  </main>
+
+  <aside aria-label="Итоги недели" style="flex: 1 1 340px; max-width: 100%; box-sizing: border-box; background: #12151B; border-left: 1px solid #222832; padding: 18px 20px; display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">НЕДЕЛЯ 48</div>
+      <div style="font-size: 20px; line-height: 26px; font-weight: 600">23–29 ноября</div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+      <sc-for list="{{ stats }}" as="stat" hint-placeholder-count="4">
+        <div style="padding: 10px 12px; border-radius: 8px; background: #171B22; border: 1px solid #222832">
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 22px; line-height: 28px; color: {{ stat.color }}">{{ stat.value }}</div>
+          <div style="font-size: 12px; color: #9AA3B2">{{ stat.label }}</div>
+        </div>
+      </sc-for>
+    </div>
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <h3 style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #9AA3B2">ПО ПРОЕКТАМ</h3>
+      <sc-for list="{{ bars }}" as="bar" hint-placeholder-count="5">
+        <div style="display: grid; grid-template-columns: 92px minmax(0, 1fr) 36px; align-items: center; gap: 10px; font-size: 12px">
+          <span>{{ bar.name }}</span>
+          <span style="height: 4px; border-radius: 2px; background: #262C36; overflow: hidden"><span style="display: block; width: {{ bar.width }}; height: 4px; background: {{ bar.dot }}"></span></span>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2; text-align: right">{{ bar.value }}</span>
+        </div>
+      </sc-for>
+    </section>
+    <section style="display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 8px; border: 1px dashed #2B3240">
+      <h3 style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #9AA3B2">ЗАКРЫТИЕ · ПН 30.11 00:00 · EUROPE/MINSK</h3>
+      <div style="font-size: 12px; color: #C9CFDA">Через 1 д 6 ч. Если ничего не менять:</div>
+      <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-family: 'JetBrains Mono', monospace; font-size: 12px">
+        <li>7 выполненных → архив W48</li>
+        <li style="color: #F5B544">12 открытых → W49, ↻+1</li>
+        <li>9 из «Следующей» → W49</li>
+      </ul>
+    </section>
+  </aside>
+
+  <div style="flex: 1 1 100%; min-width: 0">
+    <dc-import name="DeskStatus" sync="ok" hints="J/K — по строкам · X — выполнить · ↵ — открыть в проекте · ⇧N — на следующую неделю" hint-size="100%,30px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const row = (r) => ({
+      ...r,
+      selected: !!r.selected,
+      hasDeadline: !!r.deadline,
+      hasChecklist: !!r.checklist,
+      hasCarry: !!r.carry,
+      bg: r.selected ? '#1F2530' : 'transparent',
+      deadlineColor: r.late ? '#FF7A6B' : '#9AA3B2'
+    });
+    const groups = [
+      { name: 'Android', dot: '#4ADE80', progress: '3/7', done: 3, rows: [
+        { title: 'Обновить экран поиска', deadline: '30.11', checklist: '2/5', carry: '1' },
+        { title: 'Сравнить Room и SQLDelight', carry: '2' },
+        { title: 'Проверить авторизацию', deadline: '27.11', late: true, checklist: '3/4', selected: true },
+        { title: 'Миграция на Kotlin 2.4', checklist: '1/4' }
+      ] },
+      { name: 'Assister', dot: '#60A5FA', progress: '2/5', done: 2, rows: [
+        { title: 'Спайк: речь из подписанного .app', checklist: '1/3', carry: '1' },
+        { title: 'Схема БД под синхронизацию', deadline: '29.11' },
+        { title: 'Подменяемый Clock для закрытия недели', checklist: '0/2' }
+      ] },
+      { name: 'Дом', dot: '#FBBF24', progress: '1/3', done: 1, rows: [
+        { title: 'Оплатить интернет', deadline: '30.11' },
+        { title: 'Купить фильтр для воды' }
+      ] },
+      { name: 'Здоровье', dot: '#F472B6', progress: '1/2', done: 1, rows: [
+        { title: 'Записаться к стоматологу', carry: '3' }
+      ] },
+      { name: 'Английский', dot: '#A78BFA', progress: '0/2', done: 0, rows: [
+        { title: 'Урок с преподавателем', deadline: '26.11', late: true },
+        { title: 'Серия без субтитров' }
+      ] }
+    ].map((g) => ({ ...g, hasDone: g.done > 0, rows: g.rows.map(row) }));
+    const stats = [
+      { value: '12', label: 'открыто', color: '#E7EAF0' },
+      { value: '7', label: 'выполнено', color: '#C6F36B' },
+      { value: '4', label: 'тянутся с прошлых недель', color: '#F5B544' },
+      { value: '2', label: 'просрочено', color: '#FF7A6B' }
+    ];
+    const bars = [
+      { name: 'Android', dot: '#4ADE80', value: '3/7', width: '43%' },
+      { name: 'Assister', dot: '#60A5FA', value: '2/5', width: '40%' },
+      { name: 'Дом', dot: '#FBBF24', value: '1/3', width: '33%' },
+      { name: 'Здоровье', dot: '#F472B6', value: '1/2', width: '50%' },
+      { name: 'Английский', dot: '#A78BFA', value: '0/2', width: '0%' }
+    ];
+    return { groups, stats, bars };
+  }
+}
+</script>
+</body>
+</html>

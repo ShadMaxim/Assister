@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Архив недель проекта · desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1014}
+a{color:#C6F36B;text-decoration:none}a:hover{color:#E2FBB5;text-decoration:underline}
+button,input{font:inherit}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 18px; color: #E7EAF0; background: #0E1014; min-height: 960px; display: flex; flex-wrap: wrap; align-items: stretch">
+  <div style="flex: 1 1 208px; max-width: 100%; display: flex; flex-direction: column">
+    <dc-import name="DeskSidebar" active="android" hint-size="100%,930px"></dc-import>
+  </div>
+
+  <nav aria-label="Закрытые недели" style="flex: 1 1 280px; max-width: 100%; box-sizing: border-box; background: #12151B; border-right: 1px solid #222832; padding: 16px 12px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: baseline; gap: 8px; padding: 0 6px">
+      <h1 style="margin: 0; flex: 1; font-size: 16px; font-weight: 600">Архив · Android</h1>
+      <button style="height: 24px; padding: 0 8px; border: 1px solid #2B3240; border-radius: 6px; background: transparent; color: #E7EAF0; font-size: 12px; cursor: pointer">← Доска</button>
+    </div>
+    <label style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 1px solid #2B3240; border-radius: 8px; background: #171B22">
+      <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Поиск в архиве</span>
+      <input type="text" placeholder="Найти в архиве проекта" style="flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: #E7EAF0">
+    </label>
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{ weeks }}" as="w" hint-placeholder-count="6">
+        <button aria-current="{{ w.current }}" style="display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border: none; border-radius: 7px; background: {{ w.bg }}; color: #E7EAF0; text-align: left; cursor: pointer">
+          <span style="display: flex; width: 100%; gap: 8px">
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500">{{ w.id }}</span>
+            <span style="flex: 1; color: #C9CFDA">{{ w.dates }}</span>
+          </span>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">✓{{ w.done }} · ↻{{ w.carried }} · ↑{{ w.raised }}</span>
+        </button>
+      </sc-for>
+    </div>
+    <div style="margin-top: auto; padding: 0 6px; font-size: 12px; color: #9AA3B2">Недели без закрытых карточек не показываются.</div>
+  </nav>
+
+  <main style="flex: 999 1 520px; min-width: 0; box-sizing: border-box; padding: 18px 24px; display: flex; flex-direction: column; gap: 16px">
+    <header style="display: flex; flex-direction: column; gap: 6px">
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">W47 · ЗАКРЫТА ПН 23.11 00:00</div>
+      <h2 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">16–22 ноября</h2>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12px">
+        <span style="padding: 2px 8px; border-radius: 5px; background: #1C2A14; color: #C6F36B">закрыто 5</span>
+        <span style="padding: 2px 8px; border-radius: 5px; background: #2A2214; color: #F5B544">перенесено 2</span>
+        <span style="padding: 2px 8px; border-radius: 5px; background: #1C212A; color: #C9CFDA">поднято из плана 2</span>
+      </div>
+    </header>
+
+    <div style="display: flex; flex-direction: column; gap: 4px; max-width: 760px">
+      <sc-for list="{{ cards }}" as="c" hint-placeholder-count="5">
+        <article style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 7px; background: {{ c.bg }}; border: 1px solid {{ c.border }}">
+          <span aria-hidden="true" style="flex: 0 0 auto; width: 15px; height: 15px; box-sizing: border-box; border-radius: 4px; background: #3A4150; color: #E7EAF0; display: flex; align-items: center; justify-content: center">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg>
+          </span>
+          <span style="flex: 1; min-width: 0">{{ c.title }}</span>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">{{ c.meta }}</span>
+          <sc-if value="{{ c.selected }}" hint-placeholder-val="{{ false }}">
+            <button style="height: 28px; padding: 0 10px; border: none; border-radius: 6px; background: #C6F36B; color: #0E1014; font-weight: 600; cursor: pointer">Вернуть в работу <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px">⇧R</span></button>
+          </sc-if>
+        </article>
+      </sc-for>
+    </div>
+
+    <div role="note" style="max-width: 760px; box-sizing: border-box; padding: 12px 14px; border-radius: 8px; border: 1px dashed #2B3240; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #C9CFDA">
+      <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">ЧТО СДЕЛАЕТ «ВЕРНУТЬ В РАБОТУ»</span>
+      <span>«Добавить аналитику экрана поиска» → Android · Текущая неделя W48, статус «Открыта».</span>
+      <span>В истории карточки останется, что она была выполнена 19.11 и закрыта с W47.</span>
+    </div>
+  </main>
+
+  <div style="flex: 1 1 100%; min-width: 0">
+    <dc-import name="DeskStatus" sync="ok" hints="J/K — по карточкам · [ ] — неделя назад/вперёд · ⇧R — вернуть в работу" hint-size="100%,30px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const weeks = [
+      { id: 'W47', dates: '16–22 ноя', done: 5, carried: 2, raised: 2, current: true },
+      { id: 'W46', dates: '09–15 ноя', done: 6, carried: 1, raised: 3 },
+      { id: 'W45', dates: '02–08 ноя', done: 4, carried: 3, raised: 1 },
+      { id: 'W44', dates: '26 окт – 01 ноя', done: 7, carried: 0, raised: 2 },
+      { id: 'W42', dates: '12–18 окт', done: 3, carried: 2, raised: 2 },
+      { id: 'W41', dates: '05–11 окт', done: 5, carried: 1, raised: 0 }
+    ].map((w) => ({ ...w, current: w.current ? 'page' : 'false', bg: w.current ? '#1F2530' : 'transparent' }));
+    const cards = [
+      { title: 'Обновить Gradle Wrapper', meta: 'выполнено 17.11' },
+      { title: 'Починить падение при повороте экрана', meta: 'выполнено 18.11 · ↻1' },
+      { title: 'Добавить аналитику экрана поиска', meta: 'выполнено 19.11 · [4/4]', selected: true },
+      { title: 'Разобрать баги после релиза 3.2', meta: 'выполнено 20.11 · 2 комм' },
+      { title: 'Созвон по архитектуре KMP', meta: 'выполнено 21.11' }
+    ].map((c) => ({ ...c, selected: !!c.selected, bg: c.selected ? '#1F2530' : '#171B22', border: c.selected ? '#C6F36B' : '#222832' }));
+    return { weeks, cards };
+  }
+}
+</script>
+</body>
+</html>

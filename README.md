@@ -13,4 +13,4 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
 
 Чтобы собрать локальное приложение `.app`, запустите `./gradlew :composeApp:createDistributable`. Gradle сохранит его в `composeApp/build/compose/binaries/main/app/`.
 
-Правила недельного планирования и этапы разработки описаны в [спецификации](PRODUCT_SPEC.md).
+Правила недельного планирования и этапы разработки описаны в [спецификации](PRODUCT_SPEC.md). Дизайн интерфейса, токены и экраны — в [design/DESIGN.md](design/DESIGN.md).

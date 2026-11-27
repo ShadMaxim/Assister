@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Выход с неотправленными правками</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit}
+</style>
+</helmet>
+<section aria-label="Выход из аккаунта" style="width: 520px; height: 300px; box-sizing: border-box; overflow: hidden; padding: 20px 22px; background: #171B22; border: 1px solid #2B3240; border-radius: 14px; font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 18px; color: #E7EAF0; display: flex; flex-direction: column; gap: 14px">
+  <header style="display: flex; flex-direction: column; gap: 4px">
+    <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #F5B544">В ОЧЕРЕДИ 2 ПРАВКИ</span>
+    <h1 style="margin: 0; font-size: 18px; line-height: 24px; font-weight: 600">Выйти, не дождавшись синхронизации?</h1>
+  </header>
+  <p style="margin: 0; color: #C9CFDA">Две правки ещё не отправлены на сервер. После выхода они удалятся с этого устройства, а доски аккаунта скроются.</p>
+  <ul style="margin: 0; padding: 10px 12px; list-style: none; border-radius: 8px; background: #0E1014; border: 1px solid #222832; display: flex; flex-direction: column; gap: 4px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">
+    <li>Проверить авторизацию · статус → выполнена</li>
+    <li>Обновить зависимости · колонка → Текущая</li>
+  </ul>
+  <footer style="margin-top: auto; display: flex; gap: 8px">
+    <button style="height: 34px; padding: 0 12px; border: 1px solid #FF7A6B; border-radius: 8px; background: transparent; color: #FF7A6B; cursor: pointer">Выйти и потерять 2 правки</button>
+    <span style="flex: 1"></span>
+    <button style="height: 34px; padding: 0 14px; border: none; border-radius: 8px; background: #C6F36B; color: #0E1014; font-weight: 600; cursor: pointer">Дождаться синхронизации</button>
+  </footer>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":520,"height":300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

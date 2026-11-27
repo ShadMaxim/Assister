@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Статус синхронизации</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit}
+</style>
+</helmet>
+<section aria-label="Синхронизация" style="width: 400px; height: 420px; box-sizing: border-box; overflow: hidden; padding: 16px; background: #171B22; border: 1px solid #2B3240; border-radius: 12px; font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 18px; color: #E7EAF0; display: flex; flex-direction: column; gap: 14px">
+  <header style="display: flex; align-items: center; gap: 10px">
+    <h1 style="margin: 0; flex: 1; font-size: 15px; font-weight: 600">Синхронизация</h1>
+    <span style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 5px; background: #2E1A18; color: #FF7A6B; font-family: 'JetBrains Mono', monospace; font-size: 11px"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: #FF7A6B"></span>нет сети</span>
+  </header>
+  <p style="margin: 0; color: #C9CFDA">Правки сохранены на этом устройстве и уйдут на сервер, когда появится связь.</p>
+
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <h2 style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: #9AA3B2">В ОЧЕРЕДИ · 2</h2>
+    <sc-for list="{{ queue }}" as="op" hint-placeholder-count="2">
+      <div style="display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; background: #0E1014; border: 1px solid #222832">
+        <span>{{ op.title }}</span>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9AA3B2">{{ op.op }} · {{ op.time }}</span>
+      </div>
+    </sc-for>
+  </div>
+
+  <dl style="margin: 0; display: grid; grid-template-columns: 140px minmax(0, 1fr); row-gap: 6px; font-size: 12px">
+    <dt style="color: #9AA3B2">последняя ревизия</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace">4812 · сегодня 13:58</dd>
+    <dt style="color: #9AA3B2">аккаунт</dt><dd style="margin: 0">you@example.com</dd>
+  </dl>
+
+  <footer style="margin-top: auto; display: flex; gap: 8px">
+    <button style="flex: 1; height: 34px; border: 1px solid #2B3240; border-radius: 8px; background: transparent; color: #E7EAF0; cursor: pointer">Журнал</button>
+    <button style="flex: 1.4; height: 34px; border: none; border-radius: 8px; background: #C6F36B; color: #0E1014; font-weight: 600; cursor: pointer">Повторить отправку</button>
+  </footer>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":400,"height":420}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const queue = [
+      { title: 'Проверить авторизацию', op: 'статус → выполнена', time: '14:02' },
+      { title: 'Обновить зависимости', op: 'колонка → Текущая', time: '14:05' }
+    ];
+    return { queue };
+  }
+}
+</script>
+</body>
+</html>
