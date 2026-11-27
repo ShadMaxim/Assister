@@ -53,7 +53,7 @@
 
 ## Типографика
 
-Inter 400/500/600 и JetBrains Mono 400/500, оба под лицензией SIL OFL — их можно поставлять вместе с приложением.
+Inter 400/500/600 и JetBrains Mono 400/500, оба под лицензией SIL OFL — их можно поставлять вместе с приложением. Файлы TTF (Inter 4.1, JetBrains Mono 2.304) лежат в `shared/core/ui/src/commonMain/composeResources/font`, тексты лицензий — в `composeResources/files/licenses` того же модуля.
 
 | Роль | Desktop | Android |
 | --- | --- | --- |
@@ -158,7 +158,7 @@ Inter 400/500/600 и JetBrains Mono 400/500, оба под лицензией SI
 
 ## Перенос в Compose
 
-- Токены — в `shared/core/ui` (см. архитектуру в скиле `dev-assister`): `AssisterColors`, `AssisterTypography`, `AssisterShapes`, `AssisterDimens`. Имена полей повторяют ключи `tokens.json`.
+- Токены реализованы в модуле `:shared:core:ui`, пакет `app.assister.core.ui.theme`: `AssisterColors`, `AssisterTypography`, `AssisterRadius` и `AssisterShapes`, `AssisterSpacing`, `AssisterSizes`, `AssisterShadows`. Тема подключается через `AssisterTheme(platform)`, значения читаются из `AssisterTheme.colors`, `.typography`, `.shapes`. Тест `TokensSyncTest` сверяет код с `tokens.json` в обе стороны: при изменении токенов правятся оба места.
 - Для компонентов Material 3: `background` = `bg.base`, `surface` = `surface.raised`, `surfaceVariant` = `surface.muted`, `primary` = `accent`, `onPrimary` = `accent.on`, `error` = `danger`, `outline` = `border.strong`, `outlineVariant` = `border.default`. Динамические цвета Android не используются.
 - Шрифты Inter и JetBrains Mono — в Compose Resources общего модуля.
 - Компоненты из таблицы выше — общие composable в `shared/core/ui`, экраны — в `ui`-модулях фич. Desktop и Android отличаются навигацией и размерами, а не токенами.

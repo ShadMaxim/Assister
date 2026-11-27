@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Assister"
 include(":composeApp")
+include(":shared:core:ui")

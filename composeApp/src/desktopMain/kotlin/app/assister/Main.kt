@@ -1,5 +1,6 @@
 package app.assister
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -11,18 +12,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterTheme
 
 fun main() = application {
     val store = remember { BoardStore() }
     Window(onCloseRequest = ::exitApplication, title = "Assister", state = rememberWindowState(width = 1000.dp, height = 680.dp)) {
-        MaterialTheme {
+        AssisterTheme(platform = AssisterPlatform.Desktop) {
             var revision by remember { mutableIntStateOf(0) }
             val projects = remember(revision) { store.projects() }
             var selected by remember { mutableStateOf<String?>(null) }
             var projectName by remember { mutableStateOf("") }
             var columnName by remember { mutableStateOf("") }
             val current = projects.firstOrNull { it.id == selected } ?: projects.firstOrNull()
-            Row(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 Column(Modifier.width(220.dp).fillMaxHeight().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Проекты", style = MaterialTheme.typography.titleLarge)
                     projects.forEach { project ->
