@@ -20,6 +20,7 @@ rootProject.name = "Assister"
 include(":apps:desktop")
 
 include(":shared:core:coroutines")
+include(":shared:core:database")
 include(":shared:core:decompose")
 include(":shared:core:di")
 include(":shared:core:time")
@@ -28,7 +29,7 @@ include(":shared:core:ui")
 include(":shared:domain:api")
 include(":shared:domain:impl")
 
-include(":shared:data:prototype")
+include(":shared:data:board")
 
 include(":shared:feature:root:api")
 include(":shared:feature:root:impl")

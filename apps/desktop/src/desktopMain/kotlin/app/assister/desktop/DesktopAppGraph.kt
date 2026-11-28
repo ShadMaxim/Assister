@@ -1,5 +1,6 @@
 package app.assister.desktop
 
+import app.assister.data.board.prototype.PrototypeImport
 import app.assister.root.api.RootComponent
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
@@ -11,4 +12,7 @@ import dev.zacsweers.metro.DependencyGraph
 @DependencyGraph(AppScope::class)
 interface DesktopAppGraph {
     val rootComponentFactory: RootComponent.Factory
+
+    /** Однократный перенос данных первого прототипа в базу Room до показа интерфейса. */
+    val prototypeImport: PrototypeImport
 }

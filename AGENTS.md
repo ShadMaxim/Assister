@@ -28,13 +28,14 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
 build-logic/                    convention plugins (included build)
 apps/desktop/                   точка входа macOS: окно, граф Metro, жизненный цикл Decompose
 shared/core/coroutines/         AppDispatchers
+shared/core/database/           Room: AssisterDatabase, сущности, DAO, схемы в schemas/
 shared/core/decompose/          componentScope, Store → StateFlow UI-состояния, labels
 shared/core/di/                 общая StoreFactory MVIKotlin
 shared/core/time/               Clock и часовой пояс аккаунта
 shared/core/ui/                 тема AssisterTheme, шрифты, общие компоненты
 shared/domain/api/              модели, контракты репозиториев и use case
 shared/domain/impl/             use case и календарь недель
-shared/data/prototype/          BoardRepository поверх базы прототипа (SQLite JDBC, только desktop)
+shared/data/board/              BoardRepository на Room, ключи сортировки, перенос данных прототипа
 shared/feature/root/{api,impl,ui}   корень навигации (ChildStack)
 shared/feature/board/{api,impl,ui}  доска проекта
 ```
@@ -68,8 +69,10 @@ shared/feature/board/{api,impl,ui}  доска проекта
 - Время и часовой пояс — только через `Clock` и `AccountTimeZoneProvider`. Граница недели — понедельник 00:00 по поясу аккаунта (`WeekCalendar`).
 - Данные экрана хранятся в Store. Текст в поле ввода до отправки может жить в локальном состоянии Compose.
 - Корутины — в `componentScope` компонента или `scope` экзекьютора, диспетчеры — через `AppDispatchers`.
-- Реальная база прототипа — `~/Library/Application Support/Assister/assister.db`. Тесты работают с временными файлами; в проверках эту базу не меняй.
-- Room, синхронизация, речь и Android-цель ещё не подключены: открытые решения этапа 0 перечислены в `PRODUCT_SPEC.md`, без решения пользователя их не выбирай.
+- Данные пользователя лежат в `~/Library/Application Support/Assister/`: `assister-room.db` — рабочая база Room, `assister.db` — база первого прототипа. Её данные один раз переносятся в Room при запуске (`PrototypeImport`), а сам файл остаётся нетронутым как резервная копия. Тесты работают с базой в памяти и временными файлами; в проверках файлы пользователя не меняй.
+- Схема базы под синхронизацию: UUID с устройства, ключи сортировки `SortKeys` вместо номеров позиций, время изменения и отметка удаления, назначение колонки в `kind`. Каждая запись идёт одной транзакцией DAO вместе с операцией в журнале `operations`.
+- Изменение схемы — новая `version` в `AssisterDatabase`, экспортированный JSON в `shared/core/database/schemas/`, миграция и тест на неё. Данные при миграции не удаляются.
+- Синхронизация, речь и Android-цель ещё не подключены: открытые решения этапа 0 перечислены в `PRODUCT_SPEC.md`, без решения пользователя их не выбирай.
 
 ## Проверка
 

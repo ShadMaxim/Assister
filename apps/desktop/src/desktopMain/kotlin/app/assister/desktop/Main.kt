@@ -14,9 +14,11 @@ import com.arkivanov.decompose.extensions.compose.lifecycle.LifecycleController
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import dev.zacsweers.metro.createGraph
 import javax.swing.SwingUtilities
+import kotlinx.coroutines.runBlocking
 
 fun main() {
     val graph = createGraph<DesktopAppGraph>()
+    importPrototypeData(graph)
     val lifecycle = LifecycleRegistry()
     val root = runOnUiThread {
         graph.rootComponentFactory(DefaultComponentContext(lifecycle = lifecycle))
@@ -31,6 +33,19 @@ fun main() {
             }
         }
     }
+}
+
+/**
+ * Переносит данные первого прототипа до первого чтения базы. Ошибка переноса не мешает
+ * запуску: транзакция откатывается, файл прототипа не меняется, следующий запуск повторит перенос.
+ */
+private fun importPrototypeData(graph: DesktopAppGraph) {
+    runCatching { runBlocking { graph.prototypeImport.importIfNeeded() } }
+        .onSuccess { result -> println("Перенос данных прототипа: $result") }
+        .onFailure { error ->
+            System.err.println("Перенос данных прототипа не удался, он повторится при следующем запуске")
+            error.printStackTrace()
+        }
 }
 
 /** Компоненты Decompose создаются на главном потоке Swing. */
