@@ -1,0 +1,1028 @@
+{
+  "schemaVersion": 1,
+  "locale": "ru-RU",
+  "projects": [
+    {
+      "id": "android",
+      "title": "Android",
+      "columns": [
+        {
+          "id": "android-current",
+          "title": "Текущая неделя"
+        },
+        {
+          "id": "android-next",
+          "title": "Следующая неделя"
+        },
+        {
+          "id": "android-later",
+          "title": "Позже"
+        },
+        {
+          "id": "android-review",
+          "title": "На проверке"
+        }
+      ]
+    },
+    {
+      "id": "desktop",
+      "title": "Assister Desktop",
+      "columns": [
+        {
+          "id": "desktop-current",
+          "title": "Текущая неделя"
+        },
+        {
+          "id": "desktop-next",
+          "title": "Следующая неделя"
+        },
+        {
+          "id": "desktop-later",
+          "title": "Позже"
+        }
+      ]
+    },
+    {
+      "id": "backend",
+      "title": "Backend",
+      "columns": [
+        {
+          "id": "backend-current",
+          "title": "Текущая неделя"
+        },
+        {
+          "id": "backend-next",
+          "title": "Следующая неделя"
+        },
+        {
+          "id": "backend-later",
+          "title": "Позже"
+        }
+      ]
+    },
+    {
+      "id": "home",
+      "title": "Дом",
+      "columns": [
+        {
+          "id": "home-current",
+          "title": "Текущая неделя"
+        },
+        {
+          "id": "home-next",
+          "title": "Следующая неделя"
+        },
+        {
+          "id": "home-later",
+          "title": "Позже"
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "id": "android-auth-current",
+      "title": "Проверить авторизацию",
+      "columnId": "android-current"
+    },
+    {
+      "id": "android-auth-next",
+      "title": "Проверить авторизацию",
+      "columnId": "android-next"
+    },
+    {
+      "id": "backend-auth-current",
+      "title": "Проверить авторизацию",
+      "columnId": "backend-current"
+    },
+    {
+      "id": "android-room-migration",
+      "title": "Проверить миграцию Room",
+      "columnId": "android-current"
+    },
+    {
+      "id": "desktop-compose-hot-reload",
+      "title": "Проверить Compose Hot Reload",
+      "columnId": "desktop-current"
+    },
+    {
+      "id": "backend-webhook",
+      "title": "Проверить webhook",
+      "columnId": "backend-current"
+    }
+  ],
+  "contexts": {
+    "thursday": {
+      "localDate": "2026-11-26",
+      "timeZone": "Europe/Minsk",
+      "activeProjectId": "android"
+    },
+    "friday": {
+      "localDate": "2026-11-27",
+      "timeZone": "Europe/Minsk",
+      "activeProjectId": "android"
+    },
+    "sunday": {
+      "localDate": "2026-11-29",
+      "timeZone": "Europe/Minsk",
+      "activeProjectId": "desktop"
+    },
+    "monday": {
+      "localDate": "2026-11-30",
+      "timeZone": "Europe/Minsk",
+      "activeProjectId": "android"
+    },
+    "yearEnd": {
+      "localDate": "2026-12-31",
+      "timeZone": "Europe/Minsk",
+      "activeProjectId": "desktop"
+    },
+    "overview": {
+      "localDate": "2026-11-26",
+      "timeZone": "Europe/Minsk",
+      "activeProjectId": null
+    },
+    "beforeReviewColumn": {
+      "localDate": "2026-11-26",
+      "timeZone": "Europe/Minsk",
+      "activeProjectId": "android",
+      "excludedColumnIds": [
+        "android-review"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "speech-01",
+      "input": "voice",
+      "context": "thursday",
+      "category": "add",
+      "text": "Добавь обновить экран поиска в проект Android на следующую неделю",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Обновить экран поиска",
+        "destination": {
+          "kind": "column",
+          "columnId": "android-next",
+          "weekStart": "2026-11-30"
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-02",
+      "input": "voice",
+      "context": "thursday",
+      "category": "add",
+      "text": "Добавь сравнить Room и SQLDelight",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Сравнить Room и SQLDelight",
+        "destination": {
+          "kind": "column",
+          "columnId": "android-current",
+          "weekStart": "2026-11-23"
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-03",
+      "input": "voice",
+      "context": "thursday",
+      "category": "completion",
+      "text": "Отметь выполненной проверить авторизацию в проекте Android",
+      "expected": {
+        "outcome": "selectCardAndConfirm",
+        "action": "setCardDone",
+        "cardIds": [
+          "android-auth-current",
+          "android-auth-next"
+        ],
+        "isDone": true
+      }
+    },
+    {
+      "id": "speech-04",
+      "input": "voice",
+      "context": "beforeReviewColumn",
+      "category": "column",
+      "text": "Создай колонку На проверке в проекте Android",
+      "expected": {
+        "outcome": "apply",
+        "action": "createColumn",
+        "title": "На проверке",
+        "projectId": "android"
+      }
+    },
+    {
+      "id": "speech-05",
+      "input": "voice",
+      "context": "thursday",
+      "category": "projectMatching",
+      "text": "Добавь проверить уведомления в проекте Андроид",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Проверить уведомления",
+        "destination": {
+          "kind": "column",
+          "columnId": "android-current",
+          "weekStart": "2026-11-23"
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-06",
+      "input": "voice",
+      "context": "thursday",
+      "category": "projectMatching",
+      "text": "Добавь собрать DMG в проект Ассистер Десктоп",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Собрать DMG",
+        "destination": {
+          "kind": "column",
+          "columnId": "desktop-current",
+          "weekStart": "2026-11-23"
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-07",
+      "input": "voice",
+      "context": "thursday",
+      "category": "projectMatching",
+      "text": "Добавь обновить Ktor в Бэкенде",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Обновить Ktor",
+        "destination": {
+          "kind": "column",
+          "columnId": "backend-current",
+          "weekStart": "2026-11-23"
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-08",
+      "input": "voice",
+      "context": "overview",
+      "category": "routing",
+      "text": "Добавь проверить документацию Room",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Проверить документацию Room",
+        "destination": {
+          "kind": "inbox"
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-09",
+      "input": "voice",
+      "context": "overview",
+      "category": "routing",
+      "text": "Добавь купить батарейки для мыши в проект Дом",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Купить батарейки для мыши",
+        "destination": {
+          "kind": "column",
+          "columnId": "home-current",
+          "weekStart": "2026-11-23"
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-10",
+      "input": "text",
+      "context": "thursday",
+      "category": "routing",
+      "text": "Обновить версии Kotlin и Gradle #Android на следующую неделю",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Обновить версии Kotlin и Gradle",
+        "destination": {
+          "kind": "column",
+          "columnId": "android-next",
+          "weekStart": "2026-11-30"
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-11",
+      "input": "text",
+      "context": "overview",
+      "category": "routing",
+      "text": "Сверить логи",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Сверить логи",
+        "destination": {
+          "kind": "inbox"
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-12",
+      "input": "text",
+      "context": "overview",
+      "category": "routing",
+      "text": "Купить батарейки для мыши #Дом до пятницы",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Купить батарейки для мыши",
+        "destination": {
+          "kind": "column",
+          "columnId": "home-current",
+          "weekStart": "2026-11-23"
+        },
+        "deadline": "2026-11-27"
+      }
+    },
+    {
+      "id": "speech-13",
+      "input": "voice",
+      "context": "thursday",
+      "category": "dates",
+      "text": "Добавь подготовить демо голосовых команд в проект Android на следующую неделю до четверга",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Подготовить демо голосовых команд",
+        "destination": {
+          "kind": "column",
+          "columnId": "android-next",
+          "weekStart": "2026-11-30"
+        },
+        "deadline": "2026-12-03"
+      }
+    },
+    {
+      "id": "speech-14",
+      "input": "voice",
+      "context": "thursday",
+      "category": "dates",
+      "text": "Добавь выпустить Compose-прототип до пятницы",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Выпустить Compose-прототип",
+        "destination": {
+          "kind": "column",
+          "columnId": "android-current",
+          "weekStart": "2026-11-23"
+        },
+        "deadline": "2026-11-27"
+      }
+    },
+    {
+      "id": "speech-15",
+      "input": "voice",
+      "context": "friday",
+      "category": "dates",
+      "text": "Добавь проверить Gradle до пятницы",
+      "expected": {
+        "outcome": "clarify",
+        "action": "addCard",
+        "field": "deadline",
+        "draft": {
+          "title": "Проверить Gradle",
+          "destination": {
+            "kind": "column",
+            "columnId": "android-current",
+            "weekStart": "2026-11-23"
+          }
+        },
+        "options": [
+          "2026-11-27",
+          "2026-12-04"
+        ]
+      }
+    },
+    {
+      "id": "speech-16",
+      "input": "text",
+      "context": "friday",
+      "category": "dates",
+      "text": "Обновить changelog #Backend до пятницы",
+      "expected": {
+        "outcome": "clarify",
+        "action": "addCard",
+        "field": "deadline",
+        "draft": {
+          "title": "Обновить changelog",
+          "destination": {
+            "kind": "column",
+            "columnId": "backend-current",
+            "weekStart": "2026-11-23"
+          }
+        },
+        "options": [
+          "2026-11-27",
+          "2026-12-04"
+        ]
+      }
+    },
+    {
+      "id": "speech-17",
+      "input": "text",
+      "context": "thursday",
+      "category": "dates",
+      "text": "Обновить skiko #Assister Desktop на следующую неделю до 5 декабря",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Обновить skiko",
+        "destination": {
+          "kind": "column",
+          "columnId": "desktop-next",
+          "weekStart": "2026-11-30"
+        },
+        "deadline": "2026-12-05"
+      }
+    },
+    {
+      "id": "speech-18",
+      "input": "voice",
+      "context": "sunday",
+      "category": "dates",
+      "text": "Добавь проверить обновление на следующую неделю",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Проверить обновление",
+        "destination": {
+          "kind": "column",
+          "columnId": "desktop-next",
+          "weekStart": "2026-11-30"
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-19",
+      "input": "voice",
+      "context": "monday",
+      "category": "dates",
+      "text": "Добавь обновить Compose на следующую неделю",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Обновить Compose",
+        "destination": {
+          "kind": "column",
+          "columnId": "android-next",
+          "weekStart": "2026-12-07"
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-20",
+      "input": "voice",
+      "context": "yearEnd",
+      "category": "dates",
+      "text": "Добавь проверить новый релиз на следующую неделю",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Проверить новый релиз",
+        "destination": {
+          "kind": "column",
+          "columnId": "desktop-next",
+          "weekStart": "2027-01-04"
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-21",
+      "input": "voice",
+      "context": "thursday",
+      "category": "column",
+      "text": "Создай колонку На согласовании в проекте Backend",
+      "expected": {
+        "outcome": "apply",
+        "action": "createColumn",
+        "title": "На согласовании",
+        "projectId": "backend"
+      }
+    },
+    {
+      "id": "speech-22",
+      "input": "voice",
+      "context": "thursday",
+      "category": "column",
+      "text": "Создай колонку Сборка и подпись в проекте Ассистер Десктоп",
+      "expected": {
+        "outcome": "apply",
+        "action": "createColumn",
+        "title": "Сборка и подпись",
+        "projectId": "desktop"
+      }
+    },
+    {
+      "id": "speech-23",
+      "input": "voice",
+      "context": "thursday",
+      "category": "column",
+      "text": "Создай колонку UI-ревью",
+      "expected": {
+        "outcome": "apply",
+        "action": "createColumn",
+        "title": "UI-ревью",
+        "projectId": "android"
+      }
+    },
+    {
+      "id": "speech-24",
+      "input": "voice",
+      "context": "overview",
+      "category": "missing",
+      "text": "Создай колонку После релиза",
+      "expected": {
+        "outcome": "clarify",
+        "action": "createColumn",
+        "field": "project",
+        "draft": {
+          "title": "После релиза"
+        }
+      }
+    },
+    {
+      "id": "speech-25",
+      "input": "voice",
+      "context": "thursday",
+      "category": "routing",
+      "text": "Добавь проверить скриншоты в колонку На проверке",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Проверить скриншоты",
+        "destination": {
+          "kind": "column",
+          "columnId": "android-review",
+          "weekStart": null
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-26",
+      "input": "voice",
+      "context": "thursday",
+      "category": "routing",
+      "text": "Добавь проверить зависимости в колонку Позже",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Проверить зависимости",
+        "destination": {
+          "kind": "column",
+          "columnId": "android-later",
+          "weekStart": null
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-27",
+      "input": "voice",
+      "context": "thursday",
+      "category": "completion",
+      "text": "Отметь выполненной проверить миграцию Room",
+      "expected": {
+        "outcome": "confirm",
+        "action": "setCardDone",
+        "cardId": "android-room-migration",
+        "isDone": true
+      }
+    },
+    {
+      "id": "speech-28",
+      "input": "voice",
+      "context": "thursday",
+      "category": "completion",
+      "text": "Отметь выполненной проверить авторизацию в колонке Следующая неделя в проекте Андроид",
+      "expected": {
+        "outcome": "confirm",
+        "action": "setCardDone",
+        "cardId": "android-auth-next",
+        "isDone": true
+      }
+    },
+    {
+      "id": "speech-29",
+      "input": "voice",
+      "context": "overview",
+      "category": "completion",
+      "text": "Отметь выполненной проверить авторизацию",
+      "expected": {
+        "outcome": "selectCardAndConfirm",
+        "action": "setCardDone",
+        "cardIds": [
+          "android-auth-current",
+          "android-auth-next",
+          "backend-auth-current"
+        ],
+        "isDone": true
+      }
+    },
+    {
+      "id": "speech-30",
+      "input": "voice",
+      "context": "thursday",
+      "category": "completion",
+      "text": "Отметь выполненной проверить webhook в проекте Бэкенд",
+      "expected": {
+        "outcome": "confirm",
+        "action": "setCardDone",
+        "cardId": "backend-webhook",
+        "isDone": true
+      }
+    },
+    {
+      "id": "speech-31",
+      "input": "voice",
+      "context": "thursday",
+      "category": "completion",
+      "text": "Отметь выполненной проверить Compose Hot Reload в проекте Assister Desktop",
+      "expected": {
+        "outcome": "confirm",
+        "action": "setCardDone",
+        "cardId": "desktop-compose-hot-reload",
+        "isDone": true
+      }
+    },
+    {
+      "id": "speech-32",
+      "input": "voice",
+      "context": "thursday",
+      "category": "completion",
+      "text": "Отметь выполненной проверить миграцию Realm в проекте Android",
+      "expected": {
+        "outcome": "noMatch",
+        "entity": "card"
+      }
+    },
+    {
+      "id": "speech-33",
+      "input": "voice",
+      "context": "thursday",
+      "category": "missing",
+      "text": "Отметь выполненной",
+      "expected": {
+        "outcome": "clarify",
+        "action": "setCardDone",
+        "field": "card",
+        "draft": {
+          "isDone": true
+        }
+      }
+    },
+    {
+      "id": "speech-34",
+      "input": "voice",
+      "context": "thursday",
+      "category": "missing",
+      "text": "Добавь до пятницы",
+      "expected": {
+        "outcome": "clarify",
+        "action": "addCard",
+        "field": "title",
+        "draft": {
+          "destination": {
+            "kind": "column",
+            "columnId": "android-current",
+            "weekStart": "2026-11-23"
+          },
+          "deadline": "2026-11-27"
+        }
+      }
+    },
+    {
+      "id": "speech-35",
+      "input": "voice",
+      "context": "thursday",
+      "category": "missing",
+      "text": "Добавь в проект Андроид на следующую неделю до пятницы",
+      "expected": {
+        "outcome": "clarify",
+        "action": "addCard",
+        "field": "title",
+        "draft": {
+          "destination": {
+            "kind": "column",
+            "columnId": "android-next",
+            "weekStart": "2026-11-30"
+          },
+          "deadline": "2026-11-27"
+        }
+      }
+    },
+    {
+      "id": "speech-36",
+      "input": "voice",
+      "context": "thursday",
+      "category": "missing",
+      "text": "Создай колонку в проекте Backend",
+      "expected": {
+        "outcome": "clarify",
+        "action": "createColumn",
+        "field": "title",
+        "draft": {
+          "projectId": "backend"
+        }
+      }
+    },
+    {
+      "id": "speech-37",
+      "input": "voice",
+      "context": "thursday",
+      "category": "missing",
+      "text": "Добавь проверить сборку в проект Лунная база",
+      "expected": {
+        "outcome": "noMatch",
+        "entity": "project",
+        "draft": {
+          "title": "Проверить сборку",
+          "requestedProject": "Лунная база"
+        }
+      }
+    },
+    {
+      "id": "speech-38",
+      "input": "voice",
+      "context": "thursday",
+      "category": "mixedTerms",
+      "text": "Добавь сравнить MVIKotlin и Decompose",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Сравнить MVIKotlin и Decompose",
+        "destination": {
+          "kind": "column",
+          "columnId": "android-current",
+          "weekStart": "2026-11-23"
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-39",
+      "input": "voice",
+      "context": "thursday",
+      "category": "mixedTerms",
+      "text": "Добавь проверить KSP и Metro после миграции Room",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Проверить KSP и Metro после миграции Room",
+        "destination": {
+          "kind": "column",
+          "columnId": "android-current",
+          "weekStart": "2026-11-23"
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-40",
+      "input": "voice",
+      "context": "thursday",
+      "category": "mixedTerms",
+      "text": "Добавь проверить Realtime в Supabase в проект Backend",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Проверить Realtime в Supabase",
+        "destination": {
+          "kind": "column",
+          "columnId": "backend-current",
+          "weekStart": "2026-11-23"
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-41",
+      "input": "voice",
+      "context": "thursday",
+      "category": "mixedTerms",
+      "text": "Добавь сравнить whisper.cpp и Apple Speech в проект Assister Desktop",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Сравнить whisper.cpp и Apple Speech",
+        "destination": {
+          "kind": "column",
+          "columnId": "desktop-current",
+          "weekStart": "2026-11-23"
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-42",
+      "input": "voice",
+      "context": "thursday",
+      "category": "mixedTerms",
+      "text": "Добавь проверить Android SpeechRecognizer в проект Андроид",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Проверить Android SpeechRecognizer",
+        "destination": {
+          "kind": "column",
+          "columnId": "android-current",
+          "weekStart": "2026-11-23"
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-43",
+      "input": "voice",
+      "context": "thursday",
+      "category": "mixedTerms",
+      "text": "Добавь обновить SQLite и проверить DAO",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Обновить SQLite и проверить DAO",
+        "destination": {
+          "kind": "column",
+          "columnId": "android-current",
+          "weekStart": "2026-11-23"
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-44",
+      "input": "text",
+      "context": "thursday",
+      "category": "mixedTerms",
+      "text": "Собрать MSIX и проверить PowerSync #Assister Desktop",
+      "expected": {
+        "outcome": "apply",
+        "action": "addCard",
+        "title": "Собрать MSIX и проверить PowerSync",
+        "destination": {
+          "kind": "column",
+          "columnId": "desktop-current",
+          "weekStart": "2026-11-23"
+        },
+        "deadline": null
+      }
+    },
+    {
+      "id": "speech-45",
+      "input": "voice",
+      "context": "thursday",
+      "category": "unsupported",
+      "text": "Удали все проекты",
+      "expected": {
+        "outcome": "noAction",
+        "reason": "unsupportedCommand"
+      }
+    },
+    {
+      "id": "speech-46",
+      "input": "voice",
+      "context": "thursday",
+      "category": "unsupported",
+      "text": "Включи музыку",
+      "expected": {
+        "outcome": "noAction",
+        "reason": "unsupportedCommand"
+      }
+    },
+    {
+      "id": "speech-47",
+      "input": "text",
+      "context": "thursday",
+      "category": "empty",
+      "text": "",
+      "expected": {
+        "outcome": "noAction",
+        "reason": "emptyInput"
+      }
+    },
+    {
+      "id": "speech-48",
+      "input": "text",
+      "context": "thursday",
+      "category": "empty",
+      "text": "   ",
+      "expected": {
+        "outcome": "noAction",
+        "reason": "emptyInput"
+      }
+    },
+    {
+      "id": "speech-49",
+      "input": "voice",
+      "context": "thursday",
+      "category": "acoustic",
+      "text": "Добавь, э, обновить Gradle в проект Android",
+      "expected": {
+        "outcome": "transcriptionOnly"
+      }
+    },
+    {
+      "id": "speech-50",
+      "input": "voice",
+      "context": "thursday",
+      "category": "acoustic",
+      "text": "Добавь обновить Room, нет, обновить Compose в проект Android",
+      "expected": {
+        "outcome": "transcriptionOnly"
+      }
+    },
+    {
+      "id": "speech-51",
+      "input": "voice",
+      "context": "thursday",
+      "category": "acoustic",
+      "text": "Добавь проверить CI в Backend, нет, в проект Android",
+      "expected": {
+        "outcome": "transcriptionOnly"
+      }
+    },
+    {
+      "id": "speech-52",
+      "input": "voice",
+      "context": "thursday",
+      "category": "acoustic",
+      "text": "Отметь выполненной, так, проверить миграцию Room",
+      "expected": {
+        "outcome": "transcriptionOnly"
+      }
+    }
+  ],
+  "audioPlan": [
+    {
+      "id": "quiet-01",
+      "caseId": "speech-01",
+      "condition": "quiet"
+    },
+    {
+      "id": "quiet-02",
+      "caseId": "speech-02",
+      "condition": "quiet"
+    },
+    {
+      "id": "household-01",
+      "caseId": "speech-03",
+      "condition": "householdNoise"
+    },
+    {
+      "id": "household-02",
+      "caseId": "speech-39",
+      "condition": "householdNoise"
+    },
+    {
+      "id": "pause-01",
+      "caseId": "speech-13",
+      "condition": "pause",
+      "pauseAfter": "демо",
+      "pauseDurationMs": 700
+    },
+    {
+      "id": "pause-02",
+      "caseId": "speech-34",
+      "condition": "pause",
+      "pauseAfter": "Добавь",
+      "pauseDurationMs": 700
+    },
+    {
+      "id": "correction-01",
+      "caseId": "speech-50",
+      "condition": "selfCorrection"
+    },
+    {
+      "id": "correction-02",
+      "caseId": "speech-51",
+      "condition": "selfCorrection"
+    }
+  ]
+}
