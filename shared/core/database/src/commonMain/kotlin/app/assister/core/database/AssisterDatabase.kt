@@ -17,6 +17,7 @@ import app.assister.core.database.dao.ChecklistDao
 import app.assister.core.database.entity.ChecklistItemEntity
 import app.assister.core.database.entity.CardEntity
 import app.assister.core.database.entity.ClosedWeekEntity
+import app.assister.core.database.entity.ClosedWeekProjectEntity
 import app.assister.core.database.entity.ColumnEntity
 import app.assister.core.database.entity.MetaEntity
 import app.assister.core.database.entity.OperationEntity
@@ -38,10 +39,11 @@ import app.assister.core.database.entity.ProjectEntity
         CardCommentEntity::class,
         UndoActionEntity::class,
         ClosedWeekEntity::class,
+        ClosedWeekProjectEntity::class,
         OperationEntity::class,
         MetaEntity::class,
     ],
-    version = 8,
+    version = 9,
 )
 @ConstructedBy(AssisterDatabaseConstructor::class)
 abstract class AssisterDatabase : RoomDatabase() {

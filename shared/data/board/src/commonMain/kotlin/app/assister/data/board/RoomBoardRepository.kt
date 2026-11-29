@@ -1,6 +1,18 @@
 package app.assister.data.board
 
 import app.assister.core.database.dao.BoardDao
+import app.assister.core.database.dao.CardClosingUpdate
+import app.assister.core.database.dao.WeekClosingSnapshot
+import app.assister.core.database.dao.WeekClosingWrite
+import app.assister.core.database.entity.ClosedWeekEntity
+import app.assister.core.database.entity.ClosedWeekProjectEntity
+import app.assister.domain.api.model.week.CloseWeekResult
+import app.assister.domain.api.model.week.ClosingCard
+import app.assister.domain.api.model.week.ClosingColumn
+import app.assister.domain.api.model.week.ClosingProject
+import app.assister.domain.api.model.week.WeekClosingInput
+import app.assister.domain.api.model.week.WeekClosingResult
+import app.assister.domain.api.model.week.WeekClosingSummary
 import app.assister.core.database.dao.CommentDao
 import app.assister.core.database.entity.CardCommentEntity
 import app.assister.domain.api.model.CardComment
@@ -344,6 +356,77 @@ class RoomBoardRepository(
         return dao.setCardDone(cardId.value, isDone, doneAt = if (isDone) now else null, updatedAt = now, operation = operation)
     }
 
+    override suspend fun lastClosedWeek(): LocalDate? = dao.lastClosedWeek()?.let(LocalDate::parse)
+
+    override suspend fun weekTrackingStart(candidate: LocalDate): LocalDate {
+        dao.insertMetaIfAbsent(WEEK_TRACKING_START, candidate.toString())
+        return LocalDate.parse(requireNotNull(dao.meta(WEEK_TRACKING_START)))
+    }
+
+    override suspend fun closeWeek(weekStart: LocalDate, close: (WeekClosingInput) -> WeekClosingResult): CloseWeekResult {
+        val now = clock.now().toEpochMilliseconds()
+        var summary: WeekClosingSummary? = null
+        val write = dao.closeWeek(weekStart.toString(), now) { snapshot ->
+            closingWrite(snapshot, weekStart, now, close).also { summary = it.second }.first
+        }
+        return if (write == null) CloseWeekResult.AlreadyClosed else CloseWeekResult.Closed(requireNotNull(summary))
+    }
+
+    /** Переводит доску в вход чистого расчёта и результат расчёта — в записи базы и журнала. */
+    private fun closingWrite(
+        snapshot: WeekClosingSnapshot,
+        weekStart: LocalDate,
+        now: Long,
+        close: (WeekClosingInput) -> WeekClosingResult,
+    ): Pair<WeekClosingWrite, WeekClosingSummary> {
+        val cardsByColumn = snapshot.cards.groupBy { it.columnId }
+        val columnsByProject = snapshot.columns.groupBy { it.projectId }
+        val original = snapshot.cards.associateBy { it.id }
+        val input = WeekClosingInput(weekStart, snapshot.projects.map { project ->
+            ClosingProject(ProjectId(project.id), columnsByProject[project.id].orEmpty().map { column ->
+                ClosingColumn(ColumnId(column.id), column.kind.toColumnKind(), cardsByColumn[column.id].orEmpty().map { card ->
+                    ClosingCard(CardId(card.id), card.isDone, card.carryCount, card.deadline?.let(LocalDate::parse), card.deletedAt != null)
+                })
+            }, isArchived = project.archivedAt != null)
+        })
+        val result = close(input)
+        val week = weekStart.toString()
+        val updates = mutableListOf<CardClosingUpdate>()
+        val operations = mutableListOf<OperationEntity>()
+        fun set(cardId: String, field: String, value: String?) = operations.add(
+            OperationEntity(newId(), EntityType.CARD, cardId, OperationAction.SET, field, value, now, null))
+        for (project in result.projects) {
+            for (card in project.archive) {
+                val before = original.getValue(card.id.value)
+                updates += CardClosingUpdate(before.id, before.columnId, before.sortKey, before.carryCount, week)
+                set(before.id, "archived_week_start", week)
+            }
+            for (column in project.columns) {
+                // Поднятые карточки встают после всех ключей колонки: перенесённые сохраняют свои.
+                var lastKey = snapshot.lastSortKeys[column.id.value]
+                for (card in column.cards.filterNot { it.isDeleted }) {
+                    val before = original.getValue(card.id.value)
+                    val raised = before.columnId != column.id.value
+                    val key = if (raised) SortKeys.after(lastKey).also { lastKey = it } else before.sortKey
+                    if (!raised && card.carryCount == before.carryCount) continue
+                    updates += CardClosingUpdate(before.id, column.id.value, key, card.carryCount, null)
+                    if (card.carryCount != before.carryCount) set(before.id, "carry_count", card.carryCount.toString())
+                    if (raised) { set(before.id, "column_id", column.id.value); set(before.id, "sort_key", key) }
+                }
+            }
+        }
+        val summary = result.summary
+        operations += OperationEntity(newId(), EntityType.WEEK, week, OperationAction.CREATE, null, week, now, null)
+        val write = WeekClosingWrite(
+            cards = updates,
+            operations = operations,
+            week = ClosedWeekEntity(week, now, summary.archived, summary.carried, summary.raised, summary.inboxArchived,
+                summary.mostCarried.joinToString(",", "[", "]") { "\"${it.value}\"" }),
+            projects = summary.byProject.map { ClosedWeekProjectEntity(week, it.projectId.value, it.archived, it.carried, it.raised) },
+        )
+        return write to summary
+    }
+
     private fun toBoard(project: ProjectEntity, columns: List<ColumnEntity>, cards: List<CardEntity>, checklist: List<ChecklistItemEntity>): Board {
         val cardsByColumn = cards.groupBy { it.columnId }
         val itemsByCard = checklist.groupBy { it.cardId }
@@ -375,6 +458,9 @@ class RoomBoardRepository(
     private fun newId(): String = Uuid.random().toString()
 
     companion object {
+        /** Понедельник недели, с которой приложение начало отслеживать границы. */
+        const val WEEK_TRACKING_START = "week_tracking_start"
+
         /** Системные колонки нового проекта в порядке доски. */
         val SYSTEM_COLUMNS = listOf(
             "Текущая неделя" to ColumnKindValue.CURRENT_WEEK,

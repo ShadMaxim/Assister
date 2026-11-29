@@ -24,12 +24,15 @@ kotlin {
             dependencies {
                 implementation(libs.coroutines.test)
                 implementation(libs.kotlinx.serialization.json)
+                // Реальный расчёт и use case закрытия недели проверяются на базе Room.
+                implementation(project(":shared:domain:impl"))
             }
         }
     }
 }
 
 tasks.withType<Test>().configureEach {
+    systemProperty("assister.schemaV8", rootProject.file("shared/core/database/schemas/app.assister.core.database.AssisterDatabase/8.json").absolutePath)
     systemProperty("assister.schemaV7", rootProject.file("shared/core/database/schemas/app.assister.core.database.AssisterDatabase/7.json").absolutePath)
     systemProperty("assister.schemaV6", rootProject.file("shared/core/database/schemas/app.assister.core.database.AssisterDatabase/6.json").absolutePath)
     systemProperty("assister.schemaV5", rootProject.file("shared/core/database/schemas/app.assister.core.database.AssisterDatabase/5.json").absolutePath)

@@ -10,6 +10,7 @@ import app.assister.core.database.Migration4To5
 import app.assister.core.database.Migration5To6
 import app.assister.core.database.Migration6To7
 import app.assister.core.database.Migration7To8
+import app.assister.core.database.Migration8To9
 import app.assister.domain.api.model.ProjectColor
 import app.assister.domain.api.model.ProjectId
 import java.nio.file.Files
@@ -54,7 +55,7 @@ class ProjectMigrationTest {
                 }
             }
             fun open(): AssisterDatabase = Room.databaseBuilder<AssisterDatabase>(name = file.toString())
-                .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8).setDriver(BundledSQLiteDriver()).build()
+                .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8, Migration8To9).setDriver(BundledSQLiteDriver()).build()
 
             var database = open()
             var repository = RoomBoardRepository(database.boardDao(), FixedClock(), database.checklistDao(), database.labelDao(), database.cardLinkDao(), database.commentDao())
@@ -118,7 +119,7 @@ class ProjectMigrationTest {
                 }
             }
             fun open() = Room.databaseBuilder<AssisterDatabase>(name = file.toString())
-                .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8).setDriver(BundledSQLiteDriver()).build()
+                .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8, Migration8To9).setDriver(BundledSQLiteDriver()).build()
             var database = open()
             var repository = RoomBoardRepository(database.boardDao(), FixedClock(), database.checklistDao(), database.labelDao(), database.cardLinkDao(), database.commentDao())
             val id = ProjectId("p")

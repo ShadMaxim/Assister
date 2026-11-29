@@ -12,6 +12,7 @@ import app.assister.domain.api.model.Project
 import app.assister.domain.api.model.ProjectId
 import app.assister.domain.api.model.ProjectColor
 import app.assister.domain.api.model.WeekPeriod
+import app.assister.domain.api.model.week.CloseWeekResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate
 
@@ -115,4 +116,17 @@ interface SetCardDoneUseCase {
 /** Текущая плановая неделя в часовом поясе аккаунта. */
 interface GetCurrentWeekUseCase {
     operator fun invoke(): WeekPeriod
+}
+
+/** Закрывает неделю, начинающуюся в понедельник [weekStart], если её граница уже наступила. */
+interface CloseWeekUseCase {
+    suspend operator fun invoke(weekStart: LocalDate): CloseWeekResult
+}
+
+/**
+ * Закрывает по порядку все недели, граница которых прошла после последней закрытой.
+ * Первый запуск только запоминает текущую неделю. Возвращает недели, закрытые этим вызовом.
+ */
+interface CatchUpWeeksUseCase {
+    suspend operator fun invoke(): List<CloseWeekResult.Closed>
 }

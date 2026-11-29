@@ -1,0 +1,134 @@
+{
+  "description": "Карточки только в «Позже» и пользовательских колонках: выполненные уходят в архив по порядку колонок, открытые остаются.",
+  "input": {
+    "weekStart": "2026-11-23",
+    "projects": [
+      {
+        "id": "p",
+        "columns": [
+          {
+            "id": "cur",
+            "kind": "current_week",
+            "cards": []
+          },
+          {
+            "id": "next",
+            "kind": "next_week",
+            "cards": []
+          },
+          {
+            "id": "review",
+            "kind": "custom",
+            "cards": [
+              {
+                "id": "r1",
+                "done": true
+              },
+              {
+                "id": "r2"
+              },
+              {
+                "id": "r4",
+                "done": true
+              }
+            ]
+          },
+          {
+            "id": "qa",
+            "kind": "custom",
+            "cards": [
+              {
+                "id": "r3"
+              }
+            ]
+          },
+          {
+            "id": "later",
+            "kind": "later",
+            "cards": [
+              {
+                "id": "l1"
+              },
+              {
+                "id": "l2",
+                "done": true
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "projects": [
+      {
+        "id": "p",
+        "columns": [
+          {
+            "id": "cur",
+            "cards": []
+          },
+          {
+            "id": "next",
+            "cards": []
+          },
+          {
+            "id": "review",
+            "cards": [
+              {
+                "id": "r2"
+              }
+            ]
+          },
+          {
+            "id": "qa",
+            "cards": [
+              {
+                "id": "r3"
+              }
+            ]
+          },
+          {
+            "id": "later",
+            "cards": [
+              {
+                "id": "l1"
+              }
+            ]
+          }
+        ],
+        "archive": [
+          {
+            "id": "r1",
+            "done": true
+          },
+          {
+            "id": "r4",
+            "done": true
+          },
+          {
+            "id": "l2",
+            "done": true
+          }
+        ]
+      }
+    ],
+    "inbox": [],
+    "inboxArchive": [],
+    "summary": {
+      "archived": 3,
+      "carried": 0,
+      "raised": 0,
+      "inboxArchived": 0,
+      "byProject": [
+        {
+          "projectId": "p",
+          "archived": 3,
+          "carried": 0,
+          "raised": 0
+        }
+      ],
+      "mostCarried": []
+    }
+  }
+}

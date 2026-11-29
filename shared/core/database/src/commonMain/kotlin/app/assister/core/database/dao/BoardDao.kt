@@ -7,6 +7,8 @@ import androidx.room3.Insert
 import androidx.room3.Query
 import androidx.room3.Transaction
 import app.assister.core.database.entity.CardEntity
+import app.assister.core.database.entity.ClosedWeekEntity
+import app.assister.core.database.entity.ClosedWeekProjectEntity
 import app.assister.core.database.entity.UndoActionEntity
 import app.assister.core.database.entity.EntityType
 import app.assister.core.database.entity.OperationAction
@@ -442,4 +444,58 @@ abstract class BoardDao {
 
     @Insert
     abstract suspend fun putMeta(meta: MetaEntity)
+
+    @Query("SELECT * FROM closed_weeks WHERE week_start = :weekStart")
+    abstract suspend fun closedWeek(weekStart: String): ClosedWeekEntity?
+
+    @Query("SELECT MAX(week_start) FROM closed_weeks")
+    abstract suspend fun lastClosedWeek(): String?
+
+    /** Записывает значение, только если ключа ещё нет. */
+    @Query("INSERT OR IGNORE INTO meta (key, value) VALUES (:key, :value)")
+    abstract suspend fun insertMetaIfAbsent(key: String, value: String)
+
+    @Query("SELECT * FROM closed_week_projects WHERE week_start = :weekStart ORDER BY project_id")
+    abstract suspend fun closedWeekProjects(weekStart: String): List<ClosedWeekProjectEntity>
+
+    @Query("SELECT * FROM projects WHERE deleted_at IS NULL ORDER BY is_pinned DESC, sort_key, id")
+    protected abstract suspend fun closingProjects(): List<ProjectEntity>
+
+    @Query("SELECT board_columns.* FROM board_columns JOIN projects ON projects.id = board_columns.project_id WHERE board_columns.deleted_at IS NULL AND projects.deleted_at IS NULL ORDER BY board_columns.sort_key, board_columns.id")
+    protected abstract suspend fun closingColumns(): List<ColumnEntity>
+
+    @Query("SELECT cards.* FROM cards JOIN board_columns ON board_columns.id = cards.column_id JOIN projects ON projects.id = board_columns.project_id WHERE cards.archived_week_start IS NULL AND board_columns.deleted_at IS NULL AND projects.deleted_at IS NULL ORDER BY cards.sort_key, cards.id")
+    protected abstract suspend fun closingCards(): List<CardEntity>
+
+    @Query("SELECT column_id AS columnId, MAX(sort_key) AS sortKey FROM cards GROUP BY column_id")
+    protected abstract suspend fun lastSortKeys(): List<ColumnSortKey>
+
+    @Query("UPDATE cards SET column_id = :columnId, sort_key = :sortKey, carry_count = :carryCount, archived_week_start = :archivedWeekStart, updated_at = :now WHERE id = :cardId AND deleted_at IS NULL AND archived_week_start IS NULL")
+    protected abstract suspend fun applyClosing(cardId: String, columnId: String, sortKey: String, carryCount: Int, archivedWeekStart: String?, now: Long): Int
+
+    @Insert protected abstract suspend fun insertClosedWeek(week: ClosedWeekEntity)
+
+    @Insert protected abstract suspend fun insertClosedWeekProjects(projects: List<ClosedWeekProjectEntity>)
+
+    /**
+     * Проверка периода, чтение доски и запись результата — одной транзакцией: повторный или
+     * параллельный вызов видит уже закрытую неделю, а сбой любой записи откатывает всё.
+     * Возвращает `null`, если неделя уже закрыта.
+     */
+    @Transaction
+    open suspend fun closeWeek(weekStart: String, now: Long, plan: (WeekClosingSnapshot) -> WeekClosingWrite): WeekClosingWrite? {
+        if (closedWeek(weekStart) != null) return null
+        val snapshot = WeekClosingSnapshot(closingProjects(), closingColumns(), closingCards(), lastSortKeys().associate { it.columnId to it.sortKey })
+        val write = plan(snapshot)
+        for (card in write.cards) {
+            invalidateAllUndo(card.cardId, now)
+            check(applyClosing(card.cardId, card.columnId, card.sortKey, card.carryCount, card.archivedWeekStart, now) == 1)
+        }
+        insertOperations(write.operations)
+        insertClosedWeek(write.week)
+        if (write.projects.isNotEmpty()) insertClosedWeekProjects(write.projects)
+        return write
+    }
 }
+
+class ColumnSortKey(val columnId: String, val sortKey: String)

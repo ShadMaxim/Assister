@@ -1,0 +1,184 @@
+{
+  "description": "Несколько проектов и «Входящие»: итоги по проектам, равный максимум переносов у карточек разных проектов.",
+  "input": {
+    "weekStart": "2026-11-23",
+    "projects": [
+      {
+        "id": "android",
+        "columns": [
+          {
+            "id": "an-cur",
+            "kind": "current_week",
+            "cards": [
+              {
+                "id": "an1",
+                "carryCount": 2
+              },
+              {
+                "id": "an2",
+                "done": true
+              }
+            ]
+          },
+          {
+            "id": "an-next",
+            "kind": "next_week",
+            "cards": [
+              {
+                "id": "an3"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "home",
+        "columns": [
+          {
+            "id": "h-cur",
+            "kind": "current_week",
+            "cards": [
+              {
+                "id": "h1",
+                "carryCount": 2
+              },
+              {
+                "id": "h2"
+              }
+            ]
+          },
+          {
+            "id": "h-next",
+            "kind": "next_week",
+            "cards": []
+          },
+          {
+            "id": "h-later",
+            "kind": "later",
+            "cards": [
+              {
+                "id": "h3",
+                "done": true
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "inbox": [
+      {
+        "id": "i1"
+      },
+      {
+        "id": "i2",
+        "done": true
+      },
+      {
+        "id": "i3",
+        "done": true
+      }
+    ]
+  },
+  "expected": {
+    "projects": [
+      {
+        "id": "android",
+        "columns": [
+          {
+            "id": "an-cur",
+            "cards": [
+              {
+                "id": "an1",
+                "carryCount": 3
+              },
+              {
+                "id": "an3"
+              }
+            ]
+          },
+          {
+            "id": "an-next",
+            "cards": []
+          }
+        ],
+        "archive": [
+          {
+            "id": "an2",
+            "done": true
+          }
+        ]
+      },
+      {
+        "id": "home",
+        "columns": [
+          {
+            "id": "h-cur",
+            "cards": [
+              {
+                "id": "h1",
+                "carryCount": 3
+              },
+              {
+                "id": "h2",
+                "carryCount": 1
+              }
+            ]
+          },
+          {
+            "id": "h-next",
+            "cards": []
+          },
+          {
+            "id": "h-later",
+            "cards": []
+          }
+        ],
+        "archive": [
+          {
+            "id": "h3",
+            "done": true
+          }
+        ]
+      }
+    ],
+    "inbox": [
+      {
+        "id": "i1"
+      }
+    ],
+    "inboxArchive": [
+      {
+        "id": "i2",
+        "done": true
+      },
+      {
+        "id": "i3",
+        "done": true
+      }
+    ],
+    "summary": {
+      "archived": 4,
+      "carried": 3,
+      "raised": 1,
+      "inboxArchived": 2,
+      "byProject": [
+        {
+          "projectId": "android",
+          "archived": 1,
+          "carried": 1,
+          "raised": 1
+        },
+        {
+          "projectId": "home",
+          "archived": 1,
+          "carried": 2,
+          "raised": 0
+        }
+      ],
+      "mostCarried": [
+        "an1",
+        "h1"
+      ]
+    }
+  }
+}

@@ -1,0 +1,161 @@
+{
+  "description": "Каждая строка таблицы правил: текущая, следующая, «Позже», пользовательская колонка и «Входящие», выполненные и открытые.",
+  "input": {
+    "weekStart": "2026-11-23",
+    "projects": [
+      {
+        "id": "p",
+        "columns": [
+          {
+            "id": "cur",
+            "kind": "current_week",
+            "cards": [
+              {
+                "id": "a1",
+                "done": true
+              },
+              {
+                "id": "a2"
+              }
+            ]
+          },
+          {
+            "id": "next",
+            "kind": "next_week",
+            "cards": [
+              {
+                "id": "b1",
+                "done": true
+              },
+              {
+                "id": "b2"
+              }
+            ]
+          },
+          {
+            "id": "later",
+            "kind": "later",
+            "cards": [
+              {
+                "id": "c1",
+                "done": true
+              },
+              {
+                "id": "c2"
+              }
+            ]
+          },
+          {
+            "id": "review",
+            "kind": "custom",
+            "cards": [
+              {
+                "id": "d1",
+                "done": true
+              },
+              {
+                "id": "d2"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "inbox": [
+      {
+        "id": "i1",
+        "done": true
+      },
+      {
+        "id": "i2"
+      }
+    ]
+  },
+  "expected": {
+    "projects": [
+      {
+        "id": "p",
+        "columns": [
+          {
+            "id": "cur",
+            "cards": [
+              {
+                "id": "a2",
+                "carryCount": 1
+              },
+              {
+                "id": "b2"
+              }
+            ]
+          },
+          {
+            "id": "next",
+            "cards": []
+          },
+          {
+            "id": "later",
+            "cards": [
+              {
+                "id": "c2"
+              }
+            ]
+          },
+          {
+            "id": "review",
+            "cards": [
+              {
+                "id": "d2"
+              }
+            ]
+          }
+        ],
+        "archive": [
+          {
+            "id": "a1",
+            "done": true
+          },
+          {
+            "id": "b1",
+            "done": true
+          },
+          {
+            "id": "c1",
+            "done": true
+          },
+          {
+            "id": "d1",
+            "done": true
+          }
+        ]
+      }
+    ],
+    "inbox": [
+      {
+        "id": "i2"
+      }
+    ],
+    "inboxArchive": [
+      {
+        "id": "i1",
+        "done": true
+      }
+    ],
+    "summary": {
+      "archived": 5,
+      "carried": 1,
+      "raised": 1,
+      "inboxArchived": 1,
+      "byProject": [
+        {
+          "projectId": "p",
+          "archived": 4,
+          "carried": 1,
+          "raised": 1
+        }
+      ],
+      "mostCarried": [
+        "a2"
+      ]
+    }
+  }
+}

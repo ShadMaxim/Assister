@@ -60,3 +60,12 @@ val Migration7To8 = object : Migration(7, 8) {
         connection.execSQL("CREATE INDEX IF NOT EXISTS index_undo_actions_card_id ON undo_actions (card_id)")
     }
 }
+
+/** Итоги закрытия по проектам и «Входящим»; закрытые ранее недели получают нулевые значения. */
+val Migration8To9 = object : Migration(8, 9) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE closed_weeks ADD COLUMN inbox_archived INTEGER NOT NULL DEFAULT 0")
+        connection.execSQL("ALTER TABLE closed_weeks ADD COLUMN most_carried TEXT NOT NULL DEFAULT '[]'")
+        connection.execSQL("CREATE TABLE IF NOT EXISTS closed_week_projects (week_start TEXT NOT NULL, project_id TEXT NOT NULL, archived INTEGER NOT NULL, carried INTEGER NOT NULL, raised INTEGER NOT NULL, PRIMARY KEY(week_start, project_id))")
+    }
+}

@@ -19,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 fun main() {
     val graph = createGraph<DesktopAppGraph>()
     importPrototypeData(graph)
+    catchUpWeeks(graph)
     val lifecycle = LifecycleRegistry()
     val root = runOnUiThread {
         graph.rootComponentFactory(DefaultComponentContext(lifecycle = lifecycle))
@@ -44,6 +45,19 @@ private fun importPrototypeData(graph: DesktopAppGraph) {
         .onSuccess { result -> println("Перенос данных прототипа: $result") }
         .onFailure { error ->
             System.err.println("Перенос данных прототипа не удался, он повторится при следующем запуске")
+            error.printStackTrace()
+        }
+}
+
+/**
+ * Закрывает пропущенные недели до показа доски. Ошибка не мешает запуску: каждая неделя
+ * закрывается своей транзакцией, следующий запуск продолжит с первой незакрытой.
+ */
+private fun catchUpWeeks(graph: DesktopAppGraph) {
+    runCatching { runBlocking { graph.catchUpWeeks() } }
+        .onSuccess { closed -> println("Закрыто недель при запуске: ${closed.size}") }
+        .onFailure { error ->
+            System.err.println("Закрытие пропущенных недель не удалось, оно повторится при следующем запуске")
             error.printStackTrace()
         }
 }

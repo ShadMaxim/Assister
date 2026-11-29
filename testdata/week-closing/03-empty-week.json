@@ -1,0 +1,67 @@
+{
+  "description": "Пустая неделя: ничего не архивируется и не переносится.",
+  "input": {
+    "weekStart": "2026-11-23",
+    "projects": [
+      {
+        "id": "p",
+        "columns": [
+          {
+            "id": "cur",
+            "kind": "current_week",
+            "cards": []
+          },
+          {
+            "id": "next",
+            "kind": "next_week",
+            "cards": []
+          },
+          {
+            "id": "later",
+            "kind": "later",
+            "cards": []
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "projects": [
+      {
+        "id": "p",
+        "columns": [
+          {
+            "id": "cur",
+            "cards": []
+          },
+          {
+            "id": "next",
+            "cards": []
+          },
+          {
+            "id": "later",
+            "cards": []
+          }
+        ],
+        "archive": []
+      }
+    ],
+    "inbox": [],
+    "inboxArchive": [],
+    "summary": {
+      "archived": 0,
+      "carried": 0,
+      "raised": 0,
+      "inboxArchived": 0,
+      "byProject": [
+        {
+          "projectId": "p",
+          "archived": 0,
+          "carried": 0,
+          "raised": 0
+        }
+      ],
+      "mostCarried": []
+    }
+  }
+}

@@ -147,6 +147,19 @@ data class ClosedWeekEntity(
     @ColumnInfo(name = "archived_count") val archivedCount: Int,
     @ColumnInfo(name = "carried_count") val carriedCount: Int,
     @ColumnInfo(name = "raised_count") val raisedCount: Int,
+    @ColumnInfo(name = "inbox_archived", defaultValue = "0") val inboxArchived: Int = 0,
+    /** Карточки с наибольшим счётчиком переносов — JSON-массив id в порядке доски. */
+    @ColumnInfo(name = "most_carried", defaultValue = "[]") val mostCarried: String = "[]",
+)
+
+/** Итоги закрытой недели по проекту. */
+@Entity(tableName = "closed_week_projects", primaryKeys = ["week_start", "project_id"])
+data class ClosedWeekProjectEntity(
+    @ColumnInfo(name = "week_start") val weekStart: String,
+    @ColumnInfo(name = "project_id") val projectId: String,
+    val archived: Int,
+    val carried: Int,
+    val raised: Int,
 )
 
 /**
@@ -200,4 +213,6 @@ object EntityType {
     const val CARD_LABEL = "card_label"
     const val CARD_LINK = "card_link"
     const val CARD_COMMENT = "card_comment"
+    /** Закрытая неделя; id — дата понедельника ISO 8601. */
+    const val WEEK = "week"
 }

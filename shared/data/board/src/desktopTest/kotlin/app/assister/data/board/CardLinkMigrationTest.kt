@@ -42,7 +42,7 @@ class CardLinkMigrationTest {
                 sql.execute("INSERT INTO labels VALUES ('tag','метка','метка',1,1,NULL)")
                 sql.execute("INSERT INTO card_labels VALUES ('assoc','c','tag',1,1,NULL)")
             } }
-            fun open() = Room.databaseBuilder<AssisterDatabase>(name = file.toString()).addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8).setDriver(BundledSQLiteDriver()).build()
+            fun open() = Room.databaseBuilder<AssisterDatabase>(name = file.toString()).addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8, Migration8To9).setDriver(BundledSQLiteDriver()).build()
             var db = open()
             var repo = RoomBoardRepository(db.boardDao(), FixedClock(), db.checklistDao(), db.labelDao(), db.cardLinkDao(), db.commentDao())
             var board = assertNotNull(repo.observeBoard(ProjectId("p")).first())

@@ -1,0 +1,143 @@
+{
+  "description": "Удалённые карточки не переносятся и не архивируются: остаются в своей колонке после активных, без изменений.",
+  "input": {
+    "weekStart": "2026-11-23",
+    "projects": [
+      {
+        "id": "p",
+        "columns": [
+          {
+            "id": "cur",
+            "kind": "current_week",
+            "cards": [
+              {
+                "id": "del1",
+                "deleted": true
+              },
+              {
+                "id": "a"
+              },
+              {
+                "id": "del2",
+                "done": true,
+                "deleted": true
+              }
+            ]
+          },
+          {
+            "id": "next",
+            "kind": "next_week",
+            "cards": [
+              {
+                "id": "del3",
+                "deleted": true
+              },
+              {
+                "id": "n1"
+              }
+            ]
+          },
+          {
+            "id": "later",
+            "kind": "later",
+            "cards": [
+              {
+                "id": "del4",
+                "done": true,
+                "deleted": true
+              },
+              {
+                "id": "l1"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "inbox": [
+      {
+        "id": "del5",
+        "done": true,
+        "deleted": true
+      }
+    ]
+  },
+  "expected": {
+    "projects": [
+      {
+        "id": "p",
+        "columns": [
+          {
+            "id": "cur",
+            "cards": [
+              {
+                "id": "a",
+                "carryCount": 1
+              },
+              {
+                "id": "n1"
+              },
+              {
+                "id": "del1",
+                "deleted": true
+              },
+              {
+                "id": "del2",
+                "done": true,
+                "deleted": true
+              }
+            ]
+          },
+          {
+            "id": "next",
+            "cards": [
+              {
+                "id": "del3",
+                "deleted": true
+              }
+            ]
+          },
+          {
+            "id": "later",
+            "cards": [
+              {
+                "id": "l1"
+              },
+              {
+                "id": "del4",
+                "done": true,
+                "deleted": true
+              }
+            ]
+          }
+        ],
+        "archive": []
+      }
+    ],
+    "inbox": [
+      {
+        "id": "del5",
+        "done": true,
+        "deleted": true
+      }
+    ],
+    "inboxArchive": [],
+    "summary": {
+      "archived": 0,
+      "carried": 1,
+      "raised": 1,
+      "inboxArchived": 0,
+      "byProject": [
+        {
+          "projectId": "p",
+          "archived": 0,
+          "carried": 1,
+          "raised": 1
+        }
+      ],
+      "mostCarried": [
+        "a"
+      ]
+    }
+  }
+}

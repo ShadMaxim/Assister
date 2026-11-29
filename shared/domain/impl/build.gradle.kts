@@ -9,5 +9,17 @@ kotlin {
             implementation(project(":shared:domain:api"))
             implementation(project(":shared:core:time"))
         }
+
+        named("desktopTest") {
+            dependencies {
+                implementation(libs.kotlinx.serialization.json)
+            }
+        }
     }
+}
+
+tasks.withType<Test>().configureEach {
+    val examples = rootProject.layout.projectDirectory.dir("testdata/week-closing")
+    inputs.dir(examples)
+    systemProperty("assister.weekClosingExamples", examples.asFile.absolutePath)
 }

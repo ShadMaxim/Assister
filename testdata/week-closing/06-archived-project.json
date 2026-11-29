@@ -1,0 +1,131 @@
+{
+  "description": "Неделя архивного проекта закрывается по тем же правилам.",
+  "input": {
+    "weekStart": "2026-11-23",
+    "projects": [
+      {
+        "id": "active",
+        "columns": [
+          {
+            "id": "a-cur",
+            "kind": "current_week",
+            "cards": [
+              {
+                "id": "a1"
+              }
+            ]
+          },
+          {
+            "id": "a-next",
+            "kind": "next_week",
+            "cards": []
+          }
+        ]
+      },
+      {
+        "id": "old",
+        "columns": [
+          {
+            "id": "o-cur",
+            "kind": "current_week",
+            "cards": [
+              {
+                "id": "o1",
+                "done": true
+              },
+              {
+                "id": "o2",
+                "carryCount": 1
+              }
+            ]
+          },
+          {
+            "id": "o-next",
+            "kind": "next_week",
+            "cards": [
+              {
+                "id": "o3"
+              }
+            ]
+          }
+        ],
+        "archived": true
+      }
+    ]
+  },
+  "expected": {
+    "projects": [
+      {
+        "id": "active",
+        "columns": [
+          {
+            "id": "a-cur",
+            "cards": [
+              {
+                "id": "a1",
+                "carryCount": 1
+              }
+            ]
+          },
+          {
+            "id": "a-next",
+            "cards": []
+          }
+        ],
+        "archive": []
+      },
+      {
+        "id": "old",
+        "columns": [
+          {
+            "id": "o-cur",
+            "cards": [
+              {
+                "id": "o2",
+                "carryCount": 2
+              },
+              {
+                "id": "o3"
+              }
+            ]
+          },
+          {
+            "id": "o-next",
+            "cards": []
+          }
+        ],
+        "archive": [
+          {
+            "id": "o1",
+            "done": true
+          }
+        ]
+      }
+    ],
+    "inbox": [],
+    "inboxArchive": [],
+    "summary": {
+      "archived": 1,
+      "carried": 2,
+      "raised": 1,
+      "inboxArchived": 0,
+      "byProject": [
+        {
+          "projectId": "active",
+          "archived": 0,
+          "carried": 1,
+          "raised": 0
+        },
+        {
+          "projectId": "old",
+          "archived": 1,
+          "carried": 1,
+          "raised": 1
+        }
+      ],
+      "mostCarried": [
+        "o2"
+      ]
+    }
+  }
+}
