@@ -13,3 +13,10 @@ data class WeekPeriod(
     val end: LocalDate,
     val closesAt: Instant,
 )
+
+
+/** Обработанный период и время до его границы. */
+data class CurrentWeekState(
+    val period: WeekPeriod,
+    val timeUntilClose: kotlin.time.Duration,
+)

@@ -26,5 +26,10 @@ class SystemAccountTimeZoneProvider : AccountTimeZoneProvider {
 @ContributesTo(AppScope::class)
 object TimeBindings {
     @Provides
-    fun clock(): Clock = Clock.System
+    fun clock(): Clock = object : Clock {
+        override fun now() = (debugClock ?: Clock.System).now()
+    }
+
+    /** Устанавливается только отдельной отладочной точкой входа до создания графа. */
+    var debugClock: Clock? = null
 }

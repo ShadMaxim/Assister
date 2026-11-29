@@ -6,6 +6,8 @@ import app.assister.core.database.AssisterDatabase
 import app.assister.domain.api.model.ProjectId
 import app.assister.domain.impl.usecase.DefaultCatchUpWeeksUseCase
 import app.assister.domain.impl.usecase.DefaultCloseWeekUseCase
+import app.assister.domain.impl.usecase.DefaultGetCurrentWeekUseCase
+import app.assister.domain.impl.usecase.DefaultObserveCurrentWeekUseCase
 import java.nio.file.Files
 import java.sql.DriverManager
 import kotlin.test.Test
@@ -15,8 +17,12 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 
 class WeekCatchUpTest {
@@ -94,6 +100,125 @@ class WeekCatchUpTest {
             assertEquals(listOf("2026-11-23", "2026-11-30", "2026-12-07"), db.closed().map { it.weekStart })
             db.close()
         } finally { dir.toFile().deleteRecursively() }
+    }
+
+    @Test fun openBoardAndPeriodFlowsUpdateWhenBoundaryCloses() = runTest {
+        val clock = MutableClock(Instant.parse("2026-11-29T23:59:59Z"))
+        val db = inMemoryDatabase()
+        try {
+            val repo = repo(db, clock)
+            val project = repo.seed()
+            val catchUp = catchUp(db, clock)
+            catchUp()
+            val before = LocalDate(2026, 11, 23)
+            assertEquals(before, repo.observeActiveWeekStart().first())
+            assertNull(repo.observePendingWeekSummary().first())
+
+            val board = async(start = CoroutineStart.UNDISPATCHED) {
+                repo.observeBoard(project).first { it?.columns?.first()?.cards?.size == 2 }
+            }
+            val week = async(start = CoroutineStart.UNDISPATCHED) {
+                repo.observeActiveWeekStart().first { it != null && it != before }
+            }
+            val summary = async(start = CoroutineStart.UNDISPATCHED) {
+                repo.observePendingWeekSummary().first { it != null }
+            }
+            clock.instant = Instant.parse("2026-11-30T00:00:00Z")
+            catchUp()
+
+            assertEquals(listOf("A", "N"), assertNotNull(board.await()).columns.first().cards.map { it.title })
+            assertEquals(LocalDate(2026, 11, 30), week.await())
+            val notice = assertNotNull(summary.await())
+            assertEquals(before, notice.weekStart)
+            assertEquals(listOf(0, 1, 1), listOf(notice.archived, notice.carried, notice.raised))
+
+            repo.dismissWeekSummary(before)
+            assertNull(repo.observePendingWeekSummary().first())
+            assertEquals(emptyList(), catchUp())
+            assertNull(repo.observePendingWeekSummary().first())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun pendingSummariesSurviveRestartAndAreDismissedInOrder() = runTest {
+        val dir = Files.createTempDirectory("assister-week-summary")
+        val path = dir.resolve("db").toString()
+        fun open() = Room.databaseBuilder<AssisterDatabase>(name = path).setDriver(BundledSQLiteDriver()).build()
+        val clock = MutableClock(Instant.parse("2026-11-26T12:00:00Z"))
+        suspend fun withDatabase(block: suspend (AssisterDatabase) -> Unit) {
+            val db = open()
+            try {
+                block(db)
+            } finally {
+                db.close()
+            }
+        }
+        try {
+            withDatabase { db ->
+                val catchUp = catchUp(db, clock)
+                catchUp()
+                clock.instant = Instant.parse("2026-11-30T00:00:00Z")
+                catchUp()
+            }
+            // Снимок данных W04: закрытая неделя есть, истории показа сводок ещё нет.
+            DriverManager.getConnection("jdbc:sqlite:$path").use { conn ->
+                conn.createStatement().use { it.executeUpdate("DELETE FROM meta WHERE key = 'last_dismissed_week_summary'") }
+            }
+            withDatabase { db ->
+                val repo = repo(db, clock)
+                assertNull(repo.observePendingWeekSummary().first())
+                clock.instant = Instant.parse("2026-12-16T09:00:00Z")
+                assertEquals(2, catchUp(db, clock)().size)
+                val first = LocalDate(2026, 11, 30)
+                val second = LocalDate(2026, 12, 7)
+                assertEquals(first, repo.observePendingWeekSummary().first()?.weekStart)
+                repo.dismissWeekSummary(second)
+                assertEquals(first, repo.observePendingWeekSummary().first()?.weekStart)
+                repo.dismissWeekSummary(first)
+            }
+            withDatabase { db ->
+                val repo = repo(db, clock)
+                val second = LocalDate(2026, 12, 7)
+                assertEquals(second, repo.observePendingWeekSummary().first()?.weekStart)
+                repo.dismissWeekSummary(second)
+                assertNull(repo.observePendingWeekSummary().first())
+                assertEquals(emptyList(), catchUp(db, clock)())
+            }
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test fun observedPeriodUpdatesAfterClosureAndReflectsZone() = runTest {
+        val clock = MutableClock(Instant.parse("2026-11-29T23:59:50Z"))
+        var zone: TimeZone = TimeZone.UTC
+        val db = inMemoryDatabase()
+        try {
+            val repo = repo(db, clock)
+            val catchUp = catchUp(db, clock)
+            catchUp()
+            val currentWeek = DefaultGetCurrentWeekUseCase(clock) { zone }
+            val observe = DefaultObserveCurrentWeekUseCase(repo, currentWeek, { zone }, clock)
+            val before = observe().first()
+            assertEquals(LocalDate(2026, 11, 23), before.period.start)
+            assertEquals(10.seconds, before.timeUntilClose)
+
+            zone = TimeZone.of("Europe/Minsk")
+            val changed = observe().first()
+            assertEquals(Instant.parse("2026-11-29T21:00:00Z"), changed.period.closesAt)
+            assertEquals(0.seconds, changed.timeUntilClose)
+
+            zone = TimeZone.UTC
+            val next = async(start = CoroutineStart.UNDISPATCHED) {
+                observe().first { it.period.start == LocalDate(2026, 11, 30) }
+            }
+            clock.instant = Instant.parse("2026-11-30T00:00:00Z")
+            catchUp()
+            assertEquals(LocalDate(2026, 11, 30), next.await().period.start)
+        } finally {
+            db.close()
+        }
     }
 
     @Test fun boundaryFollowsAccountZoneAcrossDaylightSaving() = runTest {

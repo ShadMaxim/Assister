@@ -39,8 +39,20 @@ sealed interface BoardUiState {
         val filterError: Boolean = false,
         val selectedCard: CardDetailsItem? = null,
         val undoNotice: UndoNoticeItem? = null,
+        val weekSummary: WeekSummaryItem? = null,
     ) : BoardUiState
 }
+
+@Immutable
+data class WeekSummaryItem(
+    val weekStart: String,
+    val dates: String,
+    val archived: Int,
+    val carried: Int,
+    val raised: Int,
+    val dismissing: Boolean = false,
+    val dismissFailed: Boolean = false,
+)
 
 /** Уведомление о последнем обратимом действии: [destination] — «Проект · Колонка» для перемещения и добавления. */
 @Immutable

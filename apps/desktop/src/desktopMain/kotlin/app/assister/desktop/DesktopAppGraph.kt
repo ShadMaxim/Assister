@@ -1,10 +1,13 @@
 package app.assister.desktop
 
+import app.assister.core.coroutines.AppDispatchers
 import app.assister.data.board.prototype.PrototypeImport
 import app.assister.domain.api.usecase.CatchUpWeeksUseCase
+import app.assister.domain.api.usecase.GetCurrentWeekUseCase
 import app.assister.root.api.RootComponent
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
+import kotlin.time.Clock
 
 /**
  * Граф зависимостей desktop-приложения. Metro собирает в него все привязки `AppScope`
@@ -17,6 +20,10 @@ interface DesktopAppGraph {
     /** Однократный перенос данных первого прототипа в базу Room до показа интерфейса. */
     val prototypeImport: PrototypeImport
 
-    /** Закрытие пропущенных недель при запуске. */
+    val clock: Clock
+    val dispatchers: AppDispatchers
+    val getCurrentWeek: GetCurrentWeekUseCase
+
+    /** Закрытие пропущенных недель. */
     val catchUpWeeks: CatchUpWeeksUseCase
 }

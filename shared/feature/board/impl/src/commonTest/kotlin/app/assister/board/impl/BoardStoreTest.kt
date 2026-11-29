@@ -28,7 +28,9 @@ import app.assister.domain.api.usecase.RenameColumnUseCase
 import app.assister.domain.api.usecase.AddCardUseCase
 import app.assister.domain.api.usecase.AddColumnUseCase
 import app.assister.domain.api.usecase.CreateProjectUseCase
-import app.assister.domain.api.usecase.GetCurrentWeekUseCase
+import app.assister.domain.api.usecase.DismissWeekSummaryUseCase
+import app.assister.domain.api.usecase.ObserveBoardWeekUseCase
+import app.assister.domain.api.usecase.ObservePendingWeekSummaryUseCase
 import app.assister.domain.api.usecase.ObserveBoardUseCase
 import app.assister.domain.api.usecase.ObserveProjectsUseCase
 import app.assister.domain.api.usecase.SetCardDoneUseCase
@@ -51,6 +53,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.datetime.LocalDate
@@ -666,12 +669,16 @@ class BoardStoreTest {
         setCardDeadline = object : app.assister.domain.api.usecase.SetCardDeadlineUseCase { override suspend fun invoke(cardId: CardId, deadline: LocalDate?) = deadlineHandler?.invoke(cardId, deadline) ?: true },
         storeFactory = DefaultStoreFactory(),
         dispatchers = TestDispatchers(dispatcher),
-        getCurrentWeek = object : GetCurrentWeekUseCase {
-            override fun invoke() = WeekPeriod(
-                number = 48,
-                start = LocalDate(2026, 11, 23),
-                end = LocalDate(2026, 11, 29),
-                closesAt = Instant.parse("2026-11-29T21:00:00Z"),
+        observePendingWeekSummary = ObservePendingWeekSummaryUseCase { flowOf(null) },
+        dismissWeekSummary = DismissWeekSummaryUseCase {},
+        observeBoardWeek = ObserveBoardWeekUseCase {
+            flowOf(
+                WeekPeriod(
+                    number = 48,
+                    start = LocalDate(2026, 11, 23),
+                    end = LocalDate(2026, 11, 29),
+                    closesAt = Instant.parse("2026-11-29T21:00:00Z"),
+                )
             )
         },
         observeHideCompleted = object : ObserveHideCompletedUseCase { override fun invoke() = filterSource?.invoke() ?: hideCompleted },

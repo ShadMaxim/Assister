@@ -44,7 +44,10 @@ import app.assister.domain.api.usecase.RenameColumnUseCase
 import app.assister.domain.api.usecase.AddCardUseCase
 import app.assister.domain.api.usecase.AddColumnUseCase
 import app.assister.domain.api.usecase.CreateProjectUseCase
-import app.assister.domain.api.usecase.GetCurrentWeekUseCase
+import app.assister.domain.api.usecase.DismissWeekSummaryUseCase
+import app.assister.domain.api.usecase.ObserveBoardWeekUseCase
+import app.assister.domain.api.usecase.ObservePendingWeekSummaryUseCase
+import app.assister.domain.api.model.week.PendingWeekSummary
 import app.assister.domain.api.usecase.ObserveBoardUseCase
 import app.assister.domain.api.usecase.ObserveProjectsUseCase
 import app.assister.domain.api.usecase.SetCardDoneUseCase
@@ -59,6 +62,7 @@ import com.arkivanov.mvikotlin.extensions.coroutines.CoroutineExecutor
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.launch
 
 @Inject
@@ -80,7 +84,9 @@ class BoardStoreFactory(
     private val deleteChecklistItem: DeleteChecklistItemUseCase,
     private val setCardDescription: SetCardDescriptionUseCase,
     private val dispatchers: AppDispatchers,
-    private val getCurrentWeek: GetCurrentWeekUseCase,
+    private val observeBoardWeek: ObserveBoardWeekUseCase,
+    private val observePendingWeekSummary: ObservePendingWeekSummaryUseCase,
+    private val dismissWeekSummary: DismissWeekSummaryUseCase,
     private val observeProjects: ObserveProjectsUseCase,
     private val observeHideCompleted: ObserveHideCompletedUseCase,
     private val setHideCompleted: SetHideCompletedUseCase,
@@ -146,6 +152,9 @@ class BoardStoreFactory(
         data class DeadlineFinished(val id: CardId, val success: Boolean) : Message
 
         data class WeekLoaded(val week: WeekPeriod) : Message
+        data class WeekSummaryLoaded(val summary: PendingWeekSummary?) : Message
+        data object WeekSummaryDismissStarted : Message
+        data class WeekSummaryDismissFailed(val weekStart: LocalDate) : Message
 
         data object FilterReading : Message
         data class FilterLoaded(val value: Boolean) : Message
@@ -200,6 +209,7 @@ class BoardStoreFactory(
                     dispatch(Message.CardSelected(intent.cardId))
                 }
                 Intent.CloseCard -> dispatch(Message.CardSelected(null))
+                is Intent.DismissWeekSummary -> dismissSummary(intent.weekStart)
                 is Intent.DismissUndo -> if (!state().undoBusy) dispatch(Message.UndoDismissed(intent.id))
                 is Intent.Undo -> if (!state().undoBusy && state().undoNotice?.id == intent.id) {
                     dispatch(Message.UndoStarted(intent.id))
@@ -393,8 +403,33 @@ class BoardStoreFactory(
             }
         }
 
+        private fun dismissSummary(weekStart: LocalDate) {
+            if (state().weekSummary?.weekStart != weekStart || state().dismissingWeekSummary) return
+            dispatch(Message.WeekSummaryDismissStarted)
+            scope.launch {
+                try {
+                    dismissWeekSummary(weekStart)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    dispatch(Message.WeekSummaryDismissFailed(weekStart))
+                }
+            }
+        }
+
         private fun start() {
-            dispatch(Message.WeekLoaded(getCurrentWeek()))
+            scope.launch {
+                observeBoardWeek().retryWhen { _, _ ->
+                    delay(30_000)
+                    true
+                }.collect { dispatch(Message.WeekLoaded(it)) }
+            }
+            scope.launch {
+                observePendingWeekSummary().retryWhen { _, _ ->
+                    delay(30_000)
+                    true
+                }.collect { dispatch(Message.WeekSummaryLoaded(it)) }
+            }
             scope.launch {
                 while (isActive) {
                     dispatch(Message.TodayChanged(clock.now().toLocalDateTime(timeZoneProvider.current()).date))
@@ -494,6 +529,15 @@ class BoardStoreFactory(
                 is Message.DeadlineFinished -> copy(savingDeadlines = savingDeadlines - msg.id,
                     deadlineFailures = if (msg.success) deadlineFailures - msg.id else deadlineFailures + msg.id)
                 is Message.WeekLoaded -> copy(week = msg.week)
+                is Message.WeekSummaryLoaded -> if (weekSummary?.weekStart == msg.summary?.weekStart) {
+                    copy(weekSummary = msg.summary)
+                } else {
+                    copy(weekSummary = msg.summary, dismissingWeekSummary = false, weekSummaryDismissFailed = false)
+                }
+                Message.WeekSummaryDismissStarted -> copy(dismissingWeekSummary = true, weekSummaryDismissFailed = false)
+                is Message.WeekSummaryDismissFailed -> if (weekSummary?.weekStart == msg.weekStart) {
+                    copy(dismissingWeekSummary = false, weekSummaryDismissFailed = true)
+                } else this
                 Message.FilterReading -> copy(filterLoading = true, filterError = false, filterReadError = false)
                 is Message.FilterLoaded -> copy(hideCompleted = msg.value, filterLoading = false, filterError = false, filterReadError = false)
                 Message.FilterSaving -> copy(filterSaving = true, filterError = false)

@@ -13,6 +13,7 @@ import app.assister.domain.api.model.Project
 import app.assister.domain.api.model.ProjectId
 import app.assister.domain.api.model.ProjectColor
 import app.assister.domain.api.model.WeekPeriod
+import app.assister.domain.api.model.week.PendingWeekSummary
 import com.arkivanov.mvikotlin.core.store.Store
 import kotlinx.datetime.LocalDate
 
@@ -25,6 +26,7 @@ interface BoardStore : Store<Intent, State, Nothing> {
 
         data class Undo(val id: Long) : Intent
         data class DismissUndo(val id: Long) : Intent
+        data class DismissWeekSummary(val weekStart: LocalDate) : Intent
 
         data class SetHideCompleted(val value: Boolean) : Intent
 
@@ -109,6 +111,9 @@ interface BoardStore : Store<Intent, State, Nothing> {
         val selectedCardId: CardId? = null,
         val today: LocalDate? = null,
         val undoNotice: UndoAction? = null,
+        val weekSummary: PendingWeekSummary? = null,
+        val dismissingWeekSummary: Boolean = false,
+        val weekSummaryDismissFailed: Boolean = false,
         val undoBusy: Boolean = false,
         val undoError: String? = null,
         val deletingCards: Set<CardId> = emptySet(),

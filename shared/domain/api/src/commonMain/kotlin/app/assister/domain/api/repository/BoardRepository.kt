@@ -12,6 +12,7 @@ import app.assister.domain.api.model.Project
 import app.assister.domain.api.model.ProjectId
 import app.assister.domain.api.model.ProjectColor
 import app.assister.domain.api.model.week.CloseWeekResult
+import app.assister.domain.api.model.week.PendingWeekSummary
 import app.assister.domain.api.model.week.WeekClosingInput
 import app.assister.domain.api.model.week.WeekClosingResult
 import kotlinx.coroutines.flow.Flow
@@ -84,14 +85,21 @@ interface BoardRepository {
 
     suspend fun setCardDone(cardId: CardId, isDone: Boolean): Boolean
 
-    /**
-     * Закрывает неделю [weekStart] одной транзакцией: читает доску, применяет расчёт [close]
-     * и записывает результат. Повторный вызов возвращает [CloseWeekResult.AlreadyClosed].
-     */
+    /** Начало недели, на которую фактически переведены карточки. */
+    fun observeActiveWeekStart(): Flow<LocalDate?>
+
+    fun observePendingWeekSummary(): Flow<PendingWeekSummary?>
+
+    suspend fun dismissWeekSummary(weekStart: LocalDate)
+
     suspend fun lastClosedWeek(): LocalDate?
 
     /** Неделя, с которой ведётся отсчёт границ; записывается один раз — возвращает сохранённое значение. */
     suspend fun weekTrackingStart(candidate: LocalDate): LocalDate
 
+    /**
+     * Закрывает неделю [weekStart] одной транзакцией: читает доску, применяет расчёт [close]
+     * и записывает результат. Повторный вызов возвращает [CloseWeekResult.AlreadyClosed].
+     */
     suspend fun closeWeek(weekStart: LocalDate, close: (WeekClosingInput) -> WeekClosingResult): CloseWeekResult
 }

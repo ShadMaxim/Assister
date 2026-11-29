@@ -21,6 +21,7 @@ sealed interface BoardIntent {
 
     data class Undo(val id: Long) : BoardIntent
     data class DismissUndo(val id: Long) : BoardIntent
+    data class DismissWeekSummary(val weekStart: String) : BoardIntent
 
     data class SetHideCompleted(val value: Boolean) : BoardIntent
 

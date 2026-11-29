@@ -2,6 +2,7 @@ package app.assister.board.impl.mapper
 
 import app.assister.board.api.CardDetailsItem
 import app.assister.board.api.UndoNoticeItem
+import app.assister.board.api.WeekSummaryItem
 import app.assister.domain.api.model.UndoKind
 import app.assister.board.api.ChecklistEntry
 import app.assister.board.api.CardCommentItem
@@ -44,6 +45,17 @@ class BoardUiStateMapper(private val timeZoneProvider: AccountTimeZoneProvider) 
                 }
                 val destination = if (action.kind == UndoKind.Move || action.kind == UndoKind.VoiceCreate) "${action.projectName} · ${action.columnName}" else null
                 UndoNoticeItem(action.id, "$verb «${action.cardTitle}»", destination, state.undoBusy, state.undoError)
+            },
+            weekSummary = state.weekSummary?.let { summary ->
+                WeekSummaryItem(
+                    weekStart = summary.weekStart.toString(),
+                    dates = dateRange(summary.weekStart, summary.weekStart.plus(DatePeriod(days = 6))),
+                    archived = summary.archived,
+                    carried = summary.carried,
+                    raised = summary.raised,
+                    dismissing = state.dismissingWeekSummary,
+                    dismissFailed = state.weekSummaryDismissFailed,
+                )
             },
             weekLabel = state.week?.let(::weekLabel) ?: "",
             projects = projects.map { project ->

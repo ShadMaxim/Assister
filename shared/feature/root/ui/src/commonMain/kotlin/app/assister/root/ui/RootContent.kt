@@ -116,6 +116,10 @@ internal fun DesktopShell(
     }
     if (state is BoardUiState.Content && state.projectDialogOpen) {
         NewProjectDialog(state, onIntent)
+    } else if (state is BoardUiState.Content) {
+        state.weekSummary?.let { summary ->
+            WeekSummaryDialog(summary) { onIntent(BoardIntent.DismissWeekSummary(summary.weekStart)) }
+        }
     }
 }
 

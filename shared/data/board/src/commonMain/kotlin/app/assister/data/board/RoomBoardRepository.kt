@@ -7,6 +7,7 @@ import app.assister.core.database.dao.WeekClosingWrite
 import app.assister.core.database.entity.ClosedWeekEntity
 import app.assister.core.database.entity.ClosedWeekProjectEntity
 import app.assister.domain.api.model.week.CloseWeekResult
+import app.assister.domain.api.model.week.PendingWeekSummary
 import app.assister.domain.api.model.week.ClosingCard
 import app.assister.domain.api.model.week.ClosingColumn
 import app.assister.domain.api.model.week.ClosingProject
@@ -354,6 +355,18 @@ class RoomBoardRepository(
             syncedAt = null,
         )
         return dao.setCardDone(cardId.value, isDone, doneAt = if (isDone) now else null, updatedAt = now, operation = operation)
+    }
+
+    override fun observeActiveWeekStart(): Flow<LocalDate?> =
+        dao.observeActiveWeekStart(WEEK_TRACKING_START).map { it?.let(LocalDate::parse) }
+
+    override fun observePendingWeekSummary(): Flow<PendingWeekSummary?> =
+        dao.observePendingWeekSummary().map { week ->
+            week?.let { PendingWeekSummary(LocalDate.parse(it.weekStart), it.archivedCount, it.carriedCount, it.raisedCount) }
+        }
+
+    override suspend fun dismissWeekSummary(weekStart: LocalDate) {
+        dao.dismissWeekSummary(weekStart.toString())
     }
 
     override suspend fun lastClosedWeek(): LocalDate? = dao.lastClosedWeek()?.let(LocalDate::parse)

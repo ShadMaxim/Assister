@@ -1,6 +1,8 @@
 package app.assister.desktop
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -16,19 +18,28 @@ import dev.zacsweers.metro.createGraph
 import javax.swing.SwingUtilities
 import kotlinx.coroutines.runBlocking
 
-fun main() {
+fun main() = startApplication()
+
+internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {}) {
     val graph = createGraph<DesktopAppGraph>()
     importPrototypeData(graph)
     catchUpWeeks(graph)
+    val weekMonitor = DesktopWeekMonitor(graph.clock, graph.getCurrentWeek, graph.catchUpWeeks, graph.dispatchers.io)
+    onMonitorReady(weekMonitor)
     val lifecycle = LifecycleRegistry()
     val root = runOnUiThread {
         graph.rootComponentFactory(DefaultComponentContext(lifecycle = lifecycle))
     }
 
     application {
+        LaunchedEffect(weekMonitor) { weekMonitor.run() }
         val windowState = rememberWindowState(width = 1280.dp, height = 800.dp)
         LifecycleController(lifecycleRegistry = lifecycle, windowState = windowState)
         Window(onCloseRequest = ::exitApplication, state = windowState, title = "Assister") {
+            DisposableEffect(window, weekMonitor) {
+                val stopListening = listenForWeekRefresh(window, weekMonitor::requestRefresh)
+                onDispose(stopListening)
+            }
             AssisterTheme(platform = AssisterPlatform.Desktop) {
                 RootContent(component = root, modifier = Modifier.fillMaxSize())
             }

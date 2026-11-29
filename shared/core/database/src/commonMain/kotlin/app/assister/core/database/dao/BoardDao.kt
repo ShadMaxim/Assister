@@ -451,6 +451,33 @@ abstract class BoardDao {
     @Query("SELECT MAX(week_start) FROM closed_weeks")
     abstract suspend fun lastClosedWeek(): String?
 
+    @Query("""
+        SELECT COALESCE(
+            (SELECT date(MAX(week_start), '+7 days') FROM closed_weeks),
+            (SELECT value FROM meta WHERE key = :trackingKey)
+        )
+    """)
+    abstract fun observeActiveWeekStart(trackingKey: String): Flow<String?>
+
+    @Query("""
+        SELECT * FROM closed_weeks
+        WHERE week_start > (SELECT value FROM meta WHERE key = 'last_dismissed_week_summary')
+        ORDER BY week_start LIMIT 1
+    """)
+    abstract fun observePendingWeekSummary(): Flow<ClosedWeekEntity?>
+
+    @Query("""
+        INSERT OR IGNORE INTO meta (key, value)
+        SELECT 'last_dismissed_week_summary', COALESCE(MAX(week_start), '') FROM closed_weeks
+    """)
+    protected abstract suspend fun enableWeekSummaries()
+
+    @Query("""
+        UPDATE meta SET value = :weekStart WHERE key = 'last_dismissed_week_summary'
+          AND :weekStart = (SELECT MIN(week_start) FROM closed_weeks WHERE week_start > meta.value)
+    """)
+    abstract suspend fun dismissWeekSummary(weekStart: String)
+
     /** Записывает значение, только если ключа ещё нет. */
     @Query("INSERT OR IGNORE INTO meta (key, value) VALUES (:key, :value)")
     abstract suspend fun insertMetaIfAbsent(key: String, value: String)
@@ -492,6 +519,8 @@ abstract class BoardDao {
             check(applyClosing(card.cardId, card.columnId, card.sortKey, card.carryCount, card.archivedWeekStart, now) == 1)
         }
         insertOperations(write.operations)
+        // У недель, закрытых до появления сводки, остаётся прежний статус.
+        enableWeekSummaries()
         insertClosedWeek(write.week)
         if (write.projects.isNotEmpty()) insertClosedWeekProjects(write.projects)
         return write

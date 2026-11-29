@@ -24,6 +24,7 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.datetime.LocalDate
 
 @ContributesBinding(AppScope::class)
 @AssistedFactory
@@ -54,6 +55,7 @@ class DefaultBoardComponent(
             is BoardIntent.OpenCard -> BoardStore.Intent.OpenCard(CardId(cardId))
             BoardIntent.CloseCard -> BoardStore.Intent.CloseCard
             is BoardIntent.Undo -> BoardStore.Intent.Undo(id)
+            is BoardIntent.DismissWeekSummary -> BoardStore.Intent.DismissWeekSummary(LocalDate.parse(weekStart))
             is BoardIntent.DismissUndo -> BoardStore.Intent.DismissUndo(id)
             is BoardIntent.SetHideCompleted -> BoardStore.Intent.SetHideCompleted(value)
             BoardIntent.RetryFilter -> BoardStore.Intent.RetryFilter

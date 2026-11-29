@@ -7,6 +7,11 @@ plugins {
 
 kotlin {
     sourceSets {
+        named("desktopTest") {
+            dependencies {
+                implementation(libs.coroutines.test)
+            }
+        }
         named("desktopMain") {
             dependencies {
                 implementation(compose.desktop.currentOs)
@@ -49,4 +54,17 @@ compose.desktop {
             }
         }
     }
+}
+
+
+// Отладочная точка входа и её зависимости находятся только в desktopTest.
+tasks.register<JavaExec>("runWeekDebug") {
+    group = "application"
+    description = "Запускает отладку границы недели с отдельным временным профилем"
+    dependsOn("desktopTestClasses")
+    classpath = files(
+        kotlin.targets.getByName("desktop").compilations.getByName("test").output.allOutputs,
+        kotlin.targets.getByName("desktop").compilations.getByName("test").runtimeDependencyFiles,
+    )
+    mainClass.set("app.assister.desktop.WeekDebugMainKt")
 }
