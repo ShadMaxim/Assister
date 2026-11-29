@@ -5,6 +5,7 @@ import app.assister.data.board.RoomBoardRepository
 import app.assister.data.board.inMemoryDatabase
 import app.assister.domain.api.model.ColumnKind
 import app.assister.domain.api.model.ProjectId
+import app.assister.domain.api.model.ProjectColor
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
@@ -25,7 +26,7 @@ class PrototypeImportTest {
     private val database = inMemoryDatabase()
     private val dao = database.boardDao()
     private val import = PrototypeImport(dao, FixedClock())
-    private val repository = RoomBoardRepository(dao, FixedClock())
+    private val repository = RoomBoardRepository(dao, FixedClock(), database.checklistDao(), database.labelDao(), database.cardLinkDao(), database.commentDao())
 
     @AfterTest
     fun tearDown() {
@@ -41,6 +42,8 @@ class PrototypeImportTest {
 
         assertEquals(PrototypeImportResult.Imported(projects = 2, columns = 7, cards = 4), result)
         assertEquals(listOf("p1" to "Android", "p2" to "Assister"), repository.observeProjects().first().map { it.id.value to it.name })
+        assertEquals(listOf(ProjectColor.Green, ProjectColor.Green), repository.observeProjects().first().map { it.color })
+        assertEquals(listOf(false, false), repository.observeProjects().first().map { it.isPinned })
         val android = assertNotNull(repository.observeBoard(ProjectId("p1")).first())
         assertEquals(listOf("c1", "c2", "c3", "c4"), android.columns.map { it.id.value })
         assertEquals(

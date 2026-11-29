@@ -8,8 +8,10 @@ import androidx.compose.ui.unit.dp
 /** Шкала отступов. Источник значений — группа `space` в `design/tokens.json`. */
 object AssisterSpacing {
     val xs = 4.dp
+    val columnInset = 6.dp
     val s = 8.dp
     val m = 10.dp
+    val toast = 12.dp
     val l = 14.dp
     val xl = 16.dp
     val xxl = 24.dp
@@ -18,13 +20,24 @@ object AssisterSpacing {
 /** Размеры элементов по платформам. Источник значений — группа `size` в `design/tokens.json`. */
 object AssisterSizes {
     object Desktop {
+        val projectDialogWidth = 520.dp
+        val projectDialogHeight = 480.dp
+        val projectInputHeight = 38.dp
+        val projectButtonHeight = 34.dp
+        val projectSwitchWidth = 38.dp
+        val projectSwitchHeight = 22.dp
+        val projectSwitchThumb = 18.dp
         val sidebar = 208.dp
         val cardPanel = 360.dp
         val column = 236.dp
         val commandBar = 44.dp
         val statusBar = 30.dp
         val navItem = 28.dp
+        val projectDot = 7.dp
         val checkbox = 15.dp
+        val toastMaxWidth = 720.dp
+        val toastButton = 26.dp
+        val toastIcon = 16.dp
     }
 
     object Android {

@@ -10,3 +10,7 @@ kotlin {
         }
     }
 }
+
+tasks.withType<Test>().configureEach {
+    systemProperty("assister.renderDir", layout.buildDirectory.dir("screen-preview").get().asFile.absolutePath)
+}

@@ -1,15 +1,42 @@
 package app.assister.domain.api.usecase
 
 import app.assister.domain.api.model.Board
+import app.assister.domain.api.model.UndoAction
+import app.assister.domain.api.model.UndoResult
 import app.assister.domain.api.model.CardId
+import app.assister.domain.api.model.CardLinkId
+import app.assister.domain.api.model.LabelId
+import app.assister.domain.api.model.ChecklistItemId
 import app.assister.domain.api.model.ColumnId
 import app.assister.domain.api.model.Project
 import app.assister.domain.api.model.ProjectId
+import app.assister.domain.api.model.ProjectColor
 import app.assister.domain.api.model.WeekPeriod
 import kotlinx.coroutines.flow.Flow
+import kotlinx.datetime.LocalDate
+
+interface ObserveLatestUndoUseCase { operator fun invoke(): Flow<UndoAction?> }
+interface UndoActionUseCase { suspend operator fun invoke(id: Long): UndoResult }
+interface AddVoiceCardUseCase { suspend operator fun invoke(columnId: ColumnId, title: String): CardId? }
 
 interface ObserveProjectsUseCase {
     operator fun invoke(): Flow<List<Project>>
+}
+
+interface ObserveArchivedProjectsUseCase {
+    operator fun invoke(): Flow<List<Project>>
+}
+
+interface ArchiveProjectUseCase {
+    suspend operator fun invoke(projectId: ProjectId)
+}
+
+interface DeleteArchivedProjectUseCase {
+    suspend operator fun invoke(projectId: ProjectId): Boolean
+}
+
+interface RestoreProjectUseCase {
+    suspend operator fun invoke(projectId: ProjectId)
 }
 
 interface ObserveBoardUseCase {
@@ -18,19 +45,71 @@ interface ObserveBoardUseCase {
 
 interface CreateProjectUseCase {
     /** Пустое после обрезки пробелов имя — ошибка вызывающего кода. */
-    suspend operator fun invoke(name: String): ProjectId
+    suspend operator fun invoke(name: String, color: ProjectColor = ProjectColor.Green, isPinned: Boolean = false): ProjectId
+}
+
+interface SetProjectColorUseCase {
+    suspend operator fun invoke(projectId: ProjectId, color: ProjectColor)
+}
+
+interface SetProjectPinnedUseCase {
+    suspend operator fun invoke(projectId: ProjectId, isPinned: Boolean)
+}
+
+interface MoveCustomColumnUseCase {
+    suspend operator fun invoke(columnId: ColumnId, beforeColumnId: ColumnId?): Boolean
+}
+
+interface DeleteCustomColumnUseCase {
+    suspend operator fun invoke(columnId: ColumnId): Boolean
+}
+
+interface RenameColumnUseCase {
+    suspend operator fun invoke(columnId: ColumnId, title: String): Boolean
 }
 
 interface AddColumnUseCase {
     suspend operator fun invoke(projectId: ProjectId, title: String)
 }
 
+interface MoveCardUseCase {
+    suspend operator fun invoke(cardId: CardId, targetColumnId: ColumnId, beforeCardId: CardId?): Boolean
+}
+
 interface AddCardUseCase {
     suspend operator fun invoke(columnId: ColumnId, title: String)
 }
 
+interface AddCardCommentUseCase { suspend operator fun invoke(cardId: CardId, text: String): Boolean }
+
+interface AddCardLinkUseCase { suspend operator fun invoke(cardId: CardId, title: String, url: String): Boolean }
+interface EditCardLinkUseCase { suspend operator fun invoke(id: CardLinkId, title: String, url: String): Boolean }
+interface DeleteCardLinkUseCase { suspend operator fun invoke(id: CardLinkId): Boolean }
+
+interface CreateAndAssignLabelUseCase { suspend operator fun invoke(cardId: CardId, name: String): Boolean }
+interface SetLabelAssignedUseCase { suspend operator fun invoke(cardId: CardId, labelId: LabelId, assigned: Boolean): Boolean }
+
+interface AddChecklistItemUseCase { suspend operator fun invoke(cardId: CardId, title: String): Boolean }
+interface RenameChecklistItemUseCase { suspend operator fun invoke(id: ChecklistItemId, title: String): Boolean }
+interface SetChecklistItemDoneUseCase { suspend operator fun invoke(id: ChecklistItemId, isDone: Boolean): Boolean }
+interface DeleteChecklistItemUseCase { suspend operator fun invoke(id: ChecklistItemId): Boolean }
+
+interface SetCardTitleUseCase {
+    suspend operator fun invoke(cardId: CardId, title: String): Boolean
+}
+
+interface SetCardDescriptionUseCase {
+    suspend operator fun invoke(cardId: CardId, description: String): Boolean
+}
+
+interface SetCardDeadlineUseCase {
+    suspend operator fun invoke(cardId: CardId, deadline: LocalDate?): Boolean
+}
+
+interface DeleteCardUseCase { suspend operator fun invoke(cardId: CardId): Boolean }
+
 interface SetCardDoneUseCase {
-    suspend operator fun invoke(cardId: CardId, isDone: Boolean)
+    suspend operator fun invoke(cardId: CardId, isDone: Boolean): Boolean
 }
 
 /** Текущая плановая неделя в часовом поясе аккаунта. */

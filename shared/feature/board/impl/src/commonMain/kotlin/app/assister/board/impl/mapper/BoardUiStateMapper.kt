@@ -1,10 +1,20 @@
 package app.assister.board.impl.mapper
 
+import app.assister.board.api.CardDetailsItem
+import app.assister.board.api.UndoNoticeItem
+import app.assister.domain.api.model.UndoKind
+import app.assister.board.api.ChecklistEntry
+import app.assister.board.api.CardCommentItem
+import app.assister.core.time.AccountTimeZoneProvider
+import kotlinx.datetime.toLocalDateTime
+import app.assister.board.api.CardLinkEntry
+import app.assister.board.api.LabelOption
 import app.assister.board.api.BoardItem
 import app.assister.board.api.BoardUiState
 import app.assister.board.api.CardItem
 import app.assister.board.api.ColumnItem
 import app.assister.board.api.ProjectItem
+import app.assister.board.api.ProjectColor
 import app.assister.board.impl.store.BoardStore
 import app.assister.domain.api.model.Board
 import app.assister.domain.api.model.BoardColumn
@@ -12,37 +22,97 @@ import app.assister.domain.api.model.ColumnKind
 import app.assister.domain.api.model.WeekPeriod
 import dev.zacsweers.metro.Inject
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.datetime.number
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 
 /** Собирает UI-состояние доски из состояния Store. Статичные подписи живут здесь, а не в Store. */
 @Inject
-class BoardUiStateMapper {
+class BoardUiStateMapper(private val timeZoneProvider: AccountTimeZoneProvider) {
 
     fun map(state: BoardStore.State): BoardUiState {
-        val projects = state.projects ?: return BoardUiState.Loading
+        val projects = state.projects ?: return if (state.projectsError) BoardUiState.ProjectsError else BoardUiState.Loading
         return BoardUiState.Content(
+            undoNotice = state.undoNotice?.let { action ->
+                val verb = when (action.kind) {
+                    UndoKind.Move -> "Перемещено"
+                    UndoKind.Status -> if (action.done == false) "Снова в работе" else "Выполнено"
+                    UndoKind.Delete -> "Удалено"
+                    UndoKind.VoiceCreate -> "Добавлено"
+                }
+                val destination = if (action.kind == UndoKind.Move || action.kind == UndoKind.VoiceCreate) "${action.projectName} · ${action.columnName}" else null
+                UndoNoticeItem(action.id, "$verb «${action.cardTitle}»", destination, state.undoBusy, state.undoError)
+            },
             weekLabel = state.week?.let(::weekLabel) ?: "",
             projects = projects.map { project ->
                 ProjectItem(
                     id = project.id.value,
                     name = project.name,
                     isSelected = project.id == state.selectedProjectId,
+                    color = ProjectColor.valueOf(project.color.name),
+                    isPinned = project.isPinned,
                 )
             }.toImmutableList(),
-            board = state.board?.let(::boardItem),
+            board = state.board?.let { boardItem(it, state.hideCompleted, state.today, state.savingStatuses, state.statusFailures) },
+            projectDialogOpen = state.projectDialogOpen,
+            isCreatingProject = state.isCreatingProject,
+            projectCreationError = state.projectCreationError,
+            currentWeekDates = state.week?.let { dateRange(it.start, it.end) } ?: "",
+            nextWeekDates = state.week?.let { dateRange(it.start.plus(DatePeriod(days = 7)), it.end.plus(DatePeriod(days = 7))) } ?: "",
+            projectsError = state.projectsError,
+            boardLoading = state.boardLoading,
+            boardError = state.boardError,
+            renamingColumnIds = state.renamingColumns.map { it.value }.toImmutableSet(),
+            renameFailedColumnIds = state.renameFailures.map { it.value }.toImmutableSet(),
+            deletingColumnIds = state.deletingColumns.map { it.value }.toImmutableSet(),
+            deleteFailedColumnIds = state.deleteFailures.map { it.value }.toImmutableSet(),
+            movingColumnIds = state.movingColumns.map { it.value }.toImmutableSet(),
+            moveFailedColumnIds = state.moveFailures.map { it.value }.toImmutableSet(),
+            movingCardIds = state.movingCards.map { it.value }.toImmutableSet(),
+            moveFailedCardIds = state.cardMoveFailures.map { it.value }.toImmutableSet(),
+            hideCompleted = state.hideCompleted,
+            filterBusy = state.filterLoading || state.filterSaving || state.filterReadError,
+            filterError = state.filterError,
+            selectedCard = state.board?.let { board ->
+                board.columns.firstNotNullOfOrNull { column ->
+                    column.cards.firstOrNull { it.id == state.selectedCardId }?.let { card ->
+                        CardDetailsItem(card.id.value, card.title, board.project.name, column.title, card.isDone, column.id.value,
+                            card.deadline?.toString(), card.deadline?.let { date -> state.today?.let { date < it && !card.isDone } } == true,
+                            card.id in state.savingDeadlines, card.id in state.deadlineFailures,
+                            card.description, card.id in state.savingTitles, card.id in state.titleFailures,
+                            card.id in state.savingDescriptions, card.id in state.descriptionFailures,
+                            card.checklist.map { ChecklistEntry(it.id.value, it.title, it.isDone, it.id in state.updatingChecklist, it.id in state.checklistFailures) }.toImmutableList(),
+                            card.id in state.addingChecklist, card.id in state.checklistAddFailures, state.checklistAddVersions[card.id] ?: 0,
+                            board.labels.map { LabelOption(it.id.value, it.name, it.id in card.labelIds) }.toImmutableList(),
+                            card.id in state.savingLabels, card.id in state.labelFailures, state.labelVersions[card.id] ?: 0,
+                            card.links.map { CardLinkEntry(it.id.value, it.title, it.url, it.id in state.updatingLinks, it.id in state.linkFailures) }.toImmutableList(),
+                            card.id in state.addingLinks, card.id in state.linkAddFailures, state.linkAddVersions[card.id] ?: 0,
+                            card.comments.map { comment ->
+                                val local = comment.createdAt.toLocalDateTime(timeZoneProvider.current())
+                                CardCommentItem(comment.id.value, comment.text, if (comment.authorId == "local") "Вы" else comment.authorId,
+                                    "${local.day.twoDigits()}.${local.month.number.twoDigits()}.${local.year} ${local.hour.twoDigits()}:${local.minute.twoDigits()}")
+                            }.toImmutableList(), card.id in state.addingComments, card.id in state.commentFailures, state.commentVersions[card.id] ?: 0,
+                            card.id in state.savingStatuses, card.id in state.statusFailures,
+                            card.id in state.deletingCards, card.id in state.cardDeleteFailures)
+                    }
+                }
+            },
         )
     }
 
-    private fun boardItem(board: Board): BoardItem {
+    private fun boardItem(board: Board, hideCompleted: Boolean, today: LocalDate?, savingStatuses: Set<app.assister.domain.api.model.CardId>, statusFailures: Set<app.assister.domain.api.model.CardId>): BoardItem {
         val currentWeek = board.columns.filter { it.kind == ColumnKind.CurrentWeek }.flatMap { it.cards }
         return BoardItem(
             projectName = board.project.name,
+            projectId = board.project.id.value,
             progressLabel = "${currentWeek.count { it.isDone }}/${currentWeek.size}",
-            columns = board.columns.map(::columnItem).toImmutableList(),
+            columns = board.columns.map { columnItem(it, hideCompleted, today, savingStatuses, statusFailures) }.toImmutableList(),
         )
     }
 
-    private fun columnItem(column: BoardColumn): ColumnItem {
+    private fun columnItem(column: BoardColumn, hideCompleted: Boolean, today: LocalDate?, savingStatuses: Set<app.assister.domain.api.model.CardId>, statusFailures: Set<app.assister.domain.api.model.CardId>): ColumnItem {
         val done = column.cards.count { it.isDone }
         val isCurrentWeek = column.kind == ColumnKind.CurrentWeek
         return ColumnItem(
@@ -54,7 +124,8 @@ class BoardUiStateMapper {
             } else {
                 null
             },
-            cards = column.cards.map { CardItem(id = it.id.value, title = it.title, isDone = it.isDone) }.toImmutableList(),
+            cards = column.cards.filter { !hideCompleted || !it.isDone }.map { CardItem(id = it.id.value, title = it.title, isDone = it.isDone, deadline = it.deadline?.toString(), isOverdue = it.deadline?.let { date -> today?.let { now -> date < now && !it.isDone } } == true, checklistDone = it.checklist.count { item -> item.isDone }, checklistTotal = it.checklist.size, commentCount = it.comments.size, statusSaving = it.id in savingStatuses, statusError = it.id in statusFailures) }.toImmutableList(),
+            isCustom = column.kind == ColumnKind.Custom,
         )
     }
 
@@ -69,6 +140,13 @@ class BoardUiStateMapper {
         }
         return "W${week.number} · $range"
     }
+
+    private fun dateRange(start: LocalDate, end: LocalDate): String =
+        if (start.month == end.month && start.year == end.year) {
+            "${start.day}–${end.day.twoDigits()}.${end.month.number.twoDigits()}"
+        } else {
+            "${start.day.twoDigits()}.${start.month.number.twoDigits()}–${end.day.twoDigits()}.${end.month.number.twoDigits()}"
+        }
 
     private fun Int.twoDigits(): String = toString().padStart(2, '0')
 }

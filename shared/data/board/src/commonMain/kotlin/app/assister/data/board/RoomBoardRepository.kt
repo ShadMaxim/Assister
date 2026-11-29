@@ -1,6 +1,21 @@
 package app.assister.data.board
 
 import app.assister.core.database.dao.BoardDao
+import app.assister.core.database.dao.CommentDao
+import app.assister.core.database.entity.CardCommentEntity
+import app.assister.domain.api.model.CardComment
+import app.assister.domain.api.model.CardCommentId
+import app.assister.core.database.dao.CardLinkDao
+import app.assister.domain.api.link.isValidWebAddress
+import app.assister.domain.api.model.CardLink
+import app.assister.domain.api.model.CardLinkId
+import app.assister.core.database.dao.LabelDao
+import app.assister.domain.api.model.Label
+import app.assister.domain.api.model.LabelId
+import app.assister.core.database.dao.ChecklistDao
+import app.assister.core.database.entity.ChecklistItemEntity
+import app.assister.domain.api.model.ChecklistItem
+import app.assister.domain.api.model.ChecklistItemId
 import app.assister.core.database.entity.CardEntity
 import app.assister.core.database.entity.ColumnEntity
 import app.assister.core.database.entity.ColumnKindValue
@@ -9,6 +24,9 @@ import app.assister.core.database.entity.OperationAction
 import app.assister.core.database.entity.OperationEntity
 import app.assister.core.database.entity.ProjectEntity
 import app.assister.domain.api.model.Board
+import app.assister.domain.api.model.UndoAction
+import app.assister.domain.api.model.UndoKind
+import app.assister.domain.api.model.UndoResult
 import app.assister.domain.api.model.BoardColumn
 import app.assister.domain.api.model.Card
 import app.assister.domain.api.model.CardId
@@ -16,11 +34,14 @@ import app.assister.domain.api.model.ColumnId
 import app.assister.domain.api.model.ColumnKind
 import app.assister.domain.api.model.Project
 import app.assister.domain.api.model.ProjectId
+import app.assister.domain.api.model.ProjectColor
 import app.assister.domain.api.repository.BoardRepository
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
+import kotlinx.datetime.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -33,27 +54,66 @@ import kotlinx.coroutines.flow.map
 class RoomBoardRepository(
     private val dao: BoardDao,
     private val clock: Clock,
+    private val checklistDao: ChecklistDao,
+    private val labelDao: LabelDao,
+    private val cardLinkDao: CardLinkDao,
+    private val commentDao: CommentDao,
 ) : BoardRepository {
 
+    override fun observeLatestUndo(): Flow<UndoAction?> = dao.observeLatestUndoDisplay().map { row ->
+        row?.let { display ->
+            val action = display.action
+            val kind = when (action.kind) { "move" -> UndoKind.Move; "status" -> UndoKind.Status; "delete" -> UndoKind.Delete; "voice_create" -> UndoKind.VoiceCreate; else -> null }
+            kind?.let { value -> UndoAction(action.id, CardId(action.cardId), value, display.title, display.project, display.column, action.expectedDone.takeIf { value == UndoKind.Status }) }
+        }
+    }
+
+    override suspend fun undoAction(id: Long): UndoResult = when (dao.undoAction(id, clock.now().toEpochMilliseconds())) {
+        "applied" -> UndoResult.Applied
+        "already_undone" -> UndoResult.AlreadyUndone
+        "conflict" -> UndoResult.Conflict("Карточка или её прежнее место изменились после действия.")
+        else -> UndoResult.Unavailable("Карточка, проект или прежняя колонка недоступны.")
+    }
+
+    override suspend fun addVoiceCard(columnId: ColumnId, title: String): CardId? {
+        val value = title.trim()
+        if (value.isEmpty()) return null
+        val id = newId()
+        return if (dao.addVoiceCard(id, columnId.value, value, clock.now().toEpochMilliseconds(), SortKeys::after)) CardId(id) else null
+    }
+
     override fun observeProjects(): Flow<List<Project>> =
-        dao.observeProjects().map { projects -> projects.map { Project(ProjectId(it.id), it.name) } }
+        dao.observeProjects().map { projects -> projects.map { it.toProject() } }
+
+    override fun observeArchivedProjects(): Flow<List<Project>> =
+        dao.observeArchivedProjects().map { projects -> projects.map { it.toProject() } }
 
     override fun observeBoard(projectId: ProjectId): Flow<Board?> =
         combine(
-            dao.observeProject(projectId.value),
-            dao.observeColumns(projectId.value),
-            dao.observeCards(projectId.value),
-        ) { project, columns, cards ->
-            project?.let { toBoard(it, columns, cards) }
+            combine(dao.observeProject(projectId.value), dao.observeColumns(projectId.value), dao.observeCards(projectId.value),
+                checklistDao.observeProjectItems(projectId.value)) { project, columns, cards, checklist ->
+                project?.let { toBoard(it, columns, cards, checklist) }
+            },
+            labelDao.observeLabels(),
+            labelDao.observeProjectLinks(projectId.value),
+            cardLinkDao.observeProjectLinks(projectId.value),
+            commentDao.observeProjectComments(projectId.value),
+        ) { board, labels, links, cardLinks, comments ->
+            board?.copy(labels = labels.map { Label(LabelId(it.id), it.name) }, columns = board.columns.map { column ->
+                column.copy(cards = column.cards.map { card -> card.copy(labelIds = links.filter { it.cardId == card.id.value }.map { LabelId(it.labelId) },
+                    links = cardLinks.filter { it.cardId == card.id.value }.map { CardLink(CardLinkId(it.id), it.title, it.url) },
+                    comments = comments.filter { it.cardId == card.id.value }.map { CardComment(CardCommentId(it.id), it.text, it.authorId, Instant.fromEpochMilliseconds(it.createdAt)) }) })
+            })
         }
 
-    override suspend fun createProject(name: String): ProjectId {
+    override suspend fun createProject(name: String, color: ProjectColor, isPinned: Boolean): ProjectId {
         val now = clock.now().toEpochMilliseconds()
         val project = ProjectEntity(
             id = newId(),
             name = name,
             sortKey = SortKeys.after(dao.lastProjectSortKey()),
-            isPinned = false,
+            isPinned = isPinned,
+            color = color.name.lowercase(),
             createdAt = now,
             updatedAt = now,
             deletedAt = null,
@@ -70,10 +130,90 @@ class RoomBoardRepository(
                 deletedAt = null,
             )
         }
-        val operations = listOf(createOperation(EntityType.PROJECT, project.id, name, now)) +
+        val operations = listOf(
+            createOperation(EntityType.PROJECT, project.id, name, now),
+            projectOperation(ProjectId(project.id), "color", project.color, now),
+            projectOperation(ProjectId(project.id), "is_pinned", isPinned.toString(), now),
+        ) +
             columns.map { createOperation(EntityType.COLUMN, it.id, it.title, now) }
         dao.createProject(project, columns, operations)
         return ProjectId(project.id)
+    }
+
+    override suspend fun deleteArchivedProject(projectId: ProjectId): Boolean {
+        val now = clock.now().toEpochMilliseconds()
+        val operation = OperationEntity(
+            id = newId(), entityType = EntityType.PROJECT, entityId = projectId.value,
+            action = OperationAction.DELETE, field = null, value = null, createdAt = now, syncedAt = null,
+        )
+        return dao.deleteArchivedProject(projectId.value, now, operation)
+    }
+
+    override suspend fun archiveProject(projectId: ProjectId) {
+        val now = clock.now().toEpochMilliseconds()
+        dao.setProjectArchive(projectId.value, now, now, projectOperation(projectId, "archived_at", now.toString(), now))
+    }
+
+    override suspend fun restoreProject(projectId: ProjectId) {
+        val now = clock.now().toEpochMilliseconds()
+        dao.setProjectArchive(projectId.value, null, now, projectOperation(projectId, "archived_at", null, now))
+    }
+
+    override suspend fun setProjectColor(projectId: ProjectId, color: ProjectColor) {
+        val now = clock.now().toEpochMilliseconds()
+        val value = color.name.lowercase()
+        dao.setProjectColor(projectId.value, value, now, projectOperation(projectId, "color", value, now))
+    }
+
+    override suspend fun setProjectPinned(projectId: ProjectId, isPinned: Boolean) {
+        val now = clock.now().toEpochMilliseconds()
+        dao.setProjectPinned(projectId.value, isPinned, now, projectOperation(projectId, "is_pinned", isPinned.toString(), now))
+    }
+
+    private fun ProjectEntity.toProject(): Project = Project(
+        id = ProjectId(id),
+        name = name,
+        color = ProjectColor.entries.firstOrNull { it.name.equals(color, ignoreCase = true) } ?: ProjectColor.Green,
+        isPinned = isPinned,
+        archivedAt = archivedAt?.let(Instant::fromEpochMilliseconds),
+    )
+
+    private fun projectOperation(projectId: ProjectId, field: String, value: String?, now: Long) = OperationEntity(
+        id = newId(), entityType = EntityType.PROJECT, entityId = projectId.value,
+        action = OperationAction.SET, field = field, value = value, createdAt = now, syncedAt = null,
+    )
+
+    override suspend fun moveCustomColumn(columnId: ColumnId, beforeColumnId: ColumnId?): Boolean {
+        val now = clock.now().toEpochMilliseconds()
+        return dao.moveCustomColumn(columnId.value, beforeColumnId?.value, now, SortKeys::between) { key ->
+            OperationEntity(id = newId(), entityType = EntityType.COLUMN, entityId = columnId.value,
+                action = OperationAction.SET, field = "sort_key", value = key, createdAt = now, syncedAt = null)
+        }
+    }
+
+    override suspend fun deleteCustomColumn(columnId: ColumnId): Boolean {
+        val now = clock.now().toEpochMilliseconds()
+        fun operation(type: String, id: String, action: String, field: String?, value: String?) = OperationEntity(
+            id = newId(), entityType = type, entityId = id, action = action, field = field, value = value,
+            createdAt = now, syncedAt = null,
+        )
+        return dao.deleteCustomColumn(
+            columnId = columnId.value, now = now, nextKey = SortKeys::after,
+            moveOperations = { card, target, key -> listOf(
+                operation(EntityType.CARD, card.id, OperationAction.SET, "column_id", target),
+                operation(EntityType.CARD, card.id, OperationAction.SET, "sort_key", key),
+            ) },
+            deleteOperation = operation(EntityType.COLUMN, columnId.value, OperationAction.DELETE, null, null),
+        )
+    }
+
+    override suspend fun renameColumn(columnId: ColumnId, title: String): Boolean {
+        val now = clock.now().toEpochMilliseconds()
+        val operation = OperationEntity(
+            id = newId(), entityType = EntityType.COLUMN, entityId = columnId.value,
+            action = OperationAction.SET, field = "title", value = title, createdAt = now, syncedAt = null,
+        )
+        return dao.renameColumn(columnId.value, title, now, operation)
     }
 
     override suspend fun addColumn(projectId: ProjectId, title: String) {
@@ -89,6 +229,20 @@ class RoomBoardRepository(
             deletedAt = null,
         )
         dao.addColumn(column, createOperation(EntityType.COLUMN, column.id, title, now))
+    }
+
+    override suspend fun moveCard(cardId: CardId, targetColumnId: ColumnId, beforeCardId: CardId?): Boolean {
+        val now = clock.now().toEpochMilliseconds()
+        fun operation(field: String, value: String) = OperationEntity(
+            id = newId(), entityType = EntityType.CARD, entityId = cardId.value,
+            action = OperationAction.SET, field = field, value = value, createdAt = now, syncedAt = null,
+        )
+        return dao.moveCard(cardId.value, targetColumnId.value, beforeCardId?.value, now, SortKeys::between) { card, target, key ->
+            buildList {
+                if (card.columnId != target) add(operation("column_id", target))
+                add(operation("sort_key", key))
+            }
+        }
     }
 
     override suspend fun addCard(columnId: ColumnId, title: String) {
@@ -111,7 +265,71 @@ class RoomBoardRepository(
         dao.addCard(card, createOperation(EntityType.CARD, card.id, title, now))
     }
 
-    override suspend fun setCardDone(cardId: CardId, isDone: Boolean) {
+    override suspend fun addCardComment(cardId: CardId, text: String): Boolean {
+        val value = text.trim()
+        if (value.isEmpty()) return false
+        val now = clock.now().toEpochMilliseconds()
+        return commentDao.add(CardCommentEntity(newId(), cardId.value, value, "local", now, now, null))
+    }
+
+    override suspend fun addCardLink(cardId: CardId, title: String, url: String): Boolean {
+        val cleanTitle = title.trim(); val cleanUrl = url.trim()
+        return cleanTitle.isNotEmpty() && isValidWebAddress(cleanUrl) && cardLinkDao.append(newId(), cardId.value, cleanTitle, cleanUrl, clock.now().toEpochMilliseconds(), SortKeys::after)
+    }
+    override suspend fun editCardLink(id: CardLinkId, title: String, url: String): Boolean {
+        val cleanTitle = title.trim(); val cleanUrl = url.trim()
+        return cleanTitle.isNotEmpty() && isValidWebAddress(cleanUrl) && cardLinkDao.edit(id.value, cleanTitle, cleanUrl, clock.now().toEpochMilliseconds())
+    }
+    override suspend fun deleteCardLink(id: CardLinkId): Boolean = cardLinkDao.delete(id.value, clock.now().toEpochMilliseconds())
+
+    override suspend fun createAndAssignLabel(cardId: CardId, name: String): Boolean =
+        labelDao.createAndAssign(cardId.value, name, clock.now().toEpochMilliseconds())
+    override suspend fun setLabelAssigned(cardId: CardId, labelId: LabelId, assigned: Boolean): Boolean =
+        labelDao.setAssigned(cardId.value, labelId.value, assigned, clock.now().toEpochMilliseconds())
+
+    override suspend fun addChecklistItem(cardId: CardId, title: String): Boolean {
+        val value = title.trim()
+        if (value.isEmpty()) return false
+        return checklistDao.appendItem(newId(), cardId.value, value, clock.now().toEpochMilliseconds(), SortKeys::after)
+    }
+    override suspend fun renameChecklistItem(id: ChecklistItemId, title: String): Boolean =
+        title.trim().let { it.isNotEmpty() && checklistDao.setTitle(id.value, it, clock.now().toEpochMilliseconds()) }
+    override suspend fun setChecklistItemDone(id: ChecklistItemId, isDone: Boolean): Boolean =
+        checklistDao.setDone(id.value, isDone, clock.now().toEpochMilliseconds())
+    override suspend fun deleteChecklistItem(id: ChecklistItemId): Boolean =
+        checklistDao.deleteItem(id.value, clock.now().toEpochMilliseconds())
+
+    private fun cardFieldOperation(cardId: CardId, field: String, value: String, now: Long) = OperationEntity(
+        id = newId(), entityType = EntityType.CARD, entityId = cardId.value,
+        action = OperationAction.SET, field = field, value = value, createdAt = now, syncedAt = null)
+
+    override suspend fun setCardTitle(cardId: CardId, title: String): Boolean {
+        val value = title.trim()
+        if (value.isEmpty()) return false
+        val now = clock.now().toEpochMilliseconds()
+        return dao.setCardTitle(cardId.value, value, now, cardFieldOperation(cardId, "title", value, now))
+    }
+
+    override suspend fun setCardDescription(cardId: CardId, description: String): Boolean {
+        val now = clock.now().toEpochMilliseconds()
+        return dao.setCardDescription(cardId.value, description, now, cardFieldOperation(cardId, "description", description, now))
+    }
+
+    override suspend fun setCardDeadline(cardId: CardId, deadline: LocalDate?): Boolean {
+        val now = clock.now().toEpochMilliseconds()
+        val value = deadline?.toString()
+        val operation = OperationEntity(id = newId(), entityType = EntityType.CARD, entityId = cardId.value,
+            action = OperationAction.SET, field = "deadline", value = value, createdAt = now, syncedAt = null)
+        return dao.setCardDeadline(cardId.value, value, now, operation)
+    }
+
+    override suspend fun deleteCard(cardId: CardId): Boolean {
+        val now = clock.now().toEpochMilliseconds()
+        val operation = OperationEntity(newId(), EntityType.CARD, cardId.value, OperationAction.DELETE, null, null, now, null)
+        return dao.deleteCard(cardId.value, now, operation)
+    }
+
+    override suspend fun setCardDone(cardId: CardId, isDone: Boolean): Boolean {
         val now = clock.now().toEpochMilliseconds()
         val operation = OperationEntity(
             id = newId(),
@@ -123,19 +341,21 @@ class RoomBoardRepository(
             createdAt = now,
             syncedAt = null,
         )
-        dao.setCardDone(cardId.value, isDone, doneAt = if (isDone) now else null, updatedAt = now, operation = operation)
+        return dao.setCardDone(cardId.value, isDone, doneAt = if (isDone) now else null, updatedAt = now, operation = operation)
     }
 
-    private fun toBoard(project: ProjectEntity, columns: List<ColumnEntity>, cards: List<CardEntity>): Board {
+    private fun toBoard(project: ProjectEntity, columns: List<ColumnEntity>, cards: List<CardEntity>, checklist: List<ChecklistItemEntity>): Board {
         val cardsByColumn = cards.groupBy { it.columnId }
+        val itemsByCard = checklist.groupBy { it.cardId }
         return Board(
-            project = Project(ProjectId(project.id), project.name),
+            project = project.toProject(),
             columns = columns.map { column ->
                 BoardColumn(
                     id = ColumnId(column.id),
                     title = column.title,
                     kind = column.kind.toColumnKind(),
-                    cards = cardsByColumn[column.id].orEmpty().map { Card(CardId(it.id), it.title, it.isDone) },
+                    cards = cardsByColumn[column.id].orEmpty().map { Card(CardId(it.id), it.title, it.isDone, it.deadline?.let(LocalDate::parse), it.description,
+                        itemsByCard[it.id].orEmpty().map { item -> ChecklistItem(ChecklistItemId(item.id), item.title, item.isDone) }) },
                 )
             },
         )

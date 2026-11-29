@@ -28,12 +28,13 @@ fun AssisterCheckbox(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = AssisterSizes.Desktop.checkbox,
+    enabled: Boolean = true,
 ) {
     val colors = AssisterTheme.colors
     Canvas(
         modifier = modifier
             .size(size)
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange),
+            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onCheckedChange),
     ) {
         val cornerRadius = CornerRadius(AssisterRadius.tag.toPx())
         if (checked) {

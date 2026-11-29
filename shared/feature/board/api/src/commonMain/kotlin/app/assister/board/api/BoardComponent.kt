@@ -15,13 +15,68 @@ interface BoardComponent {
 }
 
 sealed interface BoardIntent {
+    data class OpenCard(val cardId: String) : BoardIntent
+
+    data object CloseCard : BoardIntent
+
+    data class Undo(val id: Long) : BoardIntent
+    data class DismissUndo(val id: Long) : BoardIntent
+
+    data class SetHideCompleted(val value: Boolean) : BoardIntent
+
+    data object RetryFilter : BoardIntent
+
+    data object RetryProjects : BoardIntent
+
+    data object RetryBoard : BoardIntent
+
     data class SelectProject(val projectId: String) : BoardIntent
 
-    data class CreateProject(val name: String) : BoardIntent
+    data object OpenProjectDialog : BoardIntent
+
+    data object CloseProjectDialog : BoardIntent
+
+    data class CreateProject(val name: String, val color: ProjectColor, val isPinned: Boolean) : BoardIntent
+
+    data class ArchiveProject(val projectId: String) : BoardIntent
+
+    data class SetProjectColor(val projectId: String, val color: ProjectColor) : BoardIntent
+
+    data class SetProjectPinned(val projectId: String, val isPinned: Boolean) : BoardIntent
+
+    data class MoveCard(val cardId: String, val targetColumnId: String, val beforeCardId: String?) : BoardIntent
+
+    data class MoveColumn(val columnId: String, val beforeColumnId: String?) : BoardIntent
+
+    data class DeleteColumn(val columnId: String) : BoardIntent
+
+    data class RenameColumn(val columnId: String, val title: String) : BoardIntent
 
     data class AddColumn(val title: String) : BoardIntent
 
     data class AddCard(val columnId: String, val title: String) : BoardIntent
+
+    data class AddCardComment(val cardId: String, val text: String) : BoardIntent
+
+    data class AddCardLink(val cardId: String, val title: String, val url: String) : BoardIntent
+    data class EditCardLink(val id: String, val title: String, val url: String) : BoardIntent
+    data class DeleteCardLink(val id: String) : BoardIntent
+
+    data class CreateAndAssignLabel(val cardId: String, val name: String) : BoardIntent
+    data class SetLabelAssigned(val cardId: String, val labelId: String, val assigned: Boolean) : BoardIntent
+
+    data class AddChecklistItem(val cardId: String, val title: String) : BoardIntent
+    data class RenameChecklistItem(val itemId: String, val title: String) : BoardIntent
+    data class SetChecklistItemDone(val itemId: String, val isDone: Boolean) : BoardIntent
+    data class DeleteChecklistItem(val itemId: String) : BoardIntent
+
+    data class SetCardTitle(val cardId: String, val title: String) : BoardIntent
+
+    data class SetCardDescription(val cardId: String, val description: String) : BoardIntent
+
+    data class SetCardDeadline(val cardId: String, val deadline: String?) : BoardIntent
+
+    data class DeleteCard(val cardId: String) : BoardIntent
 
     data class SetCardDone(val cardId: String, val isDone: Boolean) : BoardIntent
 }

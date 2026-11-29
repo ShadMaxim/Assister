@@ -10,8 +10,12 @@ import app.assister.core.coroutines.AppDispatchers
 import app.assister.core.decompose.componentScope
 import app.assister.core.decompose.mapStateIn
 import app.assister.domain.api.model.CardId
+import app.assister.domain.api.model.CardLinkId
+import app.assister.domain.api.model.LabelId
+import app.assister.domain.api.model.ChecklistItemId
 import app.assister.domain.api.model.ColumnId
 import app.assister.domain.api.model.ProjectId
+import app.assister.domain.api.model.ProjectColor
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.mvikotlin.core.instancekeeper.getStore
 import dev.zacsweers.metro.AppScope
@@ -47,10 +51,41 @@ class DefaultBoardComponent(
 
     private fun BoardIntent.toStoreIntent(): BoardStore.Intent =
         when (this) {
+            is BoardIntent.OpenCard -> BoardStore.Intent.OpenCard(CardId(cardId))
+            BoardIntent.CloseCard -> BoardStore.Intent.CloseCard
+            is BoardIntent.Undo -> BoardStore.Intent.Undo(id)
+            is BoardIntent.DismissUndo -> BoardStore.Intent.DismissUndo(id)
+            is BoardIntent.SetHideCompleted -> BoardStore.Intent.SetHideCompleted(value)
+            BoardIntent.RetryFilter -> BoardStore.Intent.RetryFilter
+            BoardIntent.RetryProjects -> BoardStore.Intent.RetryProjects
+            BoardIntent.RetryBoard -> BoardStore.Intent.RetryBoard
             is BoardIntent.SelectProject -> BoardStore.Intent.SelectProject(ProjectId(projectId))
-            is BoardIntent.CreateProject -> BoardStore.Intent.CreateProject(name)
+            BoardIntent.OpenProjectDialog -> BoardStore.Intent.OpenProjectDialog
+            BoardIntent.CloseProjectDialog -> BoardStore.Intent.CloseProjectDialog
+            is BoardIntent.CreateProject -> BoardStore.Intent.CreateProject(name, ProjectColor.valueOf(color.name), isPinned)
+            is BoardIntent.ArchiveProject -> BoardStore.Intent.ArchiveProject(ProjectId(projectId))
+            is BoardIntent.SetProjectColor -> BoardStore.Intent.SetProjectColor(ProjectId(projectId), ProjectColor.valueOf(color.name))
+            is BoardIntent.SetProjectPinned -> BoardStore.Intent.SetProjectPinned(ProjectId(projectId), isPinned)
+            is BoardIntent.MoveCard -> BoardStore.Intent.MoveCard(CardId(cardId), ColumnId(targetColumnId), beforeCardId?.let(::CardId))
+            is BoardIntent.MoveColumn -> BoardStore.Intent.MoveColumn(ColumnId(columnId), beforeColumnId?.let(::ColumnId))
+            is BoardIntent.DeleteColumn -> BoardStore.Intent.DeleteColumn(ColumnId(columnId))
+            is BoardIntent.RenameColumn -> BoardStore.Intent.RenameColumn(ColumnId(columnId), title)
             is BoardIntent.AddColumn -> BoardStore.Intent.AddColumn(title)
             is BoardIntent.AddCard -> BoardStore.Intent.AddCard(ColumnId(columnId), title)
+            is BoardIntent.AddCardComment -> BoardStore.Intent.AddCardComment(CardId(cardId), text)
+            is BoardIntent.AddCardLink -> BoardStore.Intent.AddCardLink(CardId(cardId), title, url)
+            is BoardIntent.EditCardLink -> BoardStore.Intent.EditCardLink(CardLinkId(id), title, url)
+            is BoardIntent.DeleteCardLink -> BoardStore.Intent.DeleteCardLink(CardLinkId(id))
+            is BoardIntent.CreateAndAssignLabel -> BoardStore.Intent.CreateAndAssignLabel(CardId(cardId), name)
+            is BoardIntent.SetLabelAssigned -> BoardStore.Intent.SetLabelAssigned(CardId(cardId), LabelId(labelId), assigned)
+            is BoardIntent.AddChecklistItem -> BoardStore.Intent.AddChecklistItem(CardId(cardId), title)
+            is BoardIntent.RenameChecklistItem -> BoardStore.Intent.RenameChecklistItem(ChecklistItemId(itemId), title)
+            is BoardIntent.SetChecklistItemDone -> BoardStore.Intent.SetChecklistItemDone(ChecklistItemId(itemId), isDone)
+            is BoardIntent.DeleteChecklistItem -> BoardStore.Intent.DeleteChecklistItem(ChecklistItemId(itemId))
+            is BoardIntent.SetCardTitle -> BoardStore.Intent.SetCardTitle(CardId(cardId), title)
+            is BoardIntent.SetCardDescription -> BoardStore.Intent.SetCardDescription(CardId(cardId), description)
+            is BoardIntent.SetCardDeadline -> BoardStore.Intent.SetCardDeadline(CardId(cardId), deadline)
+            is BoardIntent.DeleteCard -> BoardStore.Intent.DeleteCard(CardId(cardId))
             is BoardIntent.SetCardDone -> BoardStore.Intent.SetCardDone(CardId(cardId), isDone)
         }
 }

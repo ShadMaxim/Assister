@@ -5,6 +5,16 @@ import androidx.room3.Database
 import androidx.room3.RoomDatabase
 import androidx.room3.RoomDatabaseConstructor
 import app.assister.core.database.dao.BoardDao
+import app.assister.core.database.dao.CommentDao
+import app.assister.core.database.entity.CardCommentEntity
+import app.assister.core.database.entity.UndoActionEntity
+import app.assister.core.database.dao.CardLinkDao
+import app.assister.core.database.entity.CardLinkEntity
+import app.assister.core.database.dao.LabelDao
+import app.assister.core.database.entity.LabelEntity
+import app.assister.core.database.entity.CardLabelEntity
+import app.assister.core.database.dao.ChecklistDao
+import app.assister.core.database.entity.ChecklistItemEntity
 import app.assister.core.database.entity.CardEntity
 import app.assister.core.database.entity.ClosedWeekEntity
 import app.assister.core.database.entity.ColumnEntity
@@ -21,15 +31,25 @@ import app.assister.core.database.entity.ProjectEntity
         ProjectEntity::class,
         ColumnEntity::class,
         CardEntity::class,
+        ChecklistItemEntity::class,
+        LabelEntity::class,
+        CardLabelEntity::class,
+        CardLinkEntity::class,
+        CardCommentEntity::class,
+        UndoActionEntity::class,
         ClosedWeekEntity::class,
         OperationEntity::class,
         MetaEntity::class,
     ],
-    version = 1,
+    version = 8,
 )
 @ConstructedBy(AssisterDatabaseConstructor::class)
 abstract class AssisterDatabase : RoomDatabase() {
     abstract fun boardDao(): BoardDao
+    abstract fun checklistDao(): ChecklistDao
+    abstract fun labelDao(): LabelDao
+    abstract fun cardLinkDao(): CardLinkDao
+    abstract fun commentDao(): CommentDao
 }
 
 @Suppress("KotlinNoActualForExpect")

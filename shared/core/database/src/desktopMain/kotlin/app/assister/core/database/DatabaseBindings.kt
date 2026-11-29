@@ -4,6 +4,10 @@ import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.assister.core.coroutines.AppDispatchers
 import app.assister.core.database.dao.BoardDao
+import app.assister.core.database.dao.CommentDao
+import app.assister.core.database.dao.CardLinkDao
+import app.assister.core.database.dao.LabelDao
+import app.assister.core.database.dao.ChecklistDao
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -29,10 +33,23 @@ object DatabaseBindings {
         val file = DesktopDataDirectory.databaseFile()
         file.parent?.let(Files::createDirectories)
         return Room.databaseBuilder<AssisterDatabase>(name = file.toString())
+            .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8)
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(dispatchers.io)
             .build()
     }
+
+    @Provides
+    fun commentDao(database: AssisterDatabase): CommentDao = database.commentDao()
+
+    @Provides
+    fun cardLinkDao(database: AssisterDatabase): CardLinkDao = database.cardLinkDao()
+
+    @Provides
+    fun labelDao(database: AssisterDatabase): LabelDao = database.labelDao()
+
+    @Provides
+    fun checklistDao(database: AssisterDatabase): ChecklistDao = database.checklistDao()
 
     @Provides
     fun boardDao(database: AssisterDatabase): BoardDao = database.boardDao()

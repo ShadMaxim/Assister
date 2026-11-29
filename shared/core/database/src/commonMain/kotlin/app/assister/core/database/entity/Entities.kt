@@ -19,9 +19,11 @@ data class ProjectEntity(
     val name: String,
     @ColumnInfo(name = "sort_key") val sortKey: String,
     @ColumnInfo(name = "is_pinned") val isPinned: Boolean,
+    @ColumnInfo(defaultValue = "green") val color: String = "green",
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "deleted_at") val deletedAt: Long?,
+    @ColumnInfo(name = "archived_at") val archivedAt: Long? = null,
 )
 
 @Entity(
@@ -63,6 +65,80 @@ data class CardEntity(
     @ColumnInfo(name = "deleted_at") val deletedAt: Long?,
 )
 
+/** Независимый пункт чек-листа; порядок хранится отдельно от карточки. */
+@Entity(tableName = "checklist_items", indices = [Index("card_id")])
+data class ChecklistItemEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "card_id") val cardId: String,
+    val title: String,
+    @ColumnInfo(name = "sort_key") val sortKey: String,
+    @ColumnInfo(name = "is_done") val isDone: Boolean,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "deleted_at") val deletedAt: Long?,
+)
+
+@Entity(tableName = "labels", indices = [Index(value = ["normalized_name"], unique = true)])
+data class LabelEntity(
+    @PrimaryKey val id: String, val name: String,
+    @ColumnInfo(name = "normalized_name") val normalizedName: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "deleted_at") val deletedAt: Long?,
+)
+
+@Entity(tableName = "card_labels", indices = [Index(value = ["card_id", "label_id"], unique = true), Index("label_id")])
+data class CardLabelEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "card_id") val cardId: String,
+    @ColumnInfo(name = "label_id") val labelId: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "deleted_at") val deletedAt: Long?,
+)
+
+@Entity(tableName = "card_links", indices = [Index("card_id")])
+data class CardLinkEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "card_id") val cardId: String,
+    val title: String, val url: String,
+    @ColumnInfo(name = "sort_key") val sortKey: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "deleted_at") val deletedAt: Long?,
+)
+
+@Entity(tableName = "card_comments", indices = [Index("card_id")])
+data class CardCommentEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "card_id") val cardId: String,
+    val text: String,
+    @ColumnInfo(name = "author_id") val authorId: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "deleted_at") val deletedAt: Long?,
+)
+
+/** Локальная обратимая команда; id задаёт устойчивый порядок действий. */
+@Entity(tableName = "undo_actions", indices = [Index("card_id")])
+data class UndoActionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "card_id") val cardId: String,
+    val kind: String,
+    @ColumnInfo(name = "previous_column_id") val previousColumnId: String?,
+    @ColumnInfo(name = "previous_sort_key") val previousSortKey: String?,
+    @ColumnInfo(name = "previous_done") val previousDone: Boolean?,
+    @ColumnInfo(name = "previous_done_at") val previousDoneAt: Long?,
+    @ColumnInfo(name = "expected_column_id") val expectedColumnId: String?,
+    @ColumnInfo(name = "expected_sort_key") val expectedSortKey: String?,
+    @ColumnInfo(name = "expected_done") val expectedDone: Boolean?,
+    @ColumnInfo(name = "expected_done_at") val expectedDoneAt: Long?,
+    @ColumnInfo(name = "expected_deleted_at") val expectedDeletedAt: Long?,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "consumed_at") val consumedAt: Long?,
+    @ColumnInfo(name = "invalidated_at") val invalidatedAt: Long?,
+)
+
 /** Закрытая неделя аккаунта. Закрытие по дате начала недели выполняется один раз. */
 @Entity(tableName = "closed_weeks")
 data class ClosedWeekEntity(
@@ -95,7 +171,7 @@ data class OperationEntity(
     @ColumnInfo(name = "synced_at") val syncedAt: Long?,
 )
 
-/** Служебные отметки базы, например о выполненном переносе данных прототипа. */
+/** Локальные настройки и служебные отметки базы, например о переносе данных прототипа. */
 @Entity(tableName = "meta")
 data class MetaEntity(
     @PrimaryKey val key: String,
@@ -119,4 +195,9 @@ object EntityType {
     const val PROJECT = "project"
     const val COLUMN = "column"
     const val CARD = "card"
+    const val CHECKLIST_ITEM = "checklist_item"
+    const val LABEL = "label"
+    const val CARD_LABEL = "card_label"
+    const val CARD_LINK = "card_link"
+    const val CARD_COMMENT = "card_comment"
 }

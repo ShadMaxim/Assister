@@ -1,0 +1,62 @@
+package app.assister.core.database
+
+import androidx.room3.migration.Migration
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
+
+/** Добавляет цвет проектам, сохраняя данные и ранее записанное закрепление. */
+val Migration1To2 = object : Migration(1, 2) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE projects ADD COLUMN color TEXT NOT NULL DEFAULT 'green'")
+    }
+}
+
+/** Существующие проекты остаются активными. */
+val Migration2To3 = object : Migration(2, 3) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE projects ADD COLUMN archived_at INTEGER")
+    }
+}
+
+/** Добавляет независимые пункты чек-листов, не меняя существующие карточки. */
+val Migration3To4 = object : Migration(3, 4) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("CREATE TABLE IF NOT EXISTS checklist_items (id TEXT NOT NULL PRIMARY KEY, card_id TEXT NOT NULL, title TEXT NOT NULL, sort_key TEXT NOT NULL, is_done INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS index_checklist_items_card_id ON checklist_items (card_id)")
+    }
+}
+
+/** Общие метки и независимые связи с карточками. */
+val Migration4To5 = object : Migration(4, 5) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("CREATE TABLE IF NOT EXISTS labels (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, normalized_name TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER)")
+        connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_labels_normalized_name ON labels (normalized_name)")
+        connection.execSQL("CREATE TABLE IF NOT EXISTS card_labels (id TEXT NOT NULL PRIMARY KEY, card_id TEXT NOT NULL, label_id TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER)")
+        connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_card_labels_card_id_label_id ON card_labels (card_id, label_id)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS index_card_labels_label_id ON card_labels (label_id)")
+    }
+}
+
+/** Именованные ссылки карточек с собственным порядком. */
+val Migration5To6 = object : Migration(5, 6) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("CREATE TABLE IF NOT EXISTS card_links (id TEXT NOT NULL PRIMARY KEY, card_id TEXT NOT NULL, title TEXT NOT NULL, url TEXT NOT NULL, sort_key TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS index_card_links_card_id ON card_links (card_id)")
+    }
+}
+
+/** Независимые комментарии с автором и временем создания. */
+val Migration6To7 = object : Migration(6, 7) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("CREATE TABLE IF NOT EXISTS card_comments (id TEXT NOT NULL PRIMARY KEY, card_id TEXT NOT NULL, text TEXT NOT NULL, author_id TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS index_card_comments_card_id ON card_comments (card_id)")
+    }
+}
+
+/** Локальные обратимые команды, исходные карточки и журнал сохраняются без изменений. */
+val Migration7To8 = object : Migration(7, 8) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("CREATE TABLE IF NOT EXISTS undo_actions (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, card_id TEXT NOT NULL, kind TEXT NOT NULL, previous_column_id TEXT, previous_sort_key TEXT, previous_done INTEGER, previous_done_at INTEGER, expected_column_id TEXT, expected_sort_key TEXT, expected_done INTEGER, expected_done_at INTEGER, expected_deleted_at INTEGER, created_at INTEGER NOT NULL, consumed_at INTEGER, invalidated_at INTEGER)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS index_undo_actions_card_id ON undo_actions (card_id)")
+    }
+}

@@ -1,28 +1,83 @@
 package app.assister.domain.api.repository
 
 import app.assister.domain.api.model.Board
+import app.assister.domain.api.model.UndoAction
+import app.assister.domain.api.model.UndoResult
 import app.assister.domain.api.model.CardId
+import app.assister.domain.api.model.CardLinkId
+import app.assister.domain.api.model.LabelId
+import app.assister.domain.api.model.ChecklistItemId
 import app.assister.domain.api.model.ColumnId
 import app.assister.domain.api.model.Project
 import app.assister.domain.api.model.ProjectId
+import app.assister.domain.api.model.ProjectColor
 import kotlinx.coroutines.flow.Flow
+import kotlinx.datetime.LocalDate
 
 /**
  * Хранилище проектов, колонок и карточек. Внедряется только в use case, не в компоненты и сторы.
  * Изменения сразу видны в потоках `observe*`.
  */
 interface BoardRepository {
+    fun observeLatestUndo(): Flow<UndoAction?>
+    suspend fun undoAction(id: Long): UndoResult
+    suspend fun addVoiceCard(columnId: ColumnId, title: String): CardId?
+
     fun observeProjects(): Flow<List<Project>>
+
+    fun observeArchivedProjects(): Flow<List<Project>>
 
     /** Доска проекта или `null`, если проекта нет. */
     fun observeBoard(projectId: ProjectId): Flow<Board?>
 
     /** Создаёт проект с системными колонками «Текущая неделя», «Следующая неделя» и «Позже». */
-    suspend fun createProject(name: String): ProjectId
+    suspend fun createProject(name: String, color: ProjectColor = ProjectColor.Green, isPinned: Boolean = false): ProjectId
+
+    /** Удаляет только архивный проект; false означает, что проект недоступен для удаления. */
+    suspend fun deleteArchivedProject(projectId: ProjectId): Boolean
+
+    suspend fun archiveProject(projectId: ProjectId)
+
+    suspend fun restoreProject(projectId: ProjectId)
+
+    suspend fun setProjectColor(projectId: ProjectId, color: ProjectColor)
+
+    suspend fun setProjectPinned(projectId: ProjectId, isPinned: Boolean)
+
+    suspend fun moveCustomColumn(columnId: ColumnId, beforeColumnId: ColumnId?): Boolean
+
+    suspend fun deleteCustomColumn(columnId: ColumnId): Boolean
+
+    suspend fun renameColumn(columnId: ColumnId, title: String): Boolean
 
     suspend fun addColumn(projectId: ProjectId, title: String)
 
+    /** Вставляет перед beforeCardId или в конец; false означает недоступную цель. */
+    suspend fun moveCard(cardId: CardId, targetColumnId: ColumnId, beforeCardId: CardId?): Boolean
+
     suspend fun addCard(columnId: ColumnId, title: String)
 
-    suspend fun setCardDone(cardId: CardId, isDone: Boolean)
+    suspend fun addCardComment(cardId: CardId, text: String): Boolean
+
+    suspend fun addCardLink(cardId: CardId, title: String, url: String): Boolean
+    suspend fun editCardLink(id: CardLinkId, title: String, url: String): Boolean
+    suspend fun deleteCardLink(id: CardLinkId): Boolean
+
+    suspend fun createAndAssignLabel(cardId: CardId, name: String): Boolean
+    suspend fun setLabelAssigned(cardId: CardId, labelId: LabelId, assigned: Boolean): Boolean
+
+    suspend fun addChecklistItem(cardId: CardId, title: String): Boolean
+    suspend fun renameChecklistItem(id: ChecklistItemId, title: String): Boolean
+    suspend fun setChecklistItemDone(id: ChecklistItemId, isDone: Boolean): Boolean
+    suspend fun deleteChecklistItem(id: ChecklistItemId): Boolean
+
+    suspend fun setCardTitle(cardId: CardId, title: String): Boolean
+
+    suspend fun setCardDescription(cardId: CardId, description: String): Boolean
+
+    suspend fun setCardDeadline(cardId: CardId, deadline: LocalDate?): Boolean
+
+    suspend fun deleteCard(cardId: CardId): Boolean
+
+    suspend fun setCardDone(cardId: CardId, isDone: Boolean): Boolean
 }

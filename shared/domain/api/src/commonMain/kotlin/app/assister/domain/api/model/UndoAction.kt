@@ -1,0 +1,24 @@
+package app.assister.domain.api.model
+
+/**
+ * Доступная для отмены локальная команда; идентификатор сохраняется после перезапуска.
+ * Название, проект и колонка — текущие значения карточки для уведомления, [done] — статус, установленный командой [UndoKind.Status].
+ */
+data class UndoAction(
+    val id: Long,
+    val cardId: CardId,
+    val kind: UndoKind,
+    val cardTitle: String = "",
+    val projectName: String = "",
+    val columnName: String = "",
+    val done: Boolean? = null,
+)
+
+enum class UndoKind { Move, Status, Delete, VoiceCreate }
+
+sealed interface UndoResult {
+    data object Applied : UndoResult
+    data object AlreadyUndone : UndoResult
+    data class Conflict(val reason: String) : UndoResult
+    data class Unavailable(val reason: String) : UndoResult
+}

@@ -1,6 +1,7 @@
 package app.assister.root.api
 
 import app.assister.board.api.BoardComponent
+import app.assister.board.api.ArchiveComponent
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.value.Value
@@ -12,8 +13,12 @@ import com.arkivanov.decompose.value.Value
 interface RootComponent {
     val stack: Value<ChildStack<*, Child>>
 
+    fun showArchive()
+    fun showBoard()
+
     sealed interface Child {
         class Board(val component: BoardComponent) : Child
+        class Archive(val component: ArchiveComponent) : Child
     }
 
     fun interface Factory {

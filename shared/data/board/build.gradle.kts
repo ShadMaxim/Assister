@@ -23,7 +23,18 @@ kotlin {
         named("desktopTest") {
             dependencies {
                 implementation(libs.coroutines.test)
+                implementation(libs.kotlinx.serialization.json)
             }
         }
     }
+}
+
+tasks.withType<Test>().configureEach {
+    systemProperty("assister.schemaV7", rootProject.file("shared/core/database/schemas/app.assister.core.database.AssisterDatabase/7.json").absolutePath)
+    systemProperty("assister.schemaV6", rootProject.file("shared/core/database/schemas/app.assister.core.database.AssisterDatabase/6.json").absolutePath)
+    systemProperty("assister.schemaV5", rootProject.file("shared/core/database/schemas/app.assister.core.database.AssisterDatabase/5.json").absolutePath)
+    systemProperty("assister.schemaV4", rootProject.file("shared/core/database/schemas/app.assister.core.database.AssisterDatabase/4.json").absolutePath)
+    systemProperty("assister.schemaV3", rootProject.file("shared/core/database/schemas/app.assister.core.database.AssisterDatabase/3.json").absolutePath)
+    systemProperty("assister.schemaV2", rootProject.file("shared/core/database/schemas/app.assister.core.database.AssisterDatabase/2.json").absolutePath)
+    systemProperty("assister.schemaV1", rootProject.file("shared/core/database/schemas/app.assister.core.database.AssisterDatabase/1.json").absolutePath)
 }
