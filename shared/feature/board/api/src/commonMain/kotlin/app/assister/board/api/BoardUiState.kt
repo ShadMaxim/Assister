@@ -173,4 +173,5 @@ data class CardItem(
     val commentCount: Int = 0,
     val statusSaving: Boolean = false,
     val statusError: Boolean = false,
+    val carryCount: Int = 0,
 )

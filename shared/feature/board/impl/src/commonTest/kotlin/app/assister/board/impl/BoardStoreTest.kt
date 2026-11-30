@@ -268,7 +268,7 @@ class BoardStoreTest {
     fun commentCountTimeZoneAndRetryAreMapped() {
         repository.boards.update { boards -> boards.map { board -> board.copy(columns = board.columns.map { col ->
             col.copy(cards = col.cards.map { card -> if (card.id.value == "c2") card.copy(comments = listOf(
-                app.assister.domain.api.model.CardComment(app.assister.domain.api.model.CardCommentId("comment"), "Текст", "local", Instant.parse("2026-11-29T21:05:00Z"))), history = listOf(
+                app.assister.domain.api.model.CardComment(app.assister.domain.api.model.CardCommentId("comment"), "Текст", "local", Instant.parse("2026-11-29T21:05:00Z"))), carryCount = 3, history = listOf(
                 app.assister.domain.api.model.CardHistoryEvent("h1", Instant.parse("2026-11-29T21:05:00Z"), app.assister.domain.api.model.CardHistoryKind.Done),
                 app.assister.domain.api.model.CardHistoryEvent("h0", Instant.parse("2026-11-23T00:00:00Z"), app.assister.domain.api.model.CardHistoryKind.Carried, isSystem = true, carryCount = 2),
                 app.assister.domain.api.model.CardHistoryEvent("h2", Instant.parse("2026-11-29T22:00:00Z"), app.assister.domain.api.model.CardHistoryKind.Archived, isSystem = true, weekStart = kotlinx.datetime.LocalDate(2026, 11, 23)))) else card })
@@ -279,6 +279,7 @@ class BoardStoreTest {
         store.accept(BoardStore.Intent.OpenCard(CardId("c2")))
         fun content() = assertIs<BoardUiState.Content>(mapper.map(store.state))
         assertEquals(1, content().board!!.columns.first().cards.last().commentCount)
+        assertEquals(3, content().board!!.columns.first().cards.last().carryCount)
         assertEquals("Вы", content().selectedCard!!.comments.single().author)
         assertEquals("30.11.2026 00:05", content().selectedCard!!.comments.single().date)
         assertEquals(listOf("Система · Перенесена на следующую неделю (×2)", "Вы · Выполнено", "Вы · Текст", "Система · В архиве недели 23–29.11"),

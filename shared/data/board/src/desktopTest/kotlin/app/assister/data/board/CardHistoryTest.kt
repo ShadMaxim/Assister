@@ -91,6 +91,7 @@ class CardHistoryTest {
             assertIs<CloseWeekResult.Closed>(DefaultCloseWeekUseCase(repo, clock) { TimeZone.UTC }(LocalDate(2026, 11, 23)))
             val carried = repo.board(project).card("A").history.last()
             assertEquals(CardHistoryKind.Carried, carried.kind); assertTrue(carried.isSystem); assertEquals(1, carried.carryCount)
+            assertEquals(1, repo.board(project).card("A").carryCount)
             val dao = db.boardDao()
             val ops = dao.operationsFor(b.value) + dao.observeProjectCardHistory(project.value).first().filter { it.entityType == EntityType.WEEK }
             val historyB = CardHistory.build(ops, emptyMap(), mapOf(b.value to 0L)).getValue(b.value)

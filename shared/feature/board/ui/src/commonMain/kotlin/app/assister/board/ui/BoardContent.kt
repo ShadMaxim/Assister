@@ -86,6 +86,8 @@ import app.assister.board.api.ColumnItem
 import app.assister.core.ui.components.AssisterUndoNotice
 import app.assister.core.ui.components.AssisterStateMessage
 import app.assister.core.ui.components.AssisterCheckbox
+import app.assister.core.ui.components.AssisterCardMeta
+import app.assister.core.ui.components.cardMetaParts
 import app.assister.core.ui.components.AssisterTextField
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
@@ -637,15 +639,13 @@ private fun BoardCard(card: CardItem, columns: List<ColumnItem>, currentColumnId
                             onDragEnd = { currentEnd() }, onDragCancel = { currentCancel() })
                     } else Modifier),
                 style = AssisterTheme.typography.listTitle,
+                maxLines = 3,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 color = if (card.isDone) colors.textDone else colors.textPrimary,
                 textDecoration = if (card.isDone) TextDecoration.LineThrough else TextDecoration.None,
             )
-            card.deadline?.let { date ->
-                Text("до ${displayDeadline(date)}" + if (card.isOverdue) " · просрочено" else "",
-                    style = AssisterTheme.typography.caption, color = if (card.isOverdue) colors.danger else colors.textMuted)
-            }
-            if (card.checklistTotal > 0) Text("[${card.checklistDone}/${card.checklistTotal}]", style = AssisterTheme.typography.caption, color = colors.textMuted)
-            if (card.commentCount > 0) Text("${card.commentCount} комм", style = AssisterTheme.typography.caption, color = colors.textMuted)
+            AssisterCardMeta(cardMetaParts(card.deadline?.let(::displayDeadline), card.isOverdue, card.isDone,
+                card.checklistDone, card.checklistTotal, card.commentCount, card.carryCount), card.isDone)
             if (card.statusError) Text("Не удалось изменить статус. Попробуйте ещё раз.", style = AssisterTheme.typography.caption, color = colors.danger)
             if (moveFailed && !moving) Text("Не удалось переместить карточку. Попробуйте ещё раз.",
                 style = AssisterTheme.typography.caption, color = colors.danger)

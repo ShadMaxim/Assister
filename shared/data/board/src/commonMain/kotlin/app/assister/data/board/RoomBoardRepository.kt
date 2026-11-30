@@ -512,7 +512,7 @@ class RoomBoardRepository(
                     kind = column.kind.toColumnKind(),
                     cards = cardsByColumn[column.id].orEmpty().map { Card(CardId(it.id), it.title, it.isDone, it.deadline?.let(LocalDate::parse), it.description,
                         itemsByCard[it.id].orEmpty().map { item -> ChecklistItem(ChecklistItemId(item.id), item.title, item.isDone) },
-                        history = history[it.id].orEmpty()) },
+                        history = history[it.id].orEmpty(), carryCount = it.carryCount) },
                 )
             },
         )

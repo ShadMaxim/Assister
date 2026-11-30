@@ -57,6 +57,8 @@ data class Card(
     val links: List<CardLink> = emptyList(),
     val comments: List<CardComment> = emptyList(),
     val history: List<CardHistoryEvent> = emptyList(),
+    /** Сколько раз карточка переносилась на следующую неделю. */
+    val carryCount: Int = 0,
 )
 
 /** Событие хронологии карточки из журнала операций. [isSystem] — событие закрытия недели, иначе действие пользователя. */
