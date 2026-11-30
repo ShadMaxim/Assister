@@ -38,6 +38,7 @@ interface MyWeekStore : Store<Intent, State, Label> {
     data class State(
         val groups: List<MyWeekGroup> = emptyList(),
         val week: CurrentWeekState? = null,
+        val forecast: app.assister.domain.api.model.week.WeekForecast? = null,
         val loading: Boolean = true,
         val error: Boolean = false,
         val hideCompleted: Boolean = false,
@@ -66,6 +67,7 @@ class MyWeekStoreFactory(
     private val dispatchers: AppDispatchers,
     private val observeMyWeek: ObserveMyWeekUseCase,
     private val observeCurrentWeek: ObserveCurrentWeekUseCase,
+    private val observeForecast: app.assister.domain.api.usecase.ObserveWeekForecastUseCase,
     private val observeHideCompleted: ObserveHideCompletedUseCase,
     private val setHideCompleted: SetHideCompletedUseCase,
     private val setCardDone: SetCardDoneUseCase,
@@ -83,6 +85,7 @@ class MyWeekStoreFactory(
         data object Failed : Message
         data object Loading : Message
         data class Week(val week: CurrentWeekState) : Message
+        data class Forecast(val forecast: app.assister.domain.api.model.week.WeekForecast) : Message
         data class Filter(val value: Boolean) : Message
         data class FilterBusy(val busy: Boolean) : Message
         data class Selected(val cardId: CardId?) : Message
@@ -98,6 +101,11 @@ class MyWeekStoreFactory(
             subscribeGroups()
             scope.launch {
                 try { observeCurrentWeek().collect { dispatch(Message.Week(it)) } }
+                catch (error: CancellationException) { throw error }
+                catch (_: Exception) { }
+            }
+            scope.launch {
+                try { observeForecast().collect { dispatch(Message.Forecast(it)) } }
                 catch (error: CancellationException) { throw error }
                 catch (_: Exception) { }
             }
@@ -166,6 +174,7 @@ class MyWeekStoreFactory(
             is Message.Loaded -> copy(groups = msg.groups, loading = false, error = false).keepSelection()
             Message.Failed -> copy(loading = false, error = true)
             is Message.Week -> copy(week = msg.week)
+            is Message.Forecast -> copy(forecast = msg.forecast)
             is Message.Filter -> copy(hideCompleted = msg.value).keepSelection()
             is Message.FilterBusy -> copy(filterBusy = msg.busy)
             is Message.Selected -> copy(selectedCardId = msg.cardId)

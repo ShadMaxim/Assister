@@ -185,3 +185,8 @@ fun interface ScheduleAccountTimeZoneChangeUseCase {
 fun interface ObserveMyWeekUseCase {
     operator fun invoke(): Flow<List<app.assister.domain.api.model.MyWeekGroup>>
 }
+
+/** Прогноз закрытия текущей недели для «Моей недели»; пересчитывается при изменении доски и недели. */
+fun interface ObserveWeekForecastUseCase {
+    operator fun invoke(): Flow<app.assister.domain.api.model.week.WeekForecast>
+}

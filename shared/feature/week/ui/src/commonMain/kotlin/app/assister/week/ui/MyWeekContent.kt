@@ -170,6 +170,16 @@ private fun Summary(summary: MyWeekSummaryItem) {
                 }
             }
         }
+        summary.forecast?.let { forecast ->
+            Column(
+                Modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.card).padding(AssisterSpacing.m),
+                verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs),
+            ) {
+                Text(forecast.title, style = type.meta, color = colors.textMuted)
+                Text(forecast.lead, style = type.body, color = colors.textSecondary)
+                forecast.lines.forEach { line -> Text(line, style = type.body, color = colors.textPrimary) }
+            }
+        }
     }
 }
 

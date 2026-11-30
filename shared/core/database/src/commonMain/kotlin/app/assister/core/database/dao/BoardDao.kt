@@ -610,6 +610,16 @@ abstract class BoardDao {
     @Query("SELECT cards.* FROM cards JOIN board_columns ON board_columns.id = cards.column_id JOIN projects ON projects.id = board_columns.project_id WHERE cards.archived_week_start IS NULL AND board_columns.deleted_at IS NULL AND projects.deleted_at IS NULL ORDER BY cards.sort_key, cards.id")
     protected abstract suspend fun closingCards(): List<CardEntity>
 
+    /** Наблюдаемые копии запросов закрытия для прогноза (U03): тот же отбор и порядок. */
+    @Query("SELECT * FROM projects WHERE deleted_at IS NULL ORDER BY is_pinned DESC, sort_key, id")
+    abstract fun observeClosingProjects(): Flow<List<ProjectEntity>>
+
+    @Query("SELECT board_columns.* FROM board_columns JOIN projects ON projects.id = board_columns.project_id WHERE board_columns.deleted_at IS NULL AND projects.deleted_at IS NULL ORDER BY board_columns.sort_key, board_columns.id")
+    abstract fun observeClosingColumns(): Flow<List<ColumnEntity>>
+
+    @Query("SELECT cards.* FROM cards JOIN board_columns ON board_columns.id = cards.column_id JOIN projects ON projects.id = board_columns.project_id WHERE cards.archived_week_start IS NULL AND board_columns.deleted_at IS NULL AND projects.deleted_at IS NULL ORDER BY cards.sort_key, cards.id")
+    abstract fun observeClosingCards(): Flow<List<CardEntity>>
+
     @Query("SELECT column_id AS columnId, MAX(sort_key) AS sortKey FROM cards GROUP BY column_id")
     protected abstract suspend fun lastSortKeys(): List<ColumnSortKey>
 

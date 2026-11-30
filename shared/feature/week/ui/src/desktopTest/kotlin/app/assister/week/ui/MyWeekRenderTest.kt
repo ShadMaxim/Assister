@@ -33,7 +33,9 @@ class MyWeekRenderTest {
 
     private val summary = MyWeekSummaryItem("НЕДЕЛЯ 49", "30 ноября – 6 декабря",
         persistentListOf(MyWeekStat("3", "открыто"), MyWeekStat("2", "выполнено"), MyWeekStat("1", "перенесены")),
-        persistentListOf(MyWeekProjectBar("Дом", ProjectColor.Pink, "2/2", 1f), MyWeekProjectBar("Работа", ProjectColor.Blue, "1/4", 0.25f)))
+        persistentListOf(MyWeekProjectBar("Дом", ProjectColor.Pink, "2/2", 1f), MyWeekProjectBar("Работа", ProjectColor.Blue, "1/4", 0.25f)),
+        app.assister.week.api.MyWeekForecastItem("ЗАКРЫТИЕ · ПН 07.12 00:00 · EUROPE/MINSK", "Через 4 д 6 ч. Если ничего не менять:",
+            persistentListOf("3 выполненные → архив W49", "3 открытые → W50, ↻+1", "0 из «Следующей» → W50")))
 
     private fun render(name: String, state: MyWeekUiState, height: Int = 700, onIntent: (MyWeekIntent) -> Unit = {}): List<String> {
         val scene = ImageComposeScene(width = 1100, height = height, density = Density(1f)) {
@@ -60,6 +62,7 @@ class MyWeekRenderTest {
         assertTrue("↵ открыть в проекте" in texts)
         assertTrue("+ 2 выполнено" in texts && "+ 1 выполнено" in texts)
         assertTrue("ПО ПРОЕКТАМ" in texts && "НЕДЕЛЯ 49" in texts)
+        assertTrue("ЗАКРЫТИЕ · ПН 07.12 00:00 · EUROPE/MINSK" in texts && "0 из «Следующей» → W50" in texts)
 
         val empty = render("my-week-empty", MyWeekUiState.Content("W49 · 30.11–06.12 · все проекты · 0 открыто", false, persistentListOf(),
             summary = MyWeekSummaryItem("НЕДЕЛЯ 49", "30 ноября – 6 декабря")))

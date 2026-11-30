@@ -86,7 +86,12 @@ data class MyWeekSummaryItem(
     val dates: String,
     val stats: ImmutableList<MyWeekStat> = persistentListOf(),
     val projects: ImmutableList<MyWeekProjectBar> = persistentListOf(),
+    val forecast: MyWeekForecastItem? = null,
 )
+
+/** Прогноз закрытия: «ЗАКРЫТИЕ · ПН 07.12 00:00 · EUROPE/MINSK», «Через 4 д 6 ч. Если ничего не менять:» и строки итогов. */
+@Immutable
+data class MyWeekForecastItem(val title: String, val lead: String, val lines: ImmutableList<String>)
 
 @Immutable
 data class MyWeekStat(val value: String, val label: String)

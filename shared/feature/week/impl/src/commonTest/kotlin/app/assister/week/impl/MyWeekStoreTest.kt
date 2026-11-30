@@ -26,6 +26,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -56,6 +57,8 @@ class MyWeekStoreTest {
         MyWeekGroup(work, "Работа", ProjectColor.Blue, listOf(card("w1", work, deadline = LocalDate(2026, 12, 1)), card("w2", work, done = true), card("w3", work))),
     ))
     private val hide = MutableStateFlow(false)
+    private val forecast by lazy { MutableStateFlow(app.assister.domain.api.model.week.WeekForecast(CurrentWeekState(period, 4.days + 6.hours),
+        app.assister.domain.api.model.week.WeekClosingSummary(archived = 1, carried = 2, raised = 5, inboxArchived = 0, byProject = emptyList(), mostCarried = emptyList()))) }
     private var gate = CompletableDeferred(true)
     private val period = WeekPeriod(49, LocalDate(2026, 11, 30), LocalDate(2026, 12, 6), Instant.parse("2026-12-06T21:00:00Z"))
     private val mapper = MyWeekUiStateMapper(object : Clock { override fun now() = Instant.parse("2026-12-02T10:00:00Z") }, AccountTimeZoneProvider { TimeZone.of("Europe/Minsk") })
@@ -67,6 +70,7 @@ class MyWeekStoreTest {
         DefaultStoreFactory(), dispatchers,
         { groups },
         { flowOf(CurrentWeekState(period, 4.days)) },
+        { forecast },
         object : ObserveHideCompletedUseCase { override fun invoke() = hide },
         object : SetHideCompletedUseCase { override suspend fun invoke(value: Boolean) { hide.value = value } },
         object : SetCardDoneUseCase { override suspend fun invoke(cardId: CardId, isDone: Boolean) = gate.await() },
@@ -136,6 +140,20 @@ class MyWeekStoreTest {
             gate = CompletableDeferred(true)
             store.accept(MyWeekStore.Intent.SetCardDone(CardId("h1"), true))
             assertEquals(false, row().statusError)
+        } finally { store.dispose() }
+    }
+
+    @Test fun forecastShowsBoundaryZoneRemainingTimeAndPlurals() {
+        val store = createStore()
+        try {
+            fun block() = requireNotNull(assertIs<MyWeekUiState.Content>(mapper.map(store.state)).summary.forecast)
+            assertEquals("ЗАКРЫТИЕ · ПН 07.12 00:00 · EUROPE/MINSK", block().title)
+            assertEquals("Через 4 д 6 ч. Если ничего не менять:", block().lead)
+            assertEquals(listOf("1 выполненная → архив W49", "2 открытые → W50, ↻+1", "5 из «Следующей» → W50"), block().lines)
+            forecast.value = forecast.value.copy(week = CurrentWeekState(period, kotlin.time.Duration.ZERO),
+                summary = forecast.value.summary.copy(archived = 0, carried = 11, raised = 0))
+            assertEquals("Закрытие недели… Если ничего не менять:", block().lead)
+            assertEquals(listOf("0 выполненных → архив W49", "11 открытых → W50, ↻+1", "0 из «Следующей» → W50"), block().lines)
         } finally { store.dispose() }
     }
 

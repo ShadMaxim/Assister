@@ -99,6 +99,9 @@ interface BoardRepository {
 
     suspend fun lastClosedWeek(): LocalDate?
 
+    /** Текущее состояние доски как вход расчёта закрытия недели [weekStart]; обновляется при изменениях (U03). */
+    fun observeClosingInput(weekStart: LocalDate): Flow<app.assister.domain.api.model.week.WeekClosingInput>
+
     /** Карточки текущей недели всех активных проектов, сгруппированные по проекту (U01). */
     fun observeMyWeek(): Flow<List<app.assister.domain.api.model.MyWeekGroup>>
 

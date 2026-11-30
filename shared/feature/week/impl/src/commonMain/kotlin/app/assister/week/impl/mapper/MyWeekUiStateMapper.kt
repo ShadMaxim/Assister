@@ -5,6 +5,7 @@ import app.assister.core.time.AccountTimeZoneProvider
 import app.assister.domain.api.model.MyWeekGroup
 import app.assister.domain.api.model.WeekPeriod
 import app.assister.week.api.MyWeekCardItem
+import app.assister.week.api.MyWeekForecastItem
 import app.assister.week.api.MyWeekGroupItem
 import app.assister.week.api.MyWeekProjectBar
 import app.assister.week.api.MyWeekStat
@@ -16,6 +17,7 @@ import kotlin.time.Clock
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 
 @Inject
@@ -45,6 +47,7 @@ class MyWeekUiStateMapper(private val clock: Clock, private val timeZone: Accoun
                     MyWeekProjectBar(group.projectName, group.projectColor.toUi(), "${group.doneCount}/${group.cards.size}",
                         if (group.cards.isEmpty()) 0f else group.doneCount.toFloat() / group.cards.size)
                 }.toImmutableList(),
+                forecast = state.forecast?.let(::forecastItem),
             ),
             filterBusy = state.filterBusy,
         )
@@ -79,6 +82,45 @@ class MyWeekUiStateMapper(private val clock: Clock, private val timeZone: Accoun
         )
     }
 
+    /** Блок прогноза: граница в поясе, который её задаёт, оставшееся время и итоги расчёта закрытия. */
+    private fun forecastItem(forecast: app.assister.domain.api.model.week.WeekForecast): MyWeekForecastItem {
+        val period = forecast.week.period
+        val zone = timeZone.settings().zoneAt(period.closesAt - kotlin.time.Duration.parse("1ms"))
+        val local = period.closesAt.toLocalDateTime(zone)
+        val title = "ЗАКРЫТИЕ · ${DAYS[local.dayOfWeek.ordinal]} ${local.day.twoDigits()}.${local.month.number.twoDigits()} " +
+            "${local.hour.twoDigits()}:${local.minute.twoDigits()} · ${zone.id.uppercase()}"
+        val remaining = forecast.week.timeUntilClose
+        val lead = (if (remaining <= kotlin.time.Duration.ZERO) "Закрытие недели…" else "Через ${duration(remaining)}.") + " Если ничего не менять:"
+        val next = isoWeek(period.start.plus(kotlinx.datetime.DatePeriod(days = 7)))
+        val summary = forecast.summary
+        return MyWeekForecastItem(title, lead, listOf(
+            "${summary.archived} ${plural(summary.archived, "выполненная", "выполненные", "выполненных")} → архив W${period.number}",
+            "${summary.carried} ${plural(summary.carried, "открытая", "открытые", "открытых")} → W$next, ↻+1",
+            "${summary.raised} из «Следующей» → W$next",
+        ).toImmutableList())
+    }
+
+    private fun duration(value: kotlin.time.Duration): String {
+        val minutes = (value.inWholeMilliseconds + 59_999) / 60_000
+        val days = minutes / (24 * 60)
+        val hours = (minutes / 60) % 24
+        return when {
+            days > 0 -> "$days д $hours ч"
+            hours > 0 -> "$hours ч ${minutes % 60} мин"
+            else -> "$minutes мин"
+        }
+    }
+
+    private fun plural(count: Int, one: String, few: String, many: String): String = when {
+        count % 100 in 11..14 -> many
+        count % 10 == 1 -> one
+        count % 10 in 2..4 -> few
+        else -> many
+    }
+
+    /** Номер недели по ISO 8601: неделя принадлежит году своего четверга. */
+    private fun isoWeek(monday: LocalDate): Int = (monday.plus(kotlinx.datetime.DatePeriod(days = 3)).dayOfYear - 1) / 7 + 1
+
     /** «W49 · 30.11–06.12», как на доске. */
     private fun weekLabel(week: WeekPeriod): String {
         val start = week.start
@@ -96,6 +138,7 @@ class MyWeekUiStateMapper(private val clock: Clock, private val timeZone: Accoun
     private fun Int.twoDigits(): String = toString().padStart(2, '0')
 
     private companion object {
+        val DAYS = listOf("ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "ВС")
         val MONTHS = listOf("января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря")
     }
 }

@@ -482,6 +482,24 @@ class RoomBoardRepository(
         return if (write == null) CloseWeekResult.AlreadyClosed else CloseWeekResult.Closed(requireNotNull(summary))
     }
 
+    /** Вход чистого расчёта закрытия из снимка доски: общий для закрытия и прогноза. */
+    private fun closingInput(snapshot: WeekClosingSnapshot, weekStart: LocalDate): WeekClosingInput {
+        val cardsByColumn = snapshot.cards.groupBy { it.columnId }
+        val columnsByProject = snapshot.columns.groupBy { it.projectId }
+        return WeekClosingInput(weekStart, snapshot.projects.map { project ->
+            ClosingProject(ProjectId(project.id), columnsByProject[project.id].orEmpty().map { column ->
+                ClosingColumn(ColumnId(column.id), column.kind.toColumnKind(), cardsByColumn[column.id].orEmpty().map { card ->
+                    ClosingCard(CardId(card.id), card.isDone, card.carryCount, card.deadline?.let(LocalDate::parse), card.deletedAt != null)
+                })
+            }, isArchived = project.archivedAt != null)
+        })
+    }
+
+    override fun observeClosingInput(weekStart: LocalDate): Flow<WeekClosingInput> =
+        combine(dao.observeClosingProjects(), dao.observeClosingColumns(), dao.observeClosingCards()) { projects, columns, cards ->
+            closingInput(WeekClosingSnapshot(projects, columns, cards, emptyMap()), weekStart)
+        }
+
     /** Переводит доску в вход чистого расчёта и результат расчёта — в записи базы и журнала. */
     private fun closingWrite(
         snapshot: WeekClosingSnapshot,
@@ -489,16 +507,8 @@ class RoomBoardRepository(
         now: Long,
         close: (WeekClosingInput) -> WeekClosingResult,
     ): Pair<WeekClosingWrite, WeekClosingSummary> {
-        val cardsByColumn = snapshot.cards.groupBy { it.columnId }
-        val columnsByProject = snapshot.columns.groupBy { it.projectId }
         val original = snapshot.cards.associateBy { it.id }
-        val input = WeekClosingInput(weekStart, snapshot.projects.map { project ->
-            ClosingProject(ProjectId(project.id), columnsByProject[project.id].orEmpty().map { column ->
-                ClosingColumn(ColumnId(column.id), column.kind.toColumnKind(), cardsByColumn[column.id].orEmpty().map { card ->
-                    ClosingCard(CardId(card.id), card.isDone, card.carryCount, card.deadline?.let(LocalDate::parse), card.deletedAt != null)
-                })
-            }, isArchived = project.archivedAt != null)
-        })
+        val input = closingInput(snapshot, weekStart)
         val result = close(input)
         val week = weekStart.toString()
         val updates = mutableListOf<CardClosingUpdate>()
