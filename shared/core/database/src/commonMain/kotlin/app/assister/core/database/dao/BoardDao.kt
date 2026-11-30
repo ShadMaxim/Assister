@@ -564,6 +564,19 @@ abstract class BoardDao {
     """)
     abstract suspend fun dismissWeekSummary(weekStart: String)
 
+    @Query("DELETE FROM meta WHERE key = :key")
+    protected abstract suspend fun deleteMeta(key: String)
+
+    @Query("SELECT * FROM meta WHERE key IN (:keys)")
+    abstract fun observeMetas(keys: List<String>): Flow<List<MetaEntity>>
+
+    /** Сохраняет значения настроек одной транзакцией с операциями журнала; `null` удаляет ключ. */
+    @Transaction
+    open suspend fun saveMetas(values: Map<String, String?>, operations: List<OperationEntity>) {
+        values.forEach { (key, value) -> if (value == null) deleteMeta(key) else upsertMeta(key, value) }
+        insertOperations(operations)
+    }
+
     /** Записывает значение, только если ключа ещё нет. */
     @Query("INSERT OR IGNORE INTO meta (key, value) VALUES (:key, :value)")
     abstract suspend fun insertMetaIfAbsent(key: String, value: String)

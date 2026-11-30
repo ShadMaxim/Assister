@@ -26,4 +26,6 @@ interface DesktopAppGraph {
 
     /** Закрытие пропущенных недель. */
     val catchUpWeeks: CatchUpWeeksUseCase
+
+    val loadAccountTimeZone: app.assister.domain.api.usecase.LoadAccountTimeZoneUseCase
 }

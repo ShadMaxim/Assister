@@ -419,6 +419,40 @@ class RoomBoardRepository(
 
     override suspend fun lastClosedWeek(): LocalDate? = dao.lastClosedWeek()?.let(LocalDate::parse)
 
+    override suspend fun accountTimeZone(): app.assister.core.time.AccountTimeZoneSettings? =
+        dao.meta(ZONE)?.let { zoneSettings(it, dao.meta(ZONE_PENDING), dao.meta(ZONE_PENDING_FROM)) }
+
+    override fun observeAccountTimeZone(): Flow<app.assister.core.time.AccountTimeZoneSettings?> =
+        dao.observeMetas(listOf(ZONE, ZONE_PENDING, ZONE_PENDING_FROM)).map { metas ->
+            val values = metas.associate { it.key to it.value }
+            values[ZONE]?.let { zoneSettings(it, values[ZONE_PENDING], values[ZONE_PENDING_FROM]) }
+        }
+
+    override suspend fun initAccountTimeZone(settings: app.assister.core.time.AccountTimeZoneSettings): app.assister.core.time.AccountTimeZoneSettings {
+        accountTimeZone()?.let { return it }
+        saveAccountTimeZone(settings)
+        return requireNotNull(accountTimeZone())
+    }
+
+    override suspend fun saveAccountTimeZone(settings: app.assister.core.time.AccountTimeZoneSettings) {
+        val now = clock.now().toEpochMilliseconds()
+        val values = mapOf(
+            ZONE to settings.current.id,
+            ZONE_PENDING to settings.pending?.id,
+            ZONE_PENDING_FROM to settings.pendingFrom?.toEpochMilliseconds()?.toString(),
+        )
+        val operations = values.map { (key, value) ->
+            OperationEntity(newId(), EntityType.ACCOUNT, LOCAL_ACCOUNT, OperationAction.SET, key, value, now, null)
+        }
+        dao.saveMetas(values, operations)
+    }
+
+    private fun zoneSettings(zone: String, pending: String?, pendingFrom: String?) = app.assister.core.time.AccountTimeZoneSettings(
+        kotlinx.datetime.TimeZone.of(zone),
+        pending?.let(kotlinx.datetime.TimeZone::of),
+        pendingFrom?.toLongOrNull()?.let(Instant::fromEpochMilliseconds),
+    ).let { if (it.pending == null || it.pendingFrom == null) it.copy(pending = null, pendingFrom = null) else it }
+
     override suspend fun weekTrackingStart(candidate: LocalDate): LocalDate {
         dao.insertMetaIfAbsent(WEEK_TRACKING_START, candidate.toString())
         return LocalDate.parse(requireNotNull(dao.meta(WEEK_TRACKING_START)))
@@ -534,6 +568,10 @@ class RoomBoardRepository(
     companion object {
         /** Понедельник недели, с которой приложение начало отслеживать границы. */
         const val WEEK_TRACKING_START = "week_tracking_start"
+        const val ZONE = "account_time_zone"
+        const val ZONE_PENDING = "account_time_zone_pending"
+        const val ZONE_PENDING_FROM = "account_time_zone_pending_from"
+        const val LOCAL_ACCOUNT = "local"
 
         /** Системные колонки нового проекта в порядке доски. */
         val SYSTEM_COLUMNS = listOf(

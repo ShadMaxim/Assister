@@ -23,6 +23,7 @@ fun main() = startApplication()
 internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {}) {
     val graph = createGraph<DesktopAppGraph>()
     importPrototypeData(graph)
+    loadAccountTimeZone(graph)
     catchUpWeeks(graph)
     val weekMonitor = DesktopWeekMonitor(graph.clock, graph.getCurrentWeek, graph.catchUpWeeks, graph.dispatchers.io)
     onMonitorReady(weekMonitor)
@@ -56,6 +57,19 @@ private fun importPrototypeData(graph: DesktopAppGraph) {
         .onSuccess { result -> println("Перенос данных прототипа: $result") }
         .onFailure { error ->
             System.err.println("Перенос данных прототипа не удался, он повторится при следующем запуске")
+            error.printStackTrace()
+        }
+}
+
+/**
+ * Загружает пояс аккаунта до расчёта недель; при первом запуске сохраняет пояс устройства.
+ * При ошибке до следующего запуска действует пояс системы.
+ */
+private fun loadAccountTimeZone(graph: DesktopAppGraph) {
+    runCatching { runBlocking { graph.loadAccountTimeZone() } }
+        .onSuccess { settings -> println("Пояс аккаунта: ${settings.current}" + (settings.pending?.let { " → $it с ${settings.pendingFrom}" } ?: "")) }
+        .onFailure { error ->
+            System.err.println("Не удалось загрузить пояс аккаунта, используется пояс системы")
             error.printStackTrace()
         }
 }

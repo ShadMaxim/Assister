@@ -5,7 +5,7 @@ import app.assister.domain.api.model.week.CloseWeekResult
 import app.assister.domain.api.repository.BoardRepository
 import app.assister.domain.api.usecase.CatchUpWeeksUseCase
 import app.assister.domain.api.usecase.CloseWeekUseCase
-import app.assister.domain.impl.week.WeekCalendar
+import app.assister.domain.impl.week.AccountWeekCalendar
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import kotlin.time.Clock
@@ -20,7 +20,7 @@ class DefaultCatchUpWeeksUseCase(
     private val timeZone: AccountTimeZoneProvider,
 ) : CatchUpWeeksUseCase {
     override suspend fun invoke(): List<CloseWeekResult.Closed> {
-        val current = WeekCalendar.periodAt(clock.now(), timeZone.current()).start
+        val current = AccountWeekCalendar.periodAt(timeZone.settings(), clock.now()).start
         // Без закрытых недель отсчёт идёт с сохранённой точки старта; первый запуск только записывает её.
         var week = repository.lastClosedWeek()?.plus(WEEK) ?: repository.weekTrackingStart(current)
         val closed = mutableListOf<CloseWeekResult.Closed>()

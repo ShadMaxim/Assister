@@ -227,4 +227,6 @@ object EntityType {
     const val CARD_COMMENT = "card_comment"
     /** Закрытая неделя; id — дата понедельника ISO 8601. */
     const val WEEK = "week"
+    /** Настройки аккаунта; id — `local` для локального профиля. */
+    const val ACCOUNT = "account"
 }

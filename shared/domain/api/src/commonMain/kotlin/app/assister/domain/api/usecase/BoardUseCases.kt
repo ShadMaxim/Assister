@@ -162,3 +162,21 @@ interface CatchUpWeeksUseCase {
 fun interface ReturnArchivedCardUseCase {
     suspend operator fun invoke(cardId: CardId): app.assister.domain.api.model.week.ReturnArchivedCardResult
 }
+
+/** Загружает сохранённый пояс аккаунта при запуске; если его нет, сохраняет пояс устройства. */
+fun interface LoadAccountTimeZoneUseCase {
+    suspend operator fun invoke(): app.assister.core.time.AccountTimeZoneSettings
+}
+
+/** Текущий пояс аккаунта и запланированная смена — для первого запуска и настроек. */
+fun interface ObserveAccountTimeZoneUseCase {
+    operator fun invoke(): Flow<app.assister.core.time.AccountTimeZoneSettings>
+}
+
+/**
+ * Планирует смену пояса аккаунта с ближайшей границы недели. Повторный вызов заменяет запланированную смену,
+ * выбор действующего пояса отменяет её.
+ */
+fun interface ScheduleAccountTimeZoneChangeUseCase {
+    suspend operator fun invoke(zone: kotlinx.datetime.TimeZone): app.assister.core.time.AccountTimeZoneSettings
+}

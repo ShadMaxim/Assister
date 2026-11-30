@@ -99,6 +99,13 @@ interface BoardRepository {
 
     suspend fun lastClosedWeek(): LocalDate?
 
+    /** Сохранённый пояс аккаунта; `null`, пока он не записан. */
+    suspend fun accountTimeZone(): app.assister.core.time.AccountTimeZoneSettings?
+    fun observeAccountTimeZone(): Flow<app.assister.core.time.AccountTimeZoneSettings?>
+    /** Записывает [settings], только если пояс ещё не сохранён; возвращает сохранённое значение. */
+    suspend fun initAccountTimeZone(settings: app.assister.core.time.AccountTimeZoneSettings): app.assister.core.time.AccountTimeZoneSettings
+    suspend fun saveAccountTimeZone(settings: app.assister.core.time.AccountTimeZoneSettings)
+
     /** Неделя, с которой ведётся отсчёт границ; записывается один раз — возвращает сохранённое значение. */
     suspend fun weekTrackingStart(candidate: LocalDate): LocalDate
 

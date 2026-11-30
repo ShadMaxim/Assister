@@ -48,7 +48,7 @@ import app.assister.domain.api.usecase.SetCardDeadlineUseCase
 import kotlinx.datetime.LocalDate
 import app.assister.domain.api.usecase.SetProjectColorUseCase
 import app.assister.domain.api.usecase.SetProjectPinnedUseCase
-import app.assister.domain.impl.week.WeekCalendar
+import app.assister.domain.impl.week.AccountWeekCalendar
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import kotlin.time.Clock
@@ -251,5 +251,5 @@ class DefaultGetCurrentWeekUseCase(
     private val clock: Clock,
     private val timeZoneProvider: AccountTimeZoneProvider,
 ) : GetCurrentWeekUseCase {
-    override fun invoke(): WeekPeriod = WeekCalendar.periodAt(clock.now(), timeZoneProvider.current())
+    override fun invoke(): WeekPeriod = AccountWeekCalendar.periodAt(timeZoneProvider.settings(), clock.now())
 }
