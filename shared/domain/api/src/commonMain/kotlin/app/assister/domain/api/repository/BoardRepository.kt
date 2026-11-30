@@ -33,6 +33,7 @@ interface BoardRepository {
 
     fun observeArchivedWeeks(projectId: ProjectId): Flow<List<app.assister.domain.api.model.week.ArchivedWeek>>
 
+    suspend fun returnArchivedCard(cardId: CardId): app.assister.domain.api.model.week.ReturnArchivedCardResult
     fun observeArchivedWeekCards(projectId: ProjectId, weekStart: LocalDate): Flow<List<app.assister.domain.api.model.week.ArchivedWeekCard>>
 
     /** Доска проекта или `null`, если проекта нет. */

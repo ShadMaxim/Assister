@@ -11,6 +11,9 @@ data class ArchivedWeek(
     val raised: Int,
 )
 
+/** Результат возврата архивной карточки в работу (W11). */
+enum class ReturnArchivedCardResult { Returned, AlreadyReturned, ProjectArchived, Unavailable }
+
 data class ArchivedWeekCard(
     val id: CardId,
     val title: String,

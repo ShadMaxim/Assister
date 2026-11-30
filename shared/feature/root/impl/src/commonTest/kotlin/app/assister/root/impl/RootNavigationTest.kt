@@ -30,6 +30,9 @@ class RootNavigationTest {
             override val uiState = MutableStateFlow(app.assister.root.api.WeekArchiveState("Проект"))
             override fun selectWeek(start: String) = Unit
             override fun moveWeek(offset: Int) = Unit
+            override fun selectCard(id: String) = Unit
+            override fun moveCard(offset: Int) = Unit
+            override fun returnCard() = Unit
         }
         var args: List<String?>? = null
         val root = DefaultRootComponent(

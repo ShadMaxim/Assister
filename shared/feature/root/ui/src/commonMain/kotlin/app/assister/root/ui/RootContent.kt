@@ -78,6 +78,8 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
         state, onBoardIntent, modifier.fillMaxSize(), archiveSelected, component::showArchive,
         onShowWeekArchive = selectedProject?.let { project -> { week -> component.showWeekArchive(project.id, project.name, week) } },
         onMoveWeek = activeWeekArchive?.let { archive -> { offset -> archive.moveWeek(offset) } },
+        onMoveArchiveCard = activeWeekArchive?.let { archive -> { offset -> archive.moveCard(offset) } },
+        onReturnArchiveCard = activeWeekArchive?.let { archive -> { archive.returnCard() } },
         onShowBoard = component::showBoard,
     ) {
         Children(stack = stack, modifier = Modifier.fillMaxSize()) { child ->
@@ -107,6 +109,8 @@ internal fun DesktopShell(
     onVoice: (() -> Unit)? = null,
     onShowWeekArchive: ((String?) -> Unit)? = null,
     onMoveWeek: ((Int) -> Unit)? = null,
+    onMoveArchiveCard: ((Int) -> Unit)? = null,
+    onReturnArchiveCard: (() -> Unit)? = null,
     onShowBoard: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
@@ -116,7 +120,7 @@ internal fun DesktopShell(
     Column(modifier.background(colors.bgBase).onPreviewKeyEvent { event ->
         val contentState = state as? BoardUiState.Content
         if (contentState?.projectDialogOpen == true) false
-        else weekArchiveShortcut(event, onMoveWeek) || commandShortcut(event, onSearch, onVoice) || (contentState != null && projectShortcut(event, contentState, onIntent))
+        else weekArchiveShortcut(event, onMoveWeek, onMoveArchiveCard, onReturnArchiveCard) || commandShortcut(event, onSearch, onVoice) || (contentState != null && projectShortcut(event, contentState, onIntent))
     }.focusRequester(focusRequester).focusable()) {
         Row(Modifier.weight(1f).fillMaxWidth()) {
             DesktopSidebar(state, onIntent, archiveSelected, onShowArchive)
@@ -149,15 +153,25 @@ internal fun DesktopShell(
     }
 }
 
-internal fun weekArchiveShortcut(event: KeyEvent, onMoveWeek: ((Int) -> Unit)?): Boolean {
-    if (onMoveWeek == null || event.type != KeyEventType.KeyDown ||
-        event.isShiftPressed || event.isMetaPressed || event.isCtrlPressed || event.isAltPressed) return false
-    val offset = when (event.key) {
-        Key.LeftBracket -> 1
-        Key.RightBracket -> -1
+internal fun weekArchiveShortcut(
+    event: KeyEvent,
+    onMoveWeek: ((Int) -> Unit)?,
+    onMoveCard: ((Int) -> Unit)? = null,
+    onReturnCard: (() -> Unit)? = null,
+): Boolean {
+    if (onMoveWeek == null || event.type != KeyEventType.KeyDown || event.isMetaPressed || event.isCtrlPressed || event.isAltPressed) return false
+    if (event.isShiftPressed) {
+        if (event.key != Key.R || onReturnCard == null) return false
+        onReturnCard()
+        return true
+    }
+    when (event.key) {
+        Key.LeftBracket -> onMoveWeek(1)
+        Key.RightBracket -> onMoveWeek(-1)
+        Key.DirectionUp -> onMoveCard?.invoke(-1) ?: return false
+        Key.DirectionDown -> onMoveCard?.invoke(1) ?: return false
         else -> return false
     }
-    onMoveWeek(offset)
     return true
 }
 

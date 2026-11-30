@@ -478,6 +478,45 @@ abstract class BoardDao {
     """)
     abstract fun observeArchivedWeekCards(projectId: String, weekStart: String): Flow<List<CardEntity>>
 
+    @Query("SELECT * FROM cards WHERE id = :cardId")
+    protected abstract suspend fun cardById(cardId: String): CardEntity?
+
+    @Query("SELECT projects.* FROM projects JOIN board_columns ON board_columns.project_id = projects.id WHERE board_columns.id = :columnId")
+    protected abstract suspend fun projectOfColumn(columnId: String): ProjectEntity?
+
+    @Query("SELECT * FROM board_columns WHERE project_id = :projectId AND kind = 'current_week' AND deleted_at IS NULL LIMIT 1")
+    protected abstract suspend fun currentWeekColumn(projectId: String): ColumnEntity?
+
+    @Query("UPDATE cards SET column_id = :columnId, sort_key = :sortKey, is_done = 0, done_at = NULL, archived_week_start = NULL, archived_sort_key = NULL, updated_at = :now WHERE id = :cardId AND archived_week_start IS NOT NULL AND deleted_at IS NULL")
+    protected abstract suspend fun updateReturnedCard(cardId: String, columnId: String, sortKey: String, now: Long): Int
+
+    /**
+     * Возвращает архивную карточку открытой в конец текущей недели её проекта (W11).
+     * Результат: returned, already_returned, project_archived или unavailable. Повтор не пишет операций.
+     */
+    @Transaction
+    open suspend fun returnArchivedCard(cardId: String, now: Long, keyAfter: (String?) -> String): String {
+        val card = cardById(cardId) ?: return "unavailable"
+        if (card.deletedAt != null) return "unavailable"
+        if (card.archivedWeekStart == null) return "already_returned"
+        val project = projectOfColumn(card.columnId) ?: return "unavailable"
+        if (project.deletedAt != null) return "unavailable"
+        if (project.archivedAt != null) return "project_archived"
+        val target = currentWeekColumn(project.id) ?: return "unavailable"
+        val key = keyAfter(lastCardSortKey(target.id))
+        check(updateReturnedCard(cardId, target.id, key, now) == 1)
+        invalidateAllUndo(cardId, now)
+        insertOperations(listOf(
+            undoOperation(cardId, "archived_week_start", null, now),
+            undoOperation(cardId, "archived_sort_key", null, now),
+            undoOperation(cardId, "is_done", "false", now),
+            undoOperation(cardId, "done_at", null, now),
+            undoOperation(cardId, "column_id", target.id, now),
+            undoOperation(cardId, "sort_key", key, now),
+        ))
+        return "returned"
+    }
+
     @Query("SELECT * FROM closed_week_projects WHERE project_id = :projectId")
     abstract fun observeClosedWeekProjects(projectId: String): Flow<List<ClosedWeekProjectEntity>>
 

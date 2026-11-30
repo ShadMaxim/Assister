@@ -4,7 +4,9 @@ import app.assister.core.coroutines.AppDispatchers
 import app.assister.core.decompose.componentScope
 import app.assister.core.decompose.mapStateIn
 import app.assister.core.time.AccountTimeZoneProvider
+import app.assister.domain.api.model.CardId
 import app.assister.domain.api.model.ProjectId
+import kotlinx.datetime.number
 import app.assister.root.api.WeekArchiveCard
 import app.assister.root.api.WeekArchiveComponent
 import app.assister.root.api.WeekArchiveItem
@@ -49,8 +51,34 @@ class DefaultWeekArchiveComponent(
             },
             loading = state.loading,
             error = state.error,
+            selectedCard = state.selectedCard?.value,
+            returnHint = state.cards.firstOrNull { it.id == state.selectedCard }?.let { card ->
+                val done = card.doneAt?.toLocalDateTime(zone.current())?.date
+                val week = state.selected
+                buildString {
+                    append("«${card.title}» → $projectName · Текущая неделя, статус «Открыта».")
+                    if (done != null && week != null) append(" В истории карточки останется, что она была выполнена ${done.day.pad()}.${done.month.number.pad()} и закрыта с неделей ${week.day.pad()}.${week.month.number.pad()}.")
+                }
+            },
+            returnEnabled = state.selectedCard != null && !state.returning && !state.projectArchived,
+            returning = state.returning,
+            returnMessage = when {
+                state.projectArchived -> "Проект в архиве — сначала восстановите его."
+                else -> when (state.returnProblem) {
+                    null -> null
+                    WeekArchiveStore.ReturnProblem.AlreadyReturned -> "Карточка уже вернулась в работу."
+                    WeekArchiveStore.ReturnProblem.ProjectArchived -> "Проект в архиве — сначала восстановите его."
+                    WeekArchiveStore.ReturnProblem.Unavailable -> "Карточка недоступна."
+                    WeekArchiveStore.ReturnProblem.Failed -> "Не удалось вернуть карточку. Попробуйте ещё раз."
+                }
+            },
         )
     }
     override fun selectWeek(start: String) { store.accept(WeekArchiveStore.Intent.Select(LocalDate.parse(start))) }
     override fun moveWeek(offset: Int) { store.accept(WeekArchiveStore.Intent.Move(offset)) }
+    override fun selectCard(id: String) { store.accept(WeekArchiveStore.Intent.SelectCard(CardId(id))) }
+    override fun moveCard(offset: Int) { store.accept(WeekArchiveStore.Intent.MoveCard(offset)) }
+    override fun returnCard() { store.accept(WeekArchiveStore.Intent.ReturnCard) }
+
+    private fun Int.pad() = toString().padStart(2, '0')
 }

@@ -157,3 +157,8 @@ interface CloseWeekUseCase {
 interface CatchUpWeeksUseCase {
     suspend operator fun invoke(): List<CloseWeekResult.Closed>
 }
+
+/** Возвращает архивную карточку открытой в текущую неделю её проекта. */
+fun interface ReturnArchivedCardUseCase {
+    suspend operator fun invoke(cardId: CardId): app.assister.domain.api.model.week.ReturnArchivedCardResult
+}

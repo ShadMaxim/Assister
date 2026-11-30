@@ -37,6 +37,11 @@ internal object CardHistory {
             CardHistoryEvent("$id:$suffix", time, kind, system, column, week, carry)
         return buildList {
             val created = group.any { it.action == OperationAction.CREATE }
+            // Возврат из архива сам переводит карточку в текущую неделю открытой: отдельные «Снова в работе» и «Перемещена» не нужны.
+            if (set("archived_week_start")?.let { it.value == null } == true) {
+                add(event(CardHistoryKind.Returned, "return", system = false))
+                return@buildList
+            }
             if (created) add(event(CardHistoryKind.Created, "create", system = false))
             set("deleted_at")?.takeIf { it.value == null }?.let { add(event(CardHistoryKind.Restored, "restore", system = false)) }
             set("is_done")?.let { add(event(if (it.value == "true") CardHistoryKind.Done else CardHistoryKind.Reopened, "done", system = false)) }
@@ -48,7 +53,6 @@ internal object CardHistory {
             set("archived_week_start")?.let {
                 val week = it.value
                 if (week != null) add(event(CardHistoryKind.Archived, "archive", system = true, week = LocalDate.parse(week)))
-                else add(event(CardHistoryKind.Returned, "return", system = false))
             }
         }
     }

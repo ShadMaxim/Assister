@@ -44,6 +44,19 @@ class WeekArchiveRenderTest {
                 "2026-11-23", listOf(WeekArchiveCard("1", "Задача", "2026-11-27", 2)), loading = false),
             "week-archive.png",
         )
+        render(
+            WeekArchiveState("Проект", listOf(WeekArchiveItem("2026-11-23", "2026-11-23 — 2026-11-29", 2, 2, 3)),
+                "2026-11-23", listOf(WeekArchiveCard("1", "Задача", "2026-11-27", 2), WeekArchiveCard("2", "Добавить аналитику экрана поиска с длинным названием", "2026-11-26", 0)),
+                loading = false, selectedCard = "2", returnEnabled = true,
+                returnHint = "«Добавить аналитику экрана поиска с длинным названием» → Проект · Текущая неделя, статус «Открыта». В истории карточки останется, что она была выполнена 26.11 и закрыта с неделей 23.11."),
+            "week-archive-return.png",
+        )
+        render(
+            WeekArchiveState("Проект", listOf(WeekArchiveItem("2026-11-23", "2026-11-23 — 2026-11-29", 1, 2, 3)),
+                "2026-11-23", listOf(WeekArchiveCard("1", "Задача", "2026-11-27", 2)), loading = false, selectedCard = "1",
+                returnMessage = "Проект в архиве — сначала восстановите его."),
+            "week-archive-project-archived.png",
+        )
     }
 
     private fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)

@@ -121,6 +121,14 @@ class RoomBoardRepository(
             }
         }
 
+    override suspend fun returnArchivedCard(cardId: CardId): app.assister.domain.api.model.week.ReturnArchivedCardResult =
+        when (dao.returnArchivedCard(cardId.value, clock.now().toEpochMilliseconds(), SortKeys::after)) {
+            "returned" -> app.assister.domain.api.model.week.ReturnArchivedCardResult.Returned
+            "already_returned" -> app.assister.domain.api.model.week.ReturnArchivedCardResult.AlreadyReturned
+            "project_archived" -> app.assister.domain.api.model.week.ReturnArchivedCardResult.ProjectArchived
+            else -> app.assister.domain.api.model.week.ReturnArchivedCardResult.Unavailable
+        }
+
     override fun observeArchivedWeekCards(projectId: ProjectId, weekStart: LocalDate): Flow<List<ArchivedWeekCard>> =
         dao.observeArchivedWeekCards(projectId.value, weekStart.toString()).map { cards ->
             cards.map { ArchivedWeekCard(CardId(it.id), it.title, it.description, it.deadline?.let(LocalDate::parse), it.carryCount, it.doneAt?.let(Instant::fromEpochMilliseconds)) }
