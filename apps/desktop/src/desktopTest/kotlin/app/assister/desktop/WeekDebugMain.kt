@@ -5,53 +5,60 @@ import app.assister.domain.impl.week.WeekCalendar
 import java.awt.BorderLayout
 import java.awt.FlowLayout
 import java.nio.file.Files
+import java.nio.file.Path
 import javax.swing.JButton
+import javax.swing.JComboBox
 import javax.swing.JFrame
 import javax.swing.JLabel
 import javax.swing.JPanel
 import javax.swing.SwingUtilities
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 
-private class DebugClock : Clock {
-    @Volatile private var base = Clock.System.now()
-    @Volatile private var started = System.nanoTime()
-
-    override fun now(): Instant = base + (System.nanoTime() - started).toDouble().div(1_000_000_000).seconds
-
-    fun set(value: Instant) {
-        base = value
-        started = System.nanoTime()
-    }
-}
+private const val SYSTEM_ZONE = "Системный"
+private val ZONES = listOf(SYSTEM_ZONE, "UTC", "Europe/Minsk", "America/Los_Angeles", "Asia/Tokyo")
 
 fun main() {
-    val profile = Files.createTempDirectory("assister-week-debug-")
+    val profile = System.getProperty("assister.debugProfile")?.let { Path.of(it).also(Files::createDirectories) }
+        ?: Files.createTempDirectory("assister-week-debug-")
     System.setProperty("user.home", profile.toString())
-    val clock = DebugClock()
-    TimeBindings.debugClock = clock
+    val settings = WeekDebugSettings(profile.resolve(WeekDebugSettings.FILE_NAME))
+    TimeBindings.debugClock = settings
+    TimeBindings.debugTimeZone = { settings.zone() }
     println("Отладочный профиль: $profile")
+    println("Отладочное время: ${settings.now()} · пояс: ${settings.zoneId ?: "системный"}")
     startApplication { monitor ->
         SwingUtilities.invokeLater {
             val frame = JFrame("Отладка недели")
             val status = JLabel()
+            fun zone() = settings.zone() ?: TimeZone.currentSystemDefault()
             fun update() {
-                status.text = "Время: ${clock.now()} · пояс: ${TimeZone.currentSystemDefault()}"
+                status.text = "Время: ${settings.now()} · пояс аккаунта: ${zone()}"
                 monitor.requestRefresh()
             }
-            fun boundary() = WeekCalendar.periodAt(clock.now(), TimeZone.currentSystemDefault()).closesAt
+            fun boundary() = WeekCalendar.periodAt(settings.now(), zone()).closesAt
+            val zones = JComboBox(ZONES.toTypedArray()).apply {
+                selectedItem = settings.zoneId ?: SYSTEM_ZONE
+                addActionListener {
+                    settings.setZone((selectedItem as String).takeUnless { it == SYSTEM_ZONE })
+                    update()
+                }
+            }
             val buttons = JPanel(FlowLayout()).apply {
                 add(JButton("Воскресенье 23:59:50").apply {
-                    addActionListener { clock.set(boundary() - 10.seconds); update() }
+                    addActionListener { settings.setTime(boundary() - 10.seconds); update() }
                 })
                 add(JButton("Следующая граница").apply {
-                    addActionListener { clock.set(boundary()); update() }
+                    addActionListener { settings.setTime(boundary()); update() }
                 })
                 add(JButton("Пропустить 3 недели (3 закрытия)").apply {
-                    addActionListener { clock.set(boundary() + (14 * 24 * 60 * 60).seconds); update() }
+                    addActionListener { settings.setTime(boundary() + (14 * 24 * 60 * 60).seconds); update() }
                 })
+                add(JButton("Сбросить к реальному времени").apply {
+                    addActionListener { settings.resetTime(); update() }
+                })
+                add(JLabel("Пояс:"))
+                add(zones)
             }
             frame.layout = BorderLayout()
             frame.add(status, BorderLayout.NORTH)

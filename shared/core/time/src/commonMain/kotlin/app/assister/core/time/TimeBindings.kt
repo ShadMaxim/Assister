@@ -18,7 +18,7 @@ fun interface AccountTimeZoneProvider {
 
 @ContributesBinding(AppScope::class)
 class SystemAccountTimeZoneProvider : AccountTimeZoneProvider {
-    override fun current(): TimeZone = TimeZone.currentSystemDefault()
+    override fun current(): TimeZone = TimeBindings.debugTimeZone?.invoke() ?: TimeZone.currentSystemDefault()
 }
 
 /** Источник текущего времени. Домен получает [Clock] через DI, тесты подставляют свой. */
@@ -32,4 +32,7 @@ object TimeBindings {
 
     /** Устанавливается только отдельной отладочной точкой входа до создания графа. */
     var debugClock: Clock? = null
+
+    /** Пояс аккаунта для отладочной точки входа; `null` — пояс системы. */
+    var debugTimeZone: (() -> TimeZone?)? = null
 }

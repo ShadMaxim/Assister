@@ -60,11 +60,12 @@ compose.desktop {
 // Отладочная точка входа и её зависимости находятся только в desktopTest.
 tasks.register<JavaExec>("runWeekDebug") {
     group = "application"
-    description = "Запускает отладку границы недели с отдельным временным профилем"
+    description = "Запускает отладку границы недели с отдельным профилем: -Pprofile=<папка> или новая временная папка"
     dependsOn("desktopTestClasses")
     classpath = files(
         kotlin.targets.getByName("desktop").compilations.getByName("test").output.allOutputs,
         kotlin.targets.getByName("desktop").compilations.getByName("test").runtimeDependencyFiles,
     )
     mainClass.set("app.assister.desktop.WeekDebugMainKt")
+    providers.gradleProperty("profile").orNull?.let { systemProperty("assister.debugProfile", file(it).absolutePath) }
 }
