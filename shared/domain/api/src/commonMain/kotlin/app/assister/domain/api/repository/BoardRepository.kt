@@ -99,6 +99,9 @@ interface BoardRepository {
 
     suspend fun lastClosedWeek(): LocalDate?
 
+    /** Карточки текущей недели всех активных проектов, сгруппированные по проекту (U01). */
+    fun observeMyWeek(): Flow<List<app.assister.domain.api.model.MyWeekGroup>>
+
     /** Сохранённый пояс аккаунта; `null`, пока он не записан. */
     suspend fun accountTimeZone(): app.assister.core.time.AccountTimeZoneSettings?
     fun observeAccountTimeZone(): Flow<app.assister.core.time.AccountTimeZoneSettings?>

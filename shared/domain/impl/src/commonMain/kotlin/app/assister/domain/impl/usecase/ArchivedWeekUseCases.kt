@@ -22,3 +22,8 @@ class DefaultObserveArchivedWeekCardsUseCase(private val repository: BoardReposi
 class DefaultReturnArchivedCardUseCase(private val repository: BoardRepository) : app.assister.domain.api.usecase.ReturnArchivedCardUseCase {
     override suspend fun invoke(cardId: app.assister.domain.api.model.CardId) = repository.returnArchivedCard(cardId)
 }
+
+@ContributesBinding(AppScope::class)
+class DefaultObserveMyWeekUseCase(private val repository: BoardRepository) : app.assister.domain.api.usecase.ObserveMyWeekUseCase {
+    override fun invoke() = repository.observeMyWeek()
+}

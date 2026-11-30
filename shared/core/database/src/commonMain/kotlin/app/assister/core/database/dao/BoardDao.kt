@@ -55,6 +55,23 @@ abstract class BoardDao {
     @Query("SELECT * FROM board_columns")
     abstract fun observeAllColumns(): Flow<List<ColumnEntity>>
 
+    /**
+     * Карточки колонки «Текущая неделя» всех активных проектов для «Моей недели» (U01): порядок проектов как в
+     * боковой панели, карточек — как на доске. Счётчики чек-листа и комментариев считаются здесь же.
+     */
+    @Query(
+        "SELECT cards.id AS cardId, cards.title AS title, cards.is_done AS isDone, cards.deadline AS deadline, cards.carry_count AS carryCount, " +
+            "projects.id AS projectId, projects.name AS projectName, projects.color AS projectColor, " +
+            "(SELECT COUNT(*) FROM checklist_items WHERE checklist_items.card_id = cards.id AND checklist_items.deleted_at IS NULL) AS checklistTotal, " +
+            "(SELECT COUNT(*) FROM checklist_items WHERE checklist_items.card_id = cards.id AND checklist_items.deleted_at IS NULL AND checklist_items.is_done = 1) AS checklistDone, " +
+            "(SELECT COUNT(*) FROM card_comments WHERE card_comments.card_id = cards.id AND card_comments.deleted_at IS NULL) AS commentCount " +
+            "FROM cards JOIN board_columns ON board_columns.id = cards.column_id JOIN projects ON projects.id = board_columns.project_id " +
+            "WHERE board_columns.kind = 'current_week' AND board_columns.deleted_at IS NULL AND projects.deleted_at IS NULL AND projects.archived_at IS NULL " +
+            "AND cards.deleted_at IS NULL AND cards.archived_week_start IS NULL " +
+            "ORDER BY projects.is_pinned DESC, projects.sort_key, projects.id, cards.sort_key, cards.id",
+    )
+    abstract fun observeMyWeek(): Flow<List<MyWeekRow>>
+
     @Query("SELECT sort_key FROM projects ORDER BY sort_key DESC LIMIT 1")
     abstract suspend fun lastProjectSortKey(): String?
 
@@ -638,4 +655,19 @@ data class WeekSummaryProjectRow(
     val archived: Int,
     val carried: Int,
     val raised: Int,
+)
+
+/** Строка «Моей недели»: карточка текущей недели вместе с проектом и счётчиками метаданных. */
+data class MyWeekRow(
+    val cardId: String,
+    val title: String,
+    val isDone: Boolean,
+    val deadline: String?,
+    val carryCount: Int,
+    val projectId: String,
+    val projectName: String,
+    val projectColor: String,
+    val checklistTotal: Int,
+    val checklistDone: Int,
+    val commentCount: Int,
 )

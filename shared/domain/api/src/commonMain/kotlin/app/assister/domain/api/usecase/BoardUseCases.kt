@@ -180,3 +180,8 @@ fun interface ObserveAccountTimeZoneUseCase {
 fun interface ScheduleAccountTimeZoneChangeUseCase {
     suspend operator fun invoke(zone: kotlinx.datetime.TimeZone): app.assister.core.time.AccountTimeZoneSettings
 }
+
+/** Карточки текущей недели по всем активным проектам: группы в порядке боковой панели, строки — в порядке доски. */
+fun interface ObserveMyWeekUseCase {
+    operator fun invoke(): Flow<List<app.assister.domain.api.model.MyWeekGroup>>
+}

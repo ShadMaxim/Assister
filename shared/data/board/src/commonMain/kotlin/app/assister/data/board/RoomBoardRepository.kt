@@ -220,6 +220,21 @@ class RoomBoardRepository(
         dao.setProjectPinned(projectId.value, isPinned, now, projectOperation(projectId, "is_pinned", isPinned.toString(), now))
     }
 
+    override fun observeMyWeek(): Flow<List<app.assister.domain.api.model.MyWeekGroup>> = dao.observeMyWeek().map { rows ->
+        // Строки уже упорядочены по проекту и доске; группы идут в порядке первого появления проекта.
+        rows.groupBy { it.projectId }.values.map { group ->
+            val first = group.first()
+            app.assister.domain.api.model.MyWeekGroup(
+                ProjectId(first.projectId), first.projectName,
+                ProjectColor.entries.firstOrNull { it.name.equals(first.projectColor, ignoreCase = true) } ?: ProjectColor.Green,
+                group.map { row ->
+                    app.assister.domain.api.model.MyWeekCard(CardId(row.cardId), ProjectId(row.projectId), row.title, row.isDone,
+                        row.deadline?.let(LocalDate::parse), row.checklistDone, row.checklistTotal, row.commentCount, row.carryCount)
+                },
+            )
+        }
+    }
+
     private fun ProjectEntity.toProject(): Project = Project(
         id = ProjectId(id),
         name = name,
