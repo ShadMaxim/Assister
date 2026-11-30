@@ -10,6 +10,7 @@ import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.pushNew
 import com.arkivanov.decompose.router.stack.pop
+import com.arkivanov.decompose.router.stack.navigate
 import com.arkivanov.decompose.value.Value
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
@@ -28,6 +29,7 @@ class DefaultRootComponent(
     private val boardComponentFactory: BoardComponent.Factory,
     private val archiveComponentFactory: ArchiveComponent.Factory,
     private val weekArchiveFactory: app.assister.root.api.WeekArchiveComponent.Factory,
+    private val myWeekFactory: app.assister.week.api.MyWeekComponent.Factory,
     @Assisted componentContext: ComponentContext,
 ) : RootComponent,
     ComponentContext by componentContext {
@@ -47,6 +49,15 @@ class DefaultRootComponent(
 
     override fun showBoard() { navigation.pop() }
 
+    override fun showMyWeek() { navigation.navigate { listOf(Config.Board, Config.MyWeek) } }
+
+    /** Открывает исходную карточку «Моей недели» на доске её проекта. */
+    private fun openCard(projectId: String, cardId: String) {
+        navigation.navigate { listOf(Config.Board) }
+        val board = stack.value.items.first().instance as Child.Board
+        board.component.onIntent(app.assister.board.api.BoardIntent.OpenProjectCard(projectId, cardId))
+    }
+
     override fun showWeekArchive(projectId: String, projectName: String, weekStart: String?) {
         navigation.pushNew(Config.WeekArchive(projectId, projectName, weekStart))
     }
@@ -55,12 +66,14 @@ class DefaultRootComponent(
         when (config) {
             Config.Board -> Child.Board(boardComponentFactory(componentContext))
             Config.Archive -> Child.Archive(archiveComponentFactory(componentContext))
+            Config.MyWeek -> Child.MyWeek(myWeekFactory(componentContext, ::openCard))
             is Config.WeekArchive -> Child.WeekArchive(weekArchiveFactory.create(componentContext, config.projectId, config.projectName, config.weekStart))
         }
 
     private sealed interface Config {
         data object Board : Config
         data object Archive : Config
+        data object MyWeek : Config
         data class WeekArchive(val projectId: String, val projectName: String, val weekStart: String?) : Config
     }
 }

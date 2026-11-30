@@ -42,6 +42,7 @@ class RootNavigationTest {
                 args = listOf(project, name, week)
                 weekArchive
             },
+            app.assister.week.api.MyWeekComponent.Factory { _, _ -> error("not used") },
             DefaultComponentContext(LifecycleRegistry()),
         )
         root.showWeekArchive("p1", "Проект", "2026-11-23")
@@ -65,6 +66,7 @@ class RootNavigationTest {
         }
         val root = DefaultRootComponent(BoardComponent.Factory { board }, ArchiveComponent.Factory { archive },
             app.assister.root.api.WeekArchiveComponent.Factory { _, _, _, _ -> error("not used") },
+            app.assister.week.api.MyWeekComponent.Factory { _, _ -> error("not used") },
             DefaultComponentContext(LifecycleRegistry()))
         assertSame(board, assertIs<RootComponent.Child.Board>(root.stack.value.active.instance).component)
         root.showArchive()
@@ -76,5 +78,36 @@ class RootNavigationTest {
         assertSame(board, assertIs<RootComponent.Child.Board>(root.stack.value.active.instance).component)
         root.showBoard()
         assertSame(board, assertIs<RootComponent.Child.Board>(root.stack.value.active.instance).component)
+    }
+
+    @Test fun myWeekOpensSourceCardOnBoard() {
+        val intents = mutableListOf<BoardIntent>()
+        val board = object : BoardComponent {
+            override val uiState = MutableStateFlow<BoardUiState>(BoardUiState.Loading)
+            override fun onIntent(intent: BoardIntent) { intents += intent }
+        }
+        var open: ((String, String) -> Unit)? = null
+        val myWeek = object : app.assister.week.api.MyWeekComponent {
+            override val uiState = MutableStateFlow<app.assister.week.api.MyWeekUiState>(app.assister.week.api.MyWeekUiState.Loading)
+            override fun onIntent(intent: app.assister.week.api.MyWeekIntent) = Unit
+        }
+        val archive = object : ArchiveComponent {
+            override val uiState = MutableStateFlow(ArchiveUiState())
+            override fun restore(projectId: String) = Unit
+            override fun requestDelete(projectId: String) = Unit
+            override fun cancelDelete() = Unit
+            override fun confirmDelete() = Unit
+        }
+        val root = DefaultRootComponent(BoardComponent.Factory { board }, ArchiveComponent.Factory { archive },
+            app.assister.root.api.WeekArchiveComponent.Factory { _, _, _, _ -> error("not used") },
+            app.assister.week.api.MyWeekComponent.Factory { _, onOpen -> open = onOpen; myWeek },
+            DefaultComponentContext(LifecycleRegistry()))
+        root.showArchive()
+        root.showMyWeek()
+        assertSame(myWeek, assertIs<RootComponent.Child.MyWeek>(root.stack.value.active.instance).component)
+        kotlin.test.assertEquals(1, root.stack.value.backStack.size)
+        requireNotNull(open)("p2", "c7")
+        assertSame(board, assertIs<RootComponent.Child.Board>(root.stack.value.active.instance).component)
+        kotlin.test.assertEquals(listOf<BoardIntent>(BoardIntent.OpenProjectCard("p2", "c7")), intents)
     }
 }

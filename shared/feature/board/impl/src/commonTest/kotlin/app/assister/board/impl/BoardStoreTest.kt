@@ -690,6 +690,31 @@ class BoardStoreTest {
         store.dispose()
     }
 
+    @Test
+    fun openProjectCardSelectsProjectAndOpensCardAfterLoading() {
+        repository.boards.update { boards -> boards.map { board ->
+            if (board.project.id.value != "assister") board else board.copy(columns = listOf(
+                BoardColumn(ColumnId("a-current"), "Текущая неделя", ColumnKind.CurrentWeek, listOf(Card(CardId("a1"), "Из моей недели", isDone = false)))))
+        } }
+        val store = createStore()
+        fun content() = assertIs<BoardUiState.Content>(mapper.map(store.state))
+        try {
+            store.accept(BoardStore.Intent.OpenProjectCard(ProjectId("assister"), CardId("a1")))
+            assertEquals("Assister", content().selectedCard?.projectName)
+            assertEquals("a1", content().selectedCard?.id)
+            // Тот же проект: открывается сразу; несуществующая карточка не открывается и не ждёт.
+            store.accept(BoardStore.Intent.OpenProjectCard(ProjectId("assister"), CardId("missing")))
+            assertEquals("a1", content().selectedCard?.id)
+            store.accept(BoardStore.Intent.CloseCard)
+            store.accept(BoardStore.Intent.OpenProjectCard(ProjectId("android"), CardId("missing")))
+            assertEquals(null, content().selectedCard)
+            repository.boards.update { it.toList() }
+            assertEquals(null, content().selectedCard)
+        } finally {
+            store.dispose()
+        }
+    }
+
     private fun createStore(): BoardStore = BoardStoreFactory(
         clock = object : kotlin.time.Clock { override fun now() = this@BoardStoreTest.now },
         timeZoneProvider = app.assister.core.time.AccountTimeZoneProvider { zone },

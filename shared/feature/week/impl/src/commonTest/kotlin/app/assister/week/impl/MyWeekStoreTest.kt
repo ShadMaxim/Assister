@@ -1,0 +1,143 @@
+package app.assister.week.impl
+
+import app.assister.core.coroutines.AppDispatchers
+import app.assister.core.time.AccountTimeZoneProvider
+import app.assister.domain.api.model.CardId
+import app.assister.domain.api.model.CurrentWeekState
+import app.assister.domain.api.model.MyWeekCard
+import app.assister.domain.api.model.MyWeekGroup
+import app.assister.domain.api.model.ProjectColor
+import app.assister.domain.api.model.ProjectId
+import app.assister.domain.api.model.WeekPeriod
+import app.assister.domain.api.usecase.ObserveHideCompletedUseCase
+import app.assister.domain.api.usecase.SetCardDoneUseCase
+import app.assister.domain.api.usecase.SetHideCompletedUseCase
+import app.assister.week.api.MyWeekUiState
+import app.assister.week.impl.mapper.MyWeekUiStateMapper
+import app.assister.week.impl.store.MyWeekStore
+import app.assister.week.impl.store.MyWeekStoreFactory
+import com.arkivanov.mvikotlin.core.utils.isAssertOnMainThreadEnabled
+import com.arkivanov.mvikotlin.extensions.coroutines.labels
+import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MyWeekStoreTest {
+    private val dispatcher = UnconfinedTestDispatcher()
+    private val dispatchers = object : AppDispatchers {
+        override val main: CoroutineDispatcher = dispatcher
+        override val mainImmediate: CoroutineDispatcher = dispatcher
+        override val io: CoroutineDispatcher = dispatcher
+        override val default: CoroutineDispatcher = dispatcher
+    }
+    private val home = ProjectId("home")
+    private val work = ProjectId("work")
+    private fun card(id: String, project: ProjectId, done: Boolean = false, deadline: LocalDate? = null) =
+        MyWeekCard(CardId(id), project, id.uppercase(), done, deadline)
+    private val groups = MutableStateFlow(listOf(
+        MyWeekGroup(home, "Дом", ProjectColor.Pink, listOf(card("h1", home), card("h2", home, done = true))),
+        MyWeekGroup(work, "Работа", ProjectColor.Blue, listOf(card("w1", work, deadline = LocalDate(2026, 12, 1)), card("w2", work, done = true), card("w3", work))),
+    ))
+    private val hide = MutableStateFlow(false)
+    private var gate = CompletableDeferred(true)
+    private val period = WeekPeriod(49, LocalDate(2026, 11, 30), LocalDate(2026, 12, 6), Instant.parse("2026-12-06T21:00:00Z"))
+    private val mapper = MyWeekUiStateMapper(object : Clock { override fun now() = Instant.parse("2026-12-02T10:00:00Z") }, AccountTimeZoneProvider { TimeZone.of("Europe/Minsk") })
+
+    @BeforeTest fun setUp() { isAssertOnMainThreadEnabled = false }
+    @AfterTest fun tearDown() { isAssertOnMainThreadEnabled = true }
+
+    private fun createStore() = MyWeekStoreFactory(
+        DefaultStoreFactory(), dispatchers,
+        { groups },
+        { flowOf(CurrentWeekState(period, 4.days)) },
+        object : ObserveHideCompletedUseCase { override fun invoke() = hide },
+        object : SetHideCompletedUseCase { override suspend fun invoke(value: Boolean) { hide.value = value } },
+        object : SetCardDoneUseCase { override suspend fun invoke(cardId: CardId, isDone: Boolean) = gate.await() },
+    ).create()
+
+    @Test fun mapsGroupsHeaderSummaryAndOverdue() {
+        val store = createStore()
+        try {
+            val content = assertIs<MyWeekUiState.Content>(mapper.map(store.state))
+            assertEquals("W49 · 30.11–06.12 · все проекты · 3 открыто", content.header)
+            assertEquals(listOf("Дом", "Работа"), content.groups.map { it.name })
+            assertEquals(listOf("1/2", "1/3"), content.groups.map { it.progress })
+            assertEquals(listOf("h1", "h2"), content.groups[0].cards.map { it.id })
+            assertEquals(true, content.groups[1].cards[0].isOverdue)
+            assertEquals("01.12.2026", content.groups[1].cards[0].deadline)
+            assertEquals("НЕДЕЛЯ 49", content.summary.weekTitle)
+            assertEquals("30 ноября – 6 декабря", content.summary.dates)
+            assertEquals(listOf("3", "2", "0"), content.summary.stats.map { it.value })
+            groups.value = emptyList()
+            assertEquals(0, assertIs<MyWeekUiState.Content>(mapper.map(store.state)).groups.size)
+        } finally { store.dispose() }
+    }
+
+    @Test fun hiddenDoneCollapseAndExpandPerGroup() {
+        val store = createStore()
+        try {
+            fun content() = assertIs<MyWeekUiState.Content>(mapper.map(store.state))
+            store.accept(MyWeekStore.Intent.SetHideCompleted(true))
+            assertEquals(listOf("h1"), content().groups[0].cards.map { it.id })
+            assertEquals(1, content().groups[0].hiddenDone)
+            store.accept(MyWeekStore.Intent.ToggleDone(home))
+            assertEquals(listOf("h1", "h2"), content().groups[0].cards.map { it.id })
+            assertEquals(listOf("w1", "w3"), content().groups[1].cards.map { it.id })
+            store.accept(MyWeekStore.Intent.ToggleDone(home))
+            assertEquals(listOf("h1"), content().groups[0].cards.map { it.id })
+        } finally { store.dispose() }
+    }
+
+    @Test fun selectionCrossesGroupsAndOpensSourceCard() {
+        val store = createStore()
+        val opened = mutableListOf<MyWeekStore.Label>()
+        val scope = TestScope(dispatcher)
+        scope.launch { store.labels.collect { opened += it } }
+        try {
+            store.accept(MyWeekStore.Intent.SetHideCompleted(true))
+            store.accept(MyWeekStore.Intent.MoveSelection(1)); assertEquals(CardId("h1"), store.state.selectedCardId)
+            store.accept(MyWeekStore.Intent.MoveSelection(1)); assertEquals(CardId("w1"), store.state.selectedCardId)
+            store.accept(MyWeekStore.Intent.MoveSelection(5)); assertEquals(CardId("w3"), store.state.selectedCardId)
+            store.accept(MyWeekStore.Intent.MoveSelection(-1)); assertEquals(CardId("w1"), store.state.selectedCardId)
+            store.accept(MyWeekStore.Intent.OpenCard(null))
+            store.accept(MyWeekStore.Intent.OpenCard(CardId("h2")))
+            store.accept(MyWeekStore.Intent.OpenCard(CardId("missing")))
+            assertEquals(listOf<MyWeekStore.Label>(MyWeekStore.Label.OpenCard(work, CardId("w1")), MyWeekStore.Label.OpenCard(home, CardId("h2"))), opened)
+        } finally { store.dispose(); scope.cancel() }
+    }
+
+    @Test fun statusChangeBlocksRepeatAndShowsFailure() {
+        val store = createStore()
+        try {
+            gate = CompletableDeferred()
+            store.accept(MyWeekStore.Intent.SetCardDone(CardId("h1"), true))
+            store.accept(MyWeekStore.Intent.SetCardDone(CardId("h1"), true))
+            fun row() = assertIs<MyWeekUiState.Content>(mapper.map(store.state)).groups[0].cards[0]
+            assertEquals(true, row().statusSaving)
+            gate.complete(false)
+            assertEquals(false, row().statusSaving); assertEquals(true, row().statusError)
+            gate = CompletableDeferred(true)
+            store.accept(MyWeekStore.Intent.SetCardDone(CardId("h1"), true))
+            assertEquals(false, row().statusError)
+        } finally { store.dispose() }
+    }
+
+    private fun TestScope.cancel() = this.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+}

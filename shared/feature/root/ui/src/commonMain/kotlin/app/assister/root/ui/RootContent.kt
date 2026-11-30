@@ -59,6 +59,8 @@ import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.root.api.RootComponent
+import app.assister.week.api.MyWeekIntent
+import app.assister.week.ui.MyWeekContent
 import com.arkivanov.decompose.extensions.compose.stack.Children
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 
@@ -73,6 +75,7 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
         board.onIntent(intent)
     }
     val activeWeekArchive = (stack.active.instance as? RootComponent.Child.WeekArchive)?.component
+    val activeMyWeek = (stack.active.instance as? RootComponent.Child.MyWeek)?.component
     val selectedProject = (state as? BoardUiState.Content)?.projects?.firstOrNull { it.isSelected }
     DesktopShell(
         state, onBoardIntent, modifier.fillMaxSize(), archiveSelected, component::showArchive,
@@ -81,6 +84,9 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
         onMoveArchiveCard = activeWeekArchive?.let { archive -> { offset -> archive.moveCard(offset) } },
         onReturnArchiveCard = activeWeekArchive?.let { archive -> { archive.returnCard() } },
         onShowBoard = component::showBoard,
+        myWeekSelected = activeMyWeek != null,
+        onShowMyWeek = component::showMyWeek,
+        onMyWeekIntent = activeMyWeek?.let { week -> week::onIntent },
     ) {
         Children(stack = stack, modifier = Modifier.fillMaxSize()) { child ->
             when (val instance = child.instance) {
@@ -93,6 +99,7 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
                 }
                 is RootComponent.Child.Archive -> ArchiveContent(instance.component, component::showBoard, Modifier.fillMaxSize())
                 is RootComponent.Child.WeekArchive -> WeekArchiveContent(instance.component, component::showBoard, Modifier.fillMaxSize())
+                is RootComponent.Child.MyWeek -> MyWeekContent(instance.component, Modifier.fillMaxSize())
             }
         }
     }
@@ -112,6 +119,9 @@ internal fun DesktopShell(
     onMoveArchiveCard: ((Int) -> Unit)? = null,
     onReturnArchiveCard: (() -> Unit)? = null,
     onShowBoard: () -> Unit = {},
+    myWeekSelected: Boolean = false,
+    onShowMyWeek: () -> Unit = {},
+    onMyWeekIntent: ((MyWeekIntent) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val colors = AssisterTheme.colors
@@ -120,10 +130,10 @@ internal fun DesktopShell(
     Column(modifier.background(colors.bgBase).onPreviewKeyEvent { event ->
         val contentState = state as? BoardUiState.Content
         if (contentState?.projectDialogOpen == true) false
-        else weekArchiveShortcut(event, onMoveWeek, onMoveArchiveCard, onReturnArchiveCard) || commandShortcut(event, onSearch, onVoice) || (contentState != null && projectShortcut(event, contentState, onIntent))
+        else myWeekShortcut(event, onMyWeekIntent) || weekArchiveShortcut(event, onMoveWeek, onMoveArchiveCard, onReturnArchiveCard) || commandShortcut(event, onSearch, onVoice) || (contentState != null && projectShortcut(event, contentState, onIntent))
     }.focusRequester(focusRequester).focusable()) {
         Row(Modifier.weight(1f).fillMaxWidth()) {
-            DesktopSidebar(state, onIntent, archiveSelected, onShowArchive)
+            DesktopSidebar(state, onIntent, archiveSelected, onShowArchive, myWeekSelected, onShowMyWeek)
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 val projectName = (state as? BoardUiState.Content)?.projects?.firstOrNull { it.isSelected }?.name
                 val hint = if (projectName != null && !archiveSelected) {
@@ -133,7 +143,7 @@ internal fun DesktopShell(
                 Box(Modifier.weight(1f).fillMaxWidth()) { content() }
             }
         }
-        DeskStatus(statusHints(state, archiveSelected), Modifier.fillMaxWidth())
+        DeskStatus(if (myWeekSelected) "↑↓ — выбрать · ↵ — открыть в проекте" else statusHints(state, archiveSelected), Modifier.fillMaxWidth())
     }
     if (state is BoardUiState.Content && state.projectDialogOpen) {
         NewProjectDialog(state, onIntent)
@@ -151,6 +161,18 @@ internal fun DesktopShell(
             }
         }
     }
+}
+
+/** ↑/↓ выбирают строку «Моей недели», Enter открывает её в проекте. */
+internal fun myWeekShortcut(event: KeyEvent, onIntent: ((MyWeekIntent) -> Unit)?): Boolean {
+    if (onIntent == null || event.type != KeyEventType.KeyDown || event.isMetaPressed || event.isCtrlPressed || event.isAltPressed || event.isShiftPressed) return false
+    onIntent(when (event.key) {
+        Key.DirectionUp -> MyWeekIntent.MoveSelection(-1)
+        Key.DirectionDown -> MyWeekIntent.MoveSelection(1)
+        Key.Enter, Key.NumPadEnter -> MyWeekIntent.OpenCard()
+        else -> return false
+    })
+    return true
 }
 
 internal fun weekArchiveShortcut(
@@ -203,7 +225,8 @@ internal fun projectShortcut(event: KeyEvent, state: BoardUiState.Content, onInt
 }
 
 @Composable
-private fun DesktopSidebar(state: BoardUiState, onIntent: (BoardIntent) -> Unit, archiveSelected: Boolean, onShowArchive: () -> Unit) {
+private fun DesktopSidebar(state: BoardUiState, onIntent: (BoardIntent) -> Unit, archiveSelected: Boolean, onShowArchive: () -> Unit,
+    myWeekSelected: Boolean = false, onShowMyWeek: () -> Unit = {}) {
     val colors = AssisterTheme.colors
     val typography = AssisterTheme.typography
     Box(Modifier.width(AssisterSizes.Desktop.sidebar).fillMaxHeight().background(colors.surfaceSidebar)) {
@@ -213,7 +236,12 @@ private fun DesktopSidebar(state: BoardUiState, onIntent: (BoardIntent) -> Unit,
         ) {
             Text("Assister", style = typography.bodyStrong, modifier = Modifier.padding(horizontal = AssisterSpacing.s))
             Column {
-                UnavailableNavigationItem("Моя неделя")
+                Box(
+                    Modifier.fillMaxWidth().height(AssisterSizes.Desktop.navItem)
+                        .background(if (myWeekSelected) colors.surfaceSelected else colors.surfaceSidebar, AssisterTheme.shapes.item)
+                        .semantics { selected = myWeekSelected }.clickable(onClick = onShowMyWeek)
+                        .padding(horizontal = AssisterSpacing.s), contentAlignment = Alignment.CenterStart,
+                ) { Text("Моя неделя", style = if (myWeekSelected) typography.bodyStrong else typography.body, color = colors.textPrimary) }
                 UnavailableNavigationItem("Входящие")
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -226,11 +254,11 @@ private fun DesktopSidebar(state: BoardUiState, onIntent: (BoardIntent) -> Unit,
                     val other = state.projects.filterNot { it.isPinned }
                     if (pinned.isNotEmpty()) {
                         ProjectGroupLabel("ЗАКРЕПЛЁННЫЕ")
-                        pinned.forEach { project -> ProjectNavigationItem(project.copy(isSelected = project.isSelected && !archiveSelected), onIntent) }
+                        pinned.forEach { project -> ProjectNavigationItem(project.copy(isSelected = project.isSelected && !archiveSelected && !myWeekSelected), onIntent) }
                     }
                     ProjectGroupLabel("ПРОЕКТЫ")
                     if (state.projects.isEmpty()) Text("Проектов пока нет", style = typography.caption, color = colors.textMuted, modifier = Modifier.padding(horizontal = AssisterSpacing.s))
-                    other.forEach { project -> ProjectNavigationItem(project.copy(isSelected = project.isSelected && !archiveSelected), onIntent) }
+                    other.forEach { project -> ProjectNavigationItem(project.copy(isSelected = project.isSelected && !archiveSelected && !myWeekSelected), onIntent) }
                     Box(
                         Modifier.fillMaxWidth().height(AssisterSizes.Desktop.navItem)
                             .clickable { onIntent(BoardIntent.OpenProjectDialog) }

@@ -54,6 +54,7 @@ class DefaultBoardComponent(
         when (this) {
             is BoardIntent.OpenCard -> BoardStore.Intent.OpenCard(CardId(cardId))
             BoardIntent.CloseCard -> BoardStore.Intent.CloseCard
+            is BoardIntent.OpenProjectCard -> BoardStore.Intent.OpenProjectCard(ProjectId(projectId), CardId(cardId))
             is BoardIntent.Undo -> BoardStore.Intent.Undo(id)
             is BoardIntent.DismissWeekSummary -> BoardStore.Intent.DismissWeekSummary(LocalDate.parse(weekStart))
             is BoardIntent.DismissUndo -> BoardStore.Intent.DismissUndo(id)

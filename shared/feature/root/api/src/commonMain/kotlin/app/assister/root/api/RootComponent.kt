@@ -15,12 +15,14 @@ interface RootComponent {
 
     fun showArchive()
     fun showBoard()
+    fun showMyWeek()
     fun showWeekArchive(projectId: String, projectName: String, weekStart: String? = null)
 
     sealed interface Child {
         class Board(val component: BoardComponent) : Child
         class Archive(val component: ArchiveComponent) : Child
         class WeekArchive(val component: WeekArchiveComponent) : Child
+        class MyWeek(val component: app.assister.week.api.MyWeekComponent) : Child
     }
 
     fun interface Factory {

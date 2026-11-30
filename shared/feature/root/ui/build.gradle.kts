@@ -7,6 +7,7 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":shared:feature:root:api"))
             implementation(project(":shared:feature:board:ui"))
+            implementation(project(":shared:feature:week:ui"))
         }
     }
 }

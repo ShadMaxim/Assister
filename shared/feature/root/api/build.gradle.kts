@@ -6,6 +6,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":shared:feature:board:api"))
+            api(project(":shared:feature:week:api"))
         }
     }
 }

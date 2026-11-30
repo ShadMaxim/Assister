@@ -38,3 +38,7 @@ include(":shared:feature:root:ui")
 include(":shared:feature:board:api")
 include(":shared:feature:board:impl")
 include(":shared:feature:board:ui")
+
+include(":shared:feature:week:api")
+include(":shared:feature:week:impl")
+include(":shared:feature:week:ui")

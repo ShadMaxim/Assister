@@ -38,6 +38,7 @@ shared/domain/impl/             use case и календарь недель
 shared/data/board/              BoardRepository на Room, ключи сортировки, перенос данных прототипа
 shared/feature/root/{api,impl,ui}   корень навигации (ChildStack)
 shared/feature/board/{api,impl,ui}  доска проекта
+shared/feature/week/{api,impl,ui}   «Моя неделя»
 ```
 
 Новый модуль — каталог с `build.gradle.kts` и строка `include(...)` в `settings.gradle.kts`. Модуль применяет один convention plugin по слою:

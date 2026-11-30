@@ -19,6 +19,9 @@ sealed interface BoardIntent {
 
     data object CloseCard : BoardIntent
 
+    /** Выбрать проект и открыть его карточку после загрузки доски. */
+    data class OpenProjectCard(val projectId: String, val cardId: String) : BoardIntent
+
     data class Undo(val id: Long) : BoardIntent
     data class DismissUndo(val id: Long) : BoardIntent
     data class DismissWeekSummary(val weekStart: String) : BoardIntent

@@ -208,6 +208,10 @@ class BoardStoreFactory(
                 is Intent.OpenCard -> if (state().board?.columns?.any { column -> column.cards.any { it.id == intent.cardId } } == true) {
                     dispatch(Message.CardSelected(intent.cardId))
                 }
+                is Intent.OpenProjectCard -> {
+                    pendingCard = intent.cardId
+                    if (intent.projectId != state().selectedProjectId) select(intent.projectId) else openPendingCard()
+                }
                 Intent.CloseCard -> dispatch(Message.CardSelected(null))
                 is Intent.DismissWeekSummary -> dismissSummary(intent.weekStart)
                 is Intent.DismissUndo -> if (!state().undoBusy) dispatch(Message.UndoDismissed(intent.id))
@@ -475,6 +479,16 @@ class BoardStoreFactory(
             }
         }
 
+        /** Карточка, которую нужно открыть после загрузки доски; сбрасывается после первой загрузки. */
+        private var pendingCard: CardId? = null
+
+        private fun openPendingCard() {
+            val board = state().board ?: return
+            val card = pendingCard ?: return
+            pendingCard = null
+            if (board.columns.any { column -> column.cards.any { it.id == card } }) dispatch(Message.CardSelected(card))
+        }
+
         private fun select(projectId: ProjectId?) {
             boardSubscription?.cancel()
             dispatch(Message.ProjectSelected(projectId))
@@ -485,7 +499,7 @@ class BoardStoreFactory(
             boardSubscription?.cancel()
             dispatch(Message.BoardReading)
             boardSubscription = scope.launch {
-                try { observeBoard(projectId).collect { dispatch(Message.BoardLoaded(it)) } }
+                try { observeBoard(projectId).collect { dispatch(Message.BoardLoaded(it)); openPendingCard() } }
                 catch (error: CancellationException) { throw error }
                 catch (error: Exception) { dispatch(Message.BoardFailed) }
             }

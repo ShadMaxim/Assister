@@ -22,6 +22,9 @@ interface BoardStore : Store<Intent, State, Nothing> {
     sealed interface Intent {
         data class OpenCard(val cardId: CardId) : Intent
 
+        /** Выбрать проект и открыть его карточку, когда доска загрузится («Моя неделя»). */
+        data class OpenProjectCard(val projectId: ProjectId, val cardId: CardId) : Intent
+
         data object CloseCard : Intent
 
         data class Undo(val id: Long) : Intent
