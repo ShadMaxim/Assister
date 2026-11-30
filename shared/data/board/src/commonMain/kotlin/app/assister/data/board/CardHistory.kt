@@ -49,7 +49,9 @@ internal object CardHistory {
                 val title = it.value?.let(columnTitles::get)
                 add(event(if (isClosing) CardHistoryKind.Raised else CardHistoryKind.Moved, "column", column = title))
             }
-            set("carry_count")?.let { add(event(CardHistoryKind.Carried, "carry", system = true, carry = it.value?.toIntOrNull())) }
+            // Догон нескольких недель пишет операции с одним временем: итоговый счётчик — наибольший.
+            group.filter { it.action == OperationAction.SET && it.field == "carry_count" }.mapNotNull { it.value?.toIntOrNull() }.maxOrNull()
+                ?.let { add(event(CardHistoryKind.Carried, "carry", system = true, carry = it)) }
             set("archived_week_start")?.let {
                 val week = it.value
                 if (week != null) add(event(CardHistoryKind.Archived, "archive", system = true, week = LocalDate.parse(week)))

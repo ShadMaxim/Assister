@@ -49,7 +49,7 @@ fun main() {
                 add(JButton("Следующая граница").apply {
                     addActionListener { clock.set(boundary()); update() }
                 })
-                add(JButton("Пропустить 3 недели").apply {
+                add(JButton("Пропустить 3 недели (3 закрытия)").apply {
                     addActionListener { clock.set(boundary() + (14 * 24 * 60 * 60).seconds); update() }
                 })
             }

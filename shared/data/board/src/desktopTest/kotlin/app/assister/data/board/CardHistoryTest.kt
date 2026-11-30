@@ -110,4 +110,11 @@ class CardHistoryTest {
         assertEquals(Instant.fromEpochMilliseconds(1_000), history.first().at)
     }
 
+    @Test fun catchUpOfSeveralWeeksShowsFinalCarryCount() {
+        val ops = listOf("3", "1", "2").mapIndexed { i, v -> OperationEntity("z$i", EntityType.CARD, "x", OperationAction.SET, "carry_count", v, 5_000, null) } +
+            OperationEntity("w", EntityType.WEEK, "2026-11-23", OperationAction.CREATE, null, "2026-11-23", 5_000, null)
+        val carried = CardHistory.build(ops, emptyMap(), mapOf("x" to 1_000L)).getValue("x").last()
+        assertEquals(CardHistoryKind.Carried, carried.kind); assertEquals(3, carried.carryCount)
+    }
+
 }
