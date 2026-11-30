@@ -1,0 +1,19 @@
+package app.assister.domain.impl.usecase
+
+import app.assister.domain.api.model.ProjectId
+import app.assister.domain.api.repository.BoardRepository
+import app.assister.domain.api.usecase.ObserveArchivedWeekCardsUseCase
+import app.assister.domain.api.usecase.ObserveArchivedWeeksUseCase
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import kotlinx.datetime.LocalDate
+
+@ContributesBinding(AppScope::class)
+class DefaultObserveArchivedWeeksUseCase(private val repository: BoardRepository) : ObserveArchivedWeeksUseCase {
+    override fun invoke(projectId: ProjectId) = repository.observeArchivedWeeks(projectId)
+}
+
+@ContributesBinding(AppScope::class)
+class DefaultObserveArchivedWeekCardsUseCase(private val repository: BoardRepository) : ObserveArchivedWeekCardsUseCase {
+    override fun invoke(projectId: ProjectId, weekStart: LocalDate) = repository.observeArchivedWeekCards(projectId, weekStart)
+}

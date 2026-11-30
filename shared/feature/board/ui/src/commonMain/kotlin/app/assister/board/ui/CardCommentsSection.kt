@@ -53,12 +53,13 @@ internal fun CardCommentsSection(card: CardDetailsItem, onIntent: (BoardIntent) 
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
-        Text("КОММЕНТАРИИ ${card.comments.size}", style = typography.meta, color = colors.textMuted)
-        card.comments.forEach { comment ->
-            androidx.compose.runtime.key(comment.id) {
+        Text("ЖУРНАЛ", style = typography.meta, color = colors.textMuted)
+        card.timeline.forEach { item ->
+            androidx.compose.runtime.key(item.id) {
                 Column(verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) {
-                    Text("${comment.author} · ${comment.date}", style = typography.meta, color = colors.textMuted)
-                    Text(comment.text, style = typography.body, color = colors.textPrimary)
+                    Text("${item.source} · ${item.date}", style = typography.meta, color = colors.textMuted)
+                    if (item.isComment) Text(item.text, style = typography.body, color = colors.textPrimary)
+                    else Text(item.text, style = typography.caption, color = colors.textMuted)
                 }
             }
         }

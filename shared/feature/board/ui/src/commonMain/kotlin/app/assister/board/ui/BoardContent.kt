@@ -151,7 +151,7 @@ internal fun BoardScreen(
                                 if (state.boardError) AssisterStateMessage("Не удалось обновить доску. Показаны последние данные.", onRetry = { onIntent(BoardIntent.RetryBoard) })
                                 if (state.boardLoading) AssisterStateMessage("Обновление доски…")
                                 boardStates.SaveableStateProvider(board.projectId) {
-                                    BoardArea(board = board, weekLabel = state.weekLabel, onIntent = onIntent, renaming = state.renamingColumnIds, renameFailures = state.renameFailedColumnIds, deleting = state.deletingColumnIds, deleteFailures = state.deleteFailedColumnIds, moving = state.movingColumnIds, moveFailures = state.moveFailedColumnIds, movingCards = state.movingCardIds, cardMoveFailures = state.moveFailedCardIds, hideCompleted = state.hideCompleted, filterBusy = state.filterBusy, filterError = state.filterError, selectedCardId = selectedCard?.id, boardFocus = boardFocus, undoNotice = undoNotice, onEditDeadline = { id -> deadlineRequestCardId = id; commentRequestCardId = null; onIntent(BoardIntent.OpenCard(id)) }, onComment = { id -> commentRequestCardId = id; deadlineRequestCardId = null; onIntent(BoardIntent.OpenCard(id)) }, modifier = Modifier.weight(1f).fillMaxWidth())
+                                    BoardArea(board = board, weekLabel = state.weekLabel, timeUntilClose = state.timeUntilClose, onIntent = onIntent, renaming = state.renamingColumnIds, renameFailures = state.renameFailedColumnIds, deleting = state.deletingColumnIds, deleteFailures = state.deleteFailedColumnIds, moving = state.movingColumnIds, moveFailures = state.moveFailedColumnIds, movingCards = state.movingCardIds, cardMoveFailures = state.moveFailedCardIds, hideCompleted = state.hideCompleted, filterBusy = state.filterBusy, filterError = state.filterError, selectedCardId = selectedCard?.id, boardFocus = boardFocus, undoNotice = undoNotice, onEditDeadline = { id -> deadlineRequestCardId = id; commentRequestCardId = null; onIntent(BoardIntent.OpenCard(id)) }, onComment = { id -> commentRequestCardId = id; deadlineRequestCardId = null; onIntent(BoardIntent.OpenCard(id)) }, modifier = Modifier.weight(1f).fillMaxWidth())
                                 }
                             }
                             if (selectedCard != null) {
@@ -197,6 +197,7 @@ internal fun undoShortcut(event: KeyEvent, notice: UndoNoticeItem?, onIntent: (B
 private fun BoardArea(
     board: BoardItem,
     weekLabel: String,
+    timeUntilClose: String,
     onIntent: (BoardIntent) -> Unit,
     renaming: Set<String>,
     renameFailures: Set<String>,
@@ -341,7 +342,8 @@ private fun BoardArea(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.m)) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.m)) {
                 Text(board.projectName, style = typography.screenTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                Text("$weekLabel · ${board.progressLabel}", style = typography.meta, color = colors.textMuted, maxLines = 1)
+                val weekDetails = listOf(weekLabel, board.progressLabel, timeUntilClose).filter { it.isNotEmpty() }.joinToString(" · ")
+                Text(weekDetails, style = typography.meta, color = colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text("Скрыть выполненные", Modifier.background(if (hideCompleted) colors.surfaceSelected else colors.bgBase, AssisterTheme.shapes.item)
                 .border(AssisterSizes.Stroke.hairline, colors.borderStrong, AssisterTheme.shapes.item)

@@ -4,10 +4,13 @@ import app.assister.core.database.dao.BoardDao
 import app.assister.core.database.dao.CardClosingUpdate
 import app.assister.core.database.dao.WeekClosingSnapshot
 import app.assister.core.database.dao.WeekClosingWrite
+import app.assister.core.database.entity.WeekSummaryCardEntity
 import app.assister.core.database.entity.ClosedWeekEntity
 import app.assister.core.database.entity.ClosedWeekProjectEntity
 import app.assister.domain.api.model.week.CloseWeekResult
 import app.assister.domain.api.model.week.PendingWeekSummary
+import app.assister.domain.api.model.week.PendingSummaryProject
+import app.assister.domain.api.model.week.PendingSummaryCard
 import app.assister.domain.api.model.week.ClosingCard
 import app.assister.domain.api.model.week.ClosingColumn
 import app.assister.domain.api.model.week.ClosingProject
@@ -55,9 +58,16 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.plus
+import app.assister.domain.api.model.week.ArchivedWeek
+import app.assister.domain.api.model.week.ArchivedWeekCard
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 
 /**
  * [BoardRepository] на Room. Каждая запись идёт одной транзакцией вместе с операцией
@@ -101,11 +111,30 @@ class RoomBoardRepository(
     override fun observeArchivedProjects(): Flow<List<Project>> =
         dao.observeArchivedProjects().map { projects -> projects.map { it.toProject() } }
 
+    override fun observeArchivedWeeks(projectId: ProjectId): Flow<List<ArchivedWeek>> =
+        combine(dao.observeArchivedWeeks(projectId.value), dao.observeClosedWeekProjects(projectId.value)) { weeks, summaries ->
+            val byDate = summaries.associateBy { it.weekStart }
+            weeks.map { week ->
+                val start = LocalDate.parse(week.weekStart)
+                val summary = byDate[week.weekStart]
+                ArchivedWeek(start, start.plus(DatePeriod(days = 6)), summary?.archived ?: 0, summary?.carried ?: 0, summary?.raised ?: 0)
+            }
+        }
+
+    override fun observeArchivedWeekCards(projectId: ProjectId, weekStart: LocalDate): Flow<List<ArchivedWeekCard>> =
+        dao.observeArchivedWeekCards(projectId.value, weekStart.toString()).map { cards ->
+            cards.map { ArchivedWeekCard(CardId(it.id), it.title, it.description, it.deadline?.let(LocalDate::parse), it.carryCount, it.doneAt?.let(Instant::fromEpochMilliseconds)) }
+        }
+
     override fun observeBoard(projectId: ProjectId): Flow<Board?> =
         combine(
             combine(dao.observeProject(projectId.value), dao.observeColumns(projectId.value), dao.observeCards(projectId.value),
-                checklistDao.observeProjectItems(projectId.value)) { project, columns, cards, checklist ->
-                project?.let { toBoard(it, columns, cards, checklist) }
+                checklistDao.observeProjectItems(projectId.value),
+                combine(dao.observeProjectCardHistory(projectId.value), dao.observeAllColumns()) { ops, all -> ops to all }) { project, columns, cards, checklist, (ops, all) ->
+                project?.let {
+                    val history = CardHistory.build(ops, all.associate { column -> column.id to column.title }, cards.associate { card -> card.id to card.createdAt })
+                    toBoard(it, columns, cards, checklist, history)
+                }
             },
             labelDao.observeLabels(),
             labelDao.observeProjectLinks(projectId.value),
@@ -360,9 +389,20 @@ class RoomBoardRepository(
     override fun observeActiveWeekStart(): Flow<LocalDate?> =
         dao.observeActiveWeekStart(WEEK_TRACKING_START).map { it?.let(LocalDate::parse) }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     override fun observePendingWeekSummary(): Flow<PendingWeekSummary?> =
-        dao.observePendingWeekSummary().map { week ->
-            week?.let { PendingWeekSummary(LocalDate.parse(it.weekStart), it.archivedCount, it.carriedCount, it.raisedCount) }
+        dao.observePendingWeekSummary().flatMapLatest { week ->
+            if (week == null) {
+                flowOf(null)
+            } else {
+                combine(dao.observeSummaryProjects(week.weekStart), dao.observeSummaryCarriedCards(week.weekStart)) { projects, cards ->
+                    PendingWeekSummary(
+                        LocalDate.parse(week.weekStart), week.archivedCount, week.carriedCount, week.raisedCount,
+                        projects.map { PendingSummaryProject(it.projectId, it.projectName, it.projectColor, it.archived, it.carried, it.raised) },
+                        cards.map { PendingSummaryCard(it.cardId, it.title, it.projectName, it.carryCount) },
+                    )
+                }
+            }
         }
 
     override suspend fun dismissWeekSummary(weekStart: LocalDate) {
@@ -411,8 +451,11 @@ class RoomBoardRepository(
         for (project in result.projects) {
             for (card in project.archive) {
                 val before = original.getValue(card.id.value)
-                updates += CardClosingUpdate(before.id, before.columnId, before.sortKey, before.carryCount, week)
+                val column = snapshot.columns.first { it.id == before.columnId }
+                val archiveKey = "${column.sortKey}\u001f${before.sortKey}\u001f${before.id}"
+                updates += CardClosingUpdate(before.id, before.columnId, before.sortKey, before.carryCount, week, archiveKey)
                 set(before.id, "archived_week_start", week)
+                set(before.id, "archived_sort_key", archiveKey)
             }
             for (column in project.columns) {
                 // Поднятые карточки встают после всех ключей колонки: перенесённые сохраняют свои.
@@ -436,11 +479,20 @@ class RoomBoardRepository(
             week = ClosedWeekEntity(week, now, summary.archived, summary.carried, summary.raised, summary.inboxArchived,
                 summary.mostCarried.joinToString(",", "[", "]") { "\"${it.value}\"" }),
             projects = summary.byProject.map { ClosedWeekProjectEntity(week, it.projectId.value, it.archived, it.carried, it.raised) },
+            summaryCards = summary.mostCarried.mapIndexed { index, id ->
+                val before = original.getValue(id.value)
+                val project = snapshot.projects.first { project ->
+                    snapshot.columns.any { it.id == before.columnId && it.projectId == project.id }
+                }
+                val carried = result.projects.flatMap { it.columns }.flatMap { it.cards }.first { it.id == id }
+                WeekSummaryCardEntity(week, id.value, before.title, project.name, carried.carryCount, index)
+            },
         )
         return write to summary
     }
 
-    private fun toBoard(project: ProjectEntity, columns: List<ColumnEntity>, cards: List<CardEntity>, checklist: List<ChecklistItemEntity>): Board {
+    private fun toBoard(project: ProjectEntity, columns: List<ColumnEntity>, cards: List<CardEntity>, checklist: List<ChecklistItemEntity>,
+        history: Map<String, List<app.assister.domain.api.model.CardHistoryEvent>>): Board {
         val cardsByColumn = cards.groupBy { it.columnId }
         val itemsByCard = checklist.groupBy { it.cardId }
         return Board(
@@ -451,7 +503,8 @@ class RoomBoardRepository(
                     title = column.title,
                     kind = column.kind.toColumnKind(),
                     cards = cardsByColumn[column.id].orEmpty().map { Card(CardId(it.id), it.title, it.isDone, it.deadline?.let(LocalDate::parse), it.description,
-                        itemsByCard[it.id].orEmpty().map { item -> ChecklistItem(ChecklistItemId(item.id), item.title, item.isDone) }) },
+                        itemsByCard[it.id].orEmpty().map { item -> ChecklistItem(ChecklistItemId(item.id), item.title, item.isDone) },
+                        history = history[it.id].orEmpty()) },
                 )
             },
         )

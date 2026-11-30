@@ -33,7 +33,6 @@ import app.assister.domain.api.model.ColumnId
 import app.assister.domain.api.model.Board
 import app.assister.domain.api.model.Project
 import app.assister.domain.api.model.ProjectId
-import app.assister.domain.api.model.WeekPeriod
 import app.assister.domain.api.usecase.ArchiveProjectUseCase
 import app.assister.domain.api.usecase.ObserveHideCompletedUseCase
 import app.assister.domain.api.usecase.SetHideCompletedUseCase
@@ -45,7 +44,8 @@ import app.assister.domain.api.usecase.AddCardUseCase
 import app.assister.domain.api.usecase.AddColumnUseCase
 import app.assister.domain.api.usecase.CreateProjectUseCase
 import app.assister.domain.api.usecase.DismissWeekSummaryUseCase
-import app.assister.domain.api.usecase.ObserveBoardWeekUseCase
+import app.assister.domain.api.usecase.ObserveCurrentWeekUseCase
+import app.assister.domain.api.model.CurrentWeekState
 import app.assister.domain.api.usecase.ObservePendingWeekSummaryUseCase
 import app.assister.domain.api.model.week.PendingWeekSummary
 import app.assister.domain.api.usecase.ObserveBoardUseCase
@@ -84,7 +84,7 @@ class BoardStoreFactory(
     private val deleteChecklistItem: DeleteChecklistItemUseCase,
     private val setCardDescription: SetCardDescriptionUseCase,
     private val dispatchers: AppDispatchers,
-    private val observeBoardWeek: ObserveBoardWeekUseCase,
+    private val observeCurrentWeek: ObserveCurrentWeekUseCase,
     private val observePendingWeekSummary: ObservePendingWeekSummaryUseCase,
     private val dismissWeekSummary: DismissWeekSummaryUseCase,
     private val observeProjects: ObserveProjectsUseCase,
@@ -151,7 +151,7 @@ class BoardStoreFactory(
         data class DeadlineStarted(val id: CardId) : Message
         data class DeadlineFinished(val id: CardId, val success: Boolean) : Message
 
-        data class WeekLoaded(val week: WeekPeriod) : Message
+        data class WeekLoaded(val week: CurrentWeekState) : Message
         data class WeekSummaryLoaded(val summary: PendingWeekSummary?) : Message
         data object WeekSummaryDismissStarted : Message
         data class WeekSummaryDismissFailed(val weekStart: LocalDate) : Message
@@ -419,7 +419,7 @@ class BoardStoreFactory(
 
         private fun start() {
             scope.launch {
-                observeBoardWeek().retryWhen { _, _ ->
+                observeCurrentWeek().retryWhen { _, _ ->
                     delay(30_000)
                     true
                 }.collect { dispatch(Message.WeekLoaded(it)) }
@@ -528,7 +528,7 @@ class BoardStoreFactory(
                 is Message.DeadlineStarted -> copy(savingDeadlines = savingDeadlines + msg.id, deadlineFailures = deadlineFailures - msg.id)
                 is Message.DeadlineFinished -> copy(savingDeadlines = savingDeadlines - msg.id,
                     deadlineFailures = if (msg.success) deadlineFailures - msg.id else deadlineFailures + msg.id)
-                is Message.WeekLoaded -> copy(week = msg.week)
+                is Message.WeekLoaded -> copy(week = msg.week.period, timeUntilClose = msg.week.timeUntilClose)
                 is Message.WeekSummaryLoaded -> if (weekSummary?.weekStart == msg.summary?.weekStart) {
                     copy(weekSummary = msg.summary)
                 } else {

@@ -49,6 +49,7 @@ class BoardScreenRenderTest {
 
     private fun sampleState() = BoardUiState.Content(
         weekLabel = "W48 · 23–29.11",
+        timeUntilClose = "закрытие через 1д 6ч",
         projects = persistentListOf(
             ProjectItem("android", "Android", isSelected = true),
             ProjectItem("assister", "Assister", isSelected = false),

@@ -63,6 +63,7 @@ data class CardEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "deleted_at") val deletedAt: Long?,
+    @ColumnInfo(name = "archived_sort_key") val archivedSortKey: String? = null,
 )
 
 /** Независимый пункт чек-листа; порядок хранится отдельно от карточки. */
@@ -160,6 +161,17 @@ data class ClosedWeekProjectEntity(
     val archived: Int,
     val carried: Int,
     val raised: Int,
+)
+
+/** Снимок карточек сводки на момент закрытия недели. */
+@Entity(tableName = "week_summary_cards", primaryKeys = ["week_start", "card_id"])
+data class WeekSummaryCardEntity(
+    @ColumnInfo(name = "week_start") val weekStart: String,
+    @ColumnInfo(name = "card_id") val cardId: String,
+    val title: String,
+    @ColumnInfo(name = "project_name") val projectName: String,
+    @ColumnInfo(name = "carry_count") val carryCount: Int,
+    val position: Int,
 )
 
 /**

@@ -32,7 +32,7 @@ import org.jetbrains.skia.EncodedImageFormat
 class CardCommentsUiTest {
     private fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
     @Test fun shortcutFocusValidationRetryAndCount() {
-        var card by mutableStateOf(CardDetailsItem("a", "Задача", "Проект", "Текущая", false, "one"))
+        var card by mutableStateOf(CardDetailsItem("a", "Задача", "Проект", "Текущая", false, "one", timeline = persistentListOf(app.assister.board.api.CardTimelineItem("e", "Создана", "Вы", "28.11.2026 09:00", false))))
         var open by mutableStateOf(false)
         var fail = true
         val intents = mutableListOf<BoardIntent>()
@@ -47,6 +47,7 @@ class CardCommentsUiTest {
                         BoardIntent.CloseCard -> open = false
                         is BoardIntent.AddCardComment -> if (fail) card = card.copy(commentError = true) else card = card.copy(
                             comments = (card.comments + CardCommentItem("id", intent.text, "Вы", "29.11.2026 12:00")).toPersistentList(),
+                            timeline = (card.timeline + app.assister.board.api.CardTimelineItem("id", intent.text, "Вы", "29.11.2026 12:00", true)).toPersistentList(),
                             commentError = false, commentVersion = card.commentVersion + 1)
                         else -> Unit
                     }
@@ -70,7 +71,7 @@ class CardCommentsUiTest {
             val button = all().first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Отправить комментарий") == true && it.config.getOrNull(SemanticsActions.OnClick) != null }
             requireNotNull(button.config[SemanticsActions.OnClick].action)(); repeat(5) { scene.render() }
             assertEquals("", field().config[SemanticsProperties.EditableText].text)
-            assertTrue(has("КОММЕНТАРИИ 1")); assertTrue(has("1 комм")); assertTrue(has("Вы · 29.11.2026 12:00"))
+            assertTrue(has("ЖУРНАЛ")); assertTrue(has("1 комм")); assertTrue(has("Вы · 29.11.2026 12:00"))
             val dir = File(requireNotNull(System.getProperty("assister.renderDir"))).apply { mkdirs() }
             File(dir, "card-comments.png").writeBytes(requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG)).bytes)
             key(Key.Escape); key(Key.C)

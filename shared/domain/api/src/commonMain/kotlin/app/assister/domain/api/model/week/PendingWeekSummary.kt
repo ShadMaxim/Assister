@@ -8,4 +8,22 @@ data class PendingWeekSummary(
     val archived: Int,
     val carried: Int,
     val raised: Int,
+    val projects: List<PendingSummaryProject> = emptyList(),
+    val mostCarried: List<PendingSummaryCard> = emptyList(),
+)
+
+data class PendingSummaryProject(
+    val id: String,
+    val name: String,
+    val color: String,
+    val archived: Int,
+    val carried: Int,
+    val raised: Int,
+)
+
+data class PendingSummaryCard(
+    val id: String,
+    val title: String,
+    val projectName: String,
+    val carryCount: Int,
 )

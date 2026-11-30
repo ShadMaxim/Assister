@@ -6,6 +6,7 @@ import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.Query
 import androidx.room3.Transaction
+import app.assister.core.database.entity.WeekSummaryCardEntity
 import app.assister.core.database.entity.CardEntity
 import app.assister.core.database.entity.ClosedWeekEntity
 import app.assister.core.database.entity.ClosedWeekProjectEntity
@@ -41,6 +42,18 @@ abstract class BoardDao {
             "AND cards.archived_week_start IS NULL ORDER BY cards.sort_key, cards.id",
     )
     abstract fun observeCards(projectId: String): Flow<List<CardEntity>>
+
+    /** Операции карточек доски проекта и закрытия недель — источник хронологии карточки (C09). */
+    @Query(
+        "SELECT * FROM operations WHERE entity_type = 'week' OR (entity_type = 'card' AND entity_id IN (SELECT cards.id FROM cards " +
+            "JOIN board_columns ON board_columns.id = cards.column_id WHERE board_columns.project_id = :projectId " +
+            "AND cards.deleted_at IS NULL AND cards.archived_week_start IS NULL)) ORDER BY created_at, id",
+    )
+    abstract fun observeProjectCardHistory(projectId: String): Flow<List<OperationEntity>>
+
+    /** Все колонки, включая удалённые: названия для хронологии. */
+    @Query("SELECT * FROM board_columns")
+    abstract fun observeAllColumns(): Flow<List<ColumnEntity>>
 
     @Query("SELECT sort_key FROM projects ORDER BY sort_key DESC LIMIT 1")
     abstract suspend fun lastProjectSortKey(): String?
@@ -445,6 +458,40 @@ abstract class BoardDao {
     @Insert
     abstract suspend fun putMeta(meta: MetaEntity)
 
+    @Query("""
+        SELECT DISTINCT closed_weeks.* FROM closed_weeks
+        JOIN cards ON cards.archived_week_start = closed_weeks.week_start
+        JOIN board_columns ON board_columns.id = cards.column_id
+        JOIN projects ON projects.id = board_columns.project_id
+        WHERE projects.id = :projectId AND projects.deleted_at IS NULL AND cards.deleted_at IS NULL
+        ORDER BY closed_weeks.week_start DESC
+    """)
+    abstract fun observeArchivedWeeks(projectId: String): Flow<List<ClosedWeekEntity>>
+
+    @Query("""
+        SELECT cards.* FROM cards
+        JOIN board_columns ON board_columns.id = cards.column_id
+        JOIN projects ON projects.id = board_columns.project_id
+        WHERE projects.id = :projectId AND projects.deleted_at IS NULL
+          AND cards.deleted_at IS NULL AND cards.archived_week_start = :weekStart
+        ORDER BY cards.archived_sort_key, cards.id
+    """)
+    abstract fun observeArchivedWeekCards(projectId: String, weekStart: String): Flow<List<CardEntity>>
+
+    @Query("SELECT * FROM closed_week_projects WHERE project_id = :projectId")
+    abstract fun observeClosedWeekProjects(projectId: String): Flow<List<ClosedWeekProjectEntity>>
+
+    @Query("""
+        SELECT p.id AS projectId, p.name AS projectName, p.color AS projectColor,
+               totals.archived AS archived, totals.carried AS carried, totals.raised AS raised
+        FROM closed_week_projects AS totals JOIN projects AS p ON p.id = totals.project_id
+        WHERE totals.week_start = :weekStart ORDER BY p.sort_key, p.id
+    """)
+    abstract fun observeSummaryProjects(weekStart: String): Flow<List<WeekSummaryProjectRow>>
+
+    @Query("SELECT * FROM week_summary_cards WHERE week_start = :weekStart ORDER BY position")
+    abstract fun observeSummaryCarriedCards(weekStart: String): Flow<List<WeekSummaryCardEntity>>
+
     @Query("SELECT * FROM closed_weeks WHERE week_start = :weekStart")
     abstract suspend fun closedWeek(weekStart: String): ClosedWeekEntity?
 
@@ -497,12 +544,13 @@ abstract class BoardDao {
     @Query("SELECT column_id AS columnId, MAX(sort_key) AS sortKey FROM cards GROUP BY column_id")
     protected abstract suspend fun lastSortKeys(): List<ColumnSortKey>
 
-    @Query("UPDATE cards SET column_id = :columnId, sort_key = :sortKey, carry_count = :carryCount, archived_week_start = :archivedWeekStart, updated_at = :now WHERE id = :cardId AND deleted_at IS NULL AND archived_week_start IS NULL")
-    protected abstract suspend fun applyClosing(cardId: String, columnId: String, sortKey: String, carryCount: Int, archivedWeekStart: String?, now: Long): Int
+    @Query("UPDATE cards SET column_id = :columnId, sort_key = :sortKey, carry_count = :carryCount, archived_week_start = :archivedWeekStart, archived_sort_key = :archivedSortKey, updated_at = :now WHERE id = :cardId AND deleted_at IS NULL AND archived_week_start IS NULL")
+    protected abstract suspend fun applyClosing(cardId: String, columnId: String, sortKey: String, carryCount: Int, archivedWeekStart: String?, archivedSortKey: String?, now: Long): Int
 
     @Insert protected abstract suspend fun insertClosedWeek(week: ClosedWeekEntity)
 
     @Insert protected abstract suspend fun insertClosedWeekProjects(projects: List<ClosedWeekProjectEntity>)
+    @Insert protected abstract suspend fun insertWeekSummaryCards(cards: List<WeekSummaryCardEntity>)
 
     /**
      * Проверка периода, чтение доски и запись результата — одной транзакцией: повторный или
@@ -516,15 +564,26 @@ abstract class BoardDao {
         val write = plan(snapshot)
         for (card in write.cards) {
             invalidateAllUndo(card.cardId, now)
-            check(applyClosing(card.cardId, card.columnId, card.sortKey, card.carryCount, card.archivedWeekStart, now) == 1)
+            check(applyClosing(card.cardId, card.columnId, card.sortKey, card.carryCount, card.archivedWeekStart, card.archivedSortKey, now) == 1)
         }
         insertOperations(write.operations)
         // У недель, закрытых до появления сводки, остаётся прежний статус.
         enableWeekSummaries()
         insertClosedWeek(write.week)
         if (write.projects.isNotEmpty()) insertClosedWeekProjects(write.projects)
+        if (write.summaryCards.isNotEmpty()) insertWeekSummaryCards(write.summaryCards)
         return write
     }
 }
 
 class ColumnSortKey(val columnId: String, val sortKey: String)
+
+
+data class WeekSummaryProjectRow(
+    val projectId: String,
+    val projectName: String,
+    val projectColor: String,
+    val archived: Int,
+    val carried: Int,
+    val raised: Int,
+)

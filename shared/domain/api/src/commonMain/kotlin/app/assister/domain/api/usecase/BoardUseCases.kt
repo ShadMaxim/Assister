@@ -114,6 +114,14 @@ interface SetCardDoneUseCase {
     suspend operator fun invoke(cardId: CardId, isDone: Boolean): Boolean
 }
 
+fun interface ObserveArchivedWeeksUseCase {
+    operator fun invoke(projectId: ProjectId): Flow<List<app.assister.domain.api.model.week.ArchivedWeek>>
+}
+
+fun interface ObserveArchivedWeekCardsUseCase {
+    operator fun invoke(projectId: ProjectId, weekStart: LocalDate): Flow<List<app.assister.domain.api.model.week.ArchivedWeekCard>>
+}
+
 /** Текущая плановая неделя в часовом поясе аккаунта. */
 interface GetCurrentWeekUseCase {
     operator fun invoke(): WeekPeriod

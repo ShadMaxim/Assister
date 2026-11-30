@@ -29,7 +29,8 @@ import app.assister.domain.api.usecase.AddCardUseCase
 import app.assister.domain.api.usecase.AddColumnUseCase
 import app.assister.domain.api.usecase.CreateProjectUseCase
 import app.assister.domain.api.usecase.DismissWeekSummaryUseCase
-import app.assister.domain.api.usecase.ObserveBoardWeekUseCase
+import app.assister.domain.api.usecase.ObserveCurrentWeekUseCase
+import app.assister.domain.api.model.CurrentWeekState
 import app.assister.domain.api.usecase.ObservePendingWeekSummaryUseCase
 import app.assister.domain.api.usecase.ObserveBoardUseCase
 import app.assister.domain.api.usecase.ObserveProjectsUseCase
@@ -82,6 +83,7 @@ class BoardStoreTest {
     private var deleteHandler: (suspend (ColumnId) -> Boolean)? = null
     private var renameHandler: (suspend (ColumnId, String) -> Boolean)? = null
     private var creationGate: CompletableDeferred<Unit>? = null
+    private var weekSource: Flow<CurrentWeekState>? = null
     private val latestUndo = MutableStateFlow<UndoAction?>(null)
     private var undoHandler: (suspend (Long) -> UndoResult)? = null
 
@@ -93,6 +95,35 @@ class BoardStoreTest {
     @AfterTest
     fun tearDown() {
         isAssertOnMainThreadEnabled = true
+    }
+
+    @Test
+    fun weekIndicatorUpdatesAcrossBoundaryAndFormatsRemainingTime() {
+        val before = WeekPeriod(
+            53, LocalDate(2026, 12, 28), LocalDate(2027, 1, 3),
+            Instant.parse("2027-01-03T21:00:00Z"),
+        )
+        val after = WeekPeriod(
+            1, LocalDate(2027, 1, 4), LocalDate(2027, 1, 10),
+            Instant.parse("2027-01-10T21:00:00Z"),
+        )
+        val source = MutableStateFlow(CurrentWeekState(before, kotlin.time.Duration.parse("1d 6h")))
+        weekSource = source
+        val store = createStore()
+        fun content() = assertIs<BoardUiState.Content>(mapper.map(store.state))
+        try {
+            assertEquals("W53 · 28.12–03.01", content().weekLabel)
+            assertEquals("закрытие через 1д 6ч", content().timeUntilClose)
+            source.value = CurrentWeekState(before, kotlin.time.Duration.parse("10s"))
+            assertEquals("закрытие через 1м", content().timeUntilClose)
+            source.value = CurrentWeekState(before, kotlin.time.Duration.ZERO)
+            assertEquals("закрытие недели", content().timeUntilClose)
+            source.value = CurrentWeekState(after, kotlin.time.Duration.parse("7d"))
+            assertEquals("W1 · 4–10.01", content().weekLabel)
+            assertEquals("закрытие через 7д 0ч", content().timeUntilClose)
+        } finally {
+            store.dispose()
+        }
     }
 
     @Test
@@ -237,7 +268,10 @@ class BoardStoreTest {
     fun commentCountTimeZoneAndRetryAreMapped() {
         repository.boards.update { boards -> boards.map { board -> board.copy(columns = board.columns.map { col ->
             col.copy(cards = col.cards.map { card -> if (card.id.value == "c2") card.copy(comments = listOf(
-                app.assister.domain.api.model.CardComment(app.assister.domain.api.model.CardCommentId("comment"), "Текст", "local", Instant.parse("2026-11-29T21:05:00Z")))) else card })
+                app.assister.domain.api.model.CardComment(app.assister.domain.api.model.CardCommentId("comment"), "Текст", "local", Instant.parse("2026-11-29T21:05:00Z"))), history = listOf(
+                app.assister.domain.api.model.CardHistoryEvent("h1", Instant.parse("2026-11-29T21:05:00Z"), app.assister.domain.api.model.CardHistoryKind.Done),
+                app.assister.domain.api.model.CardHistoryEvent("h0", Instant.parse("2026-11-23T00:00:00Z"), app.assister.domain.api.model.CardHistoryKind.Carried, isSystem = true, carryCount = 2),
+                app.assister.domain.api.model.CardHistoryEvent("h2", Instant.parse("2026-11-29T22:00:00Z"), app.assister.domain.api.model.CardHistoryKind.Archived, isSystem = true, weekStart = kotlinx.datetime.LocalDate(2026, 11, 23)))) else card })
         }) } }
         var attempts = 0
         addCommentHandler = { _, _ -> ++attempts > 1 }
@@ -247,6 +281,9 @@ class BoardStoreTest {
         assertEquals(1, content().board!!.columns.first().cards.last().commentCount)
         assertEquals("Вы", content().selectedCard!!.comments.single().author)
         assertEquals("30.11.2026 00:05", content().selectedCard!!.comments.single().date)
+        assertEquals(listOf("Система · Перенесена на следующую неделю (×2)", "Вы · Выполнено", "Вы · Текст", "Система · В архиве недели 23–29.11"),
+            content().selectedCard!!.timeline.map { "${it.source} · ${it.text}" })
+        assertEquals("23.11.2026 03:00", content().selectedCard!!.timeline.first().date)
         store.accept(BoardStore.Intent.AddCardComment(CardId("c2"), "   "))
         assertEquals(0, attempts)
         store.accept(BoardStore.Intent.AddCardComment(CardId("c2"), "Текст"))
@@ -374,6 +411,7 @@ class BoardStoreTest {
             listOf(Card(CardId("a"), "Открыта", false), Card(CardId("b"), "Готова", true)))
         val content = assertIs<BoardUiState.Content>(mapper.map(store.state.copy(board = original.copy(columns = listOf(current, custom)))))
         val columns = requireNotNull(content.board).columns
+        assertEquals("0/0", content.board?.progressLabel)
         assertEquals(listOf("0/0", "2"), columns.map { it.counter })
         assertEquals(0f, columns.first().progress)
         assertEquals(null, columns.last().progress)
@@ -671,13 +709,16 @@ class BoardStoreTest {
         dispatchers = TestDispatchers(dispatcher),
         observePendingWeekSummary = ObservePendingWeekSummaryUseCase { flowOf(null) },
         dismissWeekSummary = DismissWeekSummaryUseCase {},
-        observeBoardWeek = ObserveBoardWeekUseCase {
-            flowOf(
-                WeekPeriod(
-                    number = 48,
-                    start = LocalDate(2026, 11, 23),
-                    end = LocalDate(2026, 11, 29),
-                    closesAt = Instant.parse("2026-11-29T21:00:00Z"),
+        observeCurrentWeek = ObserveCurrentWeekUseCase {
+            weekSource ?: flowOf(
+                CurrentWeekState(
+                    WeekPeriod(
+                        number = 48,
+                        start = LocalDate(2026, 11, 23),
+                        end = LocalDate(2026, 11, 29),
+                        closesAt = Instant.parse("2026-11-29T21:00:00Z"),
+                    ),
+                    kotlin.time.Duration.parse("10s"),
                 )
             )
         },

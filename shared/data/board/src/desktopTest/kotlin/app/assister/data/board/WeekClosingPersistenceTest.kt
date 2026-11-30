@@ -11,6 +11,8 @@ import app.assister.core.database.Migration5To6
 import app.assister.core.database.Migration6To7
 import app.assister.core.database.Migration7To8
 import app.assister.core.database.Migration8To9
+import app.assister.core.database.Migration9To10
+import app.assister.core.database.Migration10To11
 import app.assister.core.database.entity.ClosedWeekProjectEntity
 import app.assister.domain.api.model.Board
 import app.assister.domain.api.model.ProjectId
@@ -50,7 +52,7 @@ class WeekClosingPersistenceTest {
     private class MutableClock(var instant: Instant) : Clock { override fun now() = instant }
 
     private fun open(path: String) = Room.databaseBuilder<AssisterDatabase>(name = path)
-        .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8, Migration8To9)
+        .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8, Migration8To9, Migration9To10, Migration10To11)
         .setDriver(BundledSQLiteDriver()).build()
 
     private fun repo(db: AssisterDatabase, clock: Clock) =
@@ -136,6 +138,73 @@ class WeekClosingPersistenceTest {
             assertEquals("[\"${before.getValue("A").id.value}\",\"${x.value}\"]", assertNotNull(dao.closedWeek("2026-11-30")).mostCarried)
             db.close()
         } finally { dir.toFile().deleteRecursively() }
+    }
+
+    @Test fun migrationPreservesPreviouslyArchivedCardsAndTheirAvailableOrder() = runTest {
+        val dir = Files.createTempDirectory("assister-archive-migration")
+        val path = dir.resolve("db").toString()
+        try {
+            val clock = MutableClock(Instant.parse("2026-11-27T12:00:00Z"))
+            var db = open(path)
+            val project = repo(db, clock).seed()
+            clock.instant = Instant.parse("2026-11-30T00:00:00Z")
+            useCase(repo(db, clock), clock)(week1)
+            db.close()
+            DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
+                connection.createStatement().use { sql ->
+                    sql.execute("DROP TABLE week_summary_cards")
+                    sql.execute("ALTER TABLE cards DROP COLUMN archived_sort_key")
+                    sql.execute("PRAGMA user_version = 9")
+                }
+            }
+            db = open(path)
+            try {
+                val archived = repo(db, clock).observeArchivedWeekCards(project, week1).first()
+                assertEquals(listOf("B", "LD"), archived.map { it.title })
+                assertEquals(2, repo(db, clock).observeArchivedWeeks(project).first().single().archived)
+            } finally {
+                db.close()
+            }
+            DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
+                connection.createStatement().use { sql ->
+                    sql.execute("UPDATE cards SET deleted_at = 1 WHERE archived_week_start = '2026-11-23'")
+                }
+            }
+            db = open(path)
+            try {
+                assertEquals(emptyList(), repo(db, clock).observeArchivedWeeks(project).first())
+                assertEquals(emptyList(), repo(db, clock).observeArchivedWeekCards(project, week1).first())
+            } finally {
+                db.close()
+            }
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test fun archivedWeeksExposeProjectCardsAndSurviveProjectArchival() = runTest {
+        val clock = MutableClock(Instant.parse("2026-11-27T12:00:00Z"))
+        val db = inMemoryDatabase()
+        try {
+            val repo = repo(db, clock)
+            val project = repo.seed()
+            val emptyProject = repo.createProject("Пустой")
+            assertEquals(emptyList(), repo.observeArchivedWeeks(project).first())
+            clock.instant = Instant.parse("2026-11-30T00:00:00Z")
+            useCase(repo, clock)(week1)
+            val week = repo.observeArchivedWeeks(project).first().single()
+            assertEquals(week1, week.start)
+            assertEquals(LocalDate(2026, 11, 29), week.end)
+            assertEquals(listOf(2, 1, 2), listOf(week.archived, week.carried, week.raised))
+            val cards = repo.observeArchivedWeekCards(project, week1).first()
+            assertEquals(setOf("B", "LD"), cards.map { it.title }.toSet())
+            assertEquals(emptyList(), repo.observeArchivedWeeks(emptyProject).first())
+            repo.archiveProject(project)
+            assertEquals(week, repo.observeArchivedWeeks(project).first().single())
+            assertEquals(cards, repo.observeArchivedWeekCards(project, week1).first())
+        } finally {
+            db.close()
+        }
     }
 
     @Test fun repeatedAndParallelCallsCloseOnce() = runTest {

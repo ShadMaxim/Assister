@@ -3,9 +3,15 @@ package app.assister.board.impl.mapper
 import app.assister.board.api.CardDetailsItem
 import app.assister.board.api.UndoNoticeItem
 import app.assister.board.api.WeekSummaryItem
+import app.assister.board.api.WeekSummaryProjectItem
+import app.assister.board.api.WeekSummaryCardItem
 import app.assister.domain.api.model.UndoKind
 import app.assister.board.api.ChecklistEntry
 import app.assister.board.api.CardCommentItem
+import app.assister.board.api.CardTimelineItem
+import app.assister.domain.api.model.Card
+import app.assister.domain.api.model.CardHistoryEvent
+import app.assister.domain.api.model.CardHistoryKind
 import app.assister.core.time.AccountTimeZoneProvider
 import kotlinx.datetime.toLocalDateTime
 import app.assister.board.api.CardLinkEntry
@@ -55,9 +61,14 @@ class BoardUiStateMapper(private val timeZoneProvider: AccountTimeZoneProvider) 
                     raised = summary.raised,
                     dismissing = state.dismissingWeekSummary,
                     dismissFailed = state.weekSummaryDismissFailed,
+                    projects = summary.projects.map {
+                        WeekSummaryProjectItem(it.name, ProjectColor.entries.firstOrNull { color -> color.name.equals(it.color, ignoreCase = true) } ?: ProjectColor.Green, it.archived, it.carried, it.raised)
+                    }.toImmutableList(),
+                    mostCarried = summary.mostCarried.map { WeekSummaryCardItem(it.title, it.projectName, it.carryCount) }.toImmutableList(),
                 )
             },
             weekLabel = state.week?.let(::weekLabel) ?: "",
+            timeUntilClose = state.timeUntilClose?.let(::timeUntilClose) ?: "",
             projects = projects.map { project ->
                 ProjectItem(
                     id = project.id.value,
@@ -107,11 +118,36 @@ class BoardUiStateMapper(private val timeZoneProvider: AccountTimeZoneProvider) 
                                     "${local.day.twoDigits()}.${local.month.number.twoDigits()}.${local.year} ${local.hour.twoDigits()}:${local.minute.twoDigits()}")
                             }.toImmutableList(), card.id in state.addingComments, card.id in state.commentFailures, state.commentVersions[card.id] ?: 0,
                             card.id in state.savingStatuses, card.id in state.statusFailures,
-                            card.id in state.deletingCards, card.id in state.cardDeleteFailures)
+                            card.id in state.deletingCards, card.id in state.cardDeleteFailures,
+                            timeline(card))
                     }
                 }
             },
         )
+    }
+
+    private fun dateTime(instant: kotlin.time.Instant): String {
+        val local = instant.toLocalDateTime(timeZoneProvider.current())
+        return "${local.day.twoDigits()}.${local.month.number.twoDigits()}.${local.year} ${local.hour.twoDigits()}:${local.minute.twoDigits()}"
+    }
+
+    private fun timeline(card: Card): kotlinx.collections.immutable.ImmutableList<CardTimelineItem> {
+        val events = card.history.map { it.at to CardTimelineItem(it.id, historyText(it), if (it.isSystem) "Система" else "Вы", dateTime(it.at), false) }
+        val comments = card.comments.map { it.createdAt to CardTimelineItem(it.id.value, it.text, if (it.authorId == "local") "Вы" else it.authorId, dateTime(it.createdAt), true) }
+        // Устойчивый порядок: по времени, при равенстве события раньше комментариев, затем по исходному порядку.
+        return (events + comments).sortedWith(compareBy({ it.first }, { it.second.isComment })).map { it.second }.toImmutableList()
+    }
+
+    private fun historyText(event: CardHistoryEvent): String = when (event.kind) {
+        CardHistoryKind.Created -> "Создана"
+        CardHistoryKind.Done -> "Выполнено"
+        CardHistoryKind.Reopened -> "Снова в работе"
+        CardHistoryKind.Moved -> "Перемещена в «${event.columnTitle ?: "удалённую колонку"}»"
+        CardHistoryKind.Raised -> "Поднята в «${event.columnTitle ?: "удалённую колонку"}»"
+        CardHistoryKind.Carried -> "Перенесена на следующую неделю" + (event.carryCount?.let { " (×$it)" } ?: "")
+        CardHistoryKind.Archived -> "В архиве недели " + (event.weekStart?.let { dateRange(it, it.plus(DatePeriod(days = 6))) } ?: "")
+        CardHistoryKind.Returned -> "Возвращена из архива"
+        CardHistoryKind.Restored -> "Восстановлена"
     }
 
     private fun boardItem(board: Board, hideCompleted: Boolean, today: LocalDate?, savingStatuses: Set<app.assister.domain.api.model.CardId>, statusFailures: Set<app.assister.domain.api.model.CardId>): BoardItem {
@@ -151,6 +187,19 @@ class BoardUiStateMapper(private val timeZoneProvider: AccountTimeZoneProvider) 
             "${start.day.twoDigits()}.${start.month.number.twoDigits()}–${end.day.twoDigits()}.${end.month.number.twoDigits()}"
         }
         return "W${week.number} · $range"
+    }
+
+    private fun timeUntilClose(duration: kotlin.time.Duration): String {
+        if (duration <= kotlin.time.Duration.ZERO) return "закрытие недели"
+        val minutes = (duration.inWholeMilliseconds + 59_999) / 60_000
+        val days = minutes / (24 * 60)
+        val hours = (minutes / 60) % 24
+        val remainingMinutes = minutes % 60
+        return when {
+            days > 0 -> "закрытие через ${days}д ${hours}ч"
+            hours > 0 -> "закрытие через ${hours}ч ${remainingMinutes}м"
+            else -> "закрытие через ${minutes}м"
+        }
     }
 
     private fun dateRange(start: LocalDate, end: LocalDate): String =

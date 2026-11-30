@@ -1,0 +1,90 @@
+package app.assister.root.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import app.assister.core.ui.theme.AssisterSizes
+import app.assister.core.ui.theme.AssisterSpacing
+import app.assister.core.ui.theme.AssisterTheme
+import app.assister.root.api.WeekArchiveComponent
+import app.assister.root.api.WeekArchiveState
+
+@Composable
+internal fun WeekArchiveContent(component: WeekArchiveComponent, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val state by component.uiState.collectAsState()
+    WeekArchiveScreen(state, component::selectWeek, onBack, modifier)
+}
+
+@Composable
+internal fun WeekArchiveScreen(
+    state: WeekArchiveState,
+    onSelect: (String) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = AssisterTheme.colors
+    val type = AssisterTheme.typography
+    Row(modifier.background(colors.bgBase)) {
+        Column(
+            Modifier.width(AssisterSizes.Desktop.sidebar).fillMaxHeight()
+                .background(colors.surfaceSidebar).verticalScroll(rememberScrollState()).padding(AssisterSpacing.m),
+            verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s),
+        ) {
+            Text("Архив · ${state.projectName}", style = type.bodyStrong, color = colors.textPrimary)
+            Text("← Доска", Modifier.clickable(onClick = onBack).padding(AssisterSpacing.s), style = type.body, color = colors.textSecondary)
+            state.weeks.forEach { week ->
+                Column(
+                    Modifier.fillMaxWidth()
+                        .background(if (week.start == state.selectedWeek) colors.surfaceSelected else colors.surfaceSidebar, AssisterTheme.shapes.item)
+                        .clickable { onSelect(week.start) }.padding(AssisterSpacing.s),
+                ) {
+                    Text(week.dates, style = type.bodyStrong, color = colors.textPrimary)
+                    Text("✓${week.archived} · ↻${week.carried} · ↑${week.raised}", style = type.meta, color = colors.textMuted)
+                }
+            }
+        }
+        Column(
+            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(AssisterSpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(AssisterSpacing.m),
+        ) {
+            when {
+                state.loading -> Text("Загрузка…", style = type.body, color = colors.textMuted)
+                state.error -> Text("Не удалось загрузить архив.", style = type.body, color = colors.danger)
+                state.weeks.isEmpty() -> Text("В архиве проекта пока нет закрытых карточек", style = type.body, color = colors.textMuted)
+                else -> {
+                    val week = state.weeks.firstOrNull { it.start == state.selectedWeek }
+                    if (week == null) {
+                        Text("За выбранную неделю нет архивных карточек", style = type.body, color = colors.textMuted)
+                    } else {
+                        Text(week.dates, style = type.screenTitle, color = colors.textPrimary)
+                        Text("Закрыто ${week.archived} · Перенесено ${week.carried} · Из плана ${week.raised}", style = type.body, color = colors.textSecondary)
+                        state.cards.forEach { card ->
+                            Row(Modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.card)
+                                .border(AssisterSizes.Stroke.hairline, colors.borderDefault, AssisterTheme.shapes.card)
+                                .padding(AssisterSpacing.m)) {
+                                Text(card.title, Modifier.weight(1f), style = type.body, color = colors.textPrimary)
+                                val details = listOfNotNull(card.doneAt?.let { "выполнено $it" }, card.carryCount.takeIf { it > 0 }?.let { "↻$it" }).joinToString(" · ")
+                                Text(details, style = type.meta, color = colors.textMuted)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

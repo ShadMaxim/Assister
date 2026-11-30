@@ -142,6 +142,7 @@ interface BoardStore : Store<Intent, State, Nothing> {
         val descriptionFailures: Set<CardId> = emptySet(),
         val savingDeadlines: Set<CardId> = emptySet(),
         val deadlineFailures: Set<CardId> = emptySet(),
+        val timeUntilClose: kotlin.time.Duration? = null,
     ) {
         companion object {
             val Initial = State(

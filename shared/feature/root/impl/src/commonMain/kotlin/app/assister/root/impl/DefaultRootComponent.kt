@@ -27,6 +27,7 @@ interface DefaultRootComponentFactory : RootComponent.Factory {
 class DefaultRootComponent(
     private val boardComponentFactory: BoardComponent.Factory,
     private val archiveComponentFactory: ArchiveComponent.Factory,
+    private val weekArchiveFactory: app.assister.root.api.WeekArchiveComponent.Factory,
     @Assisted componentContext: ComponentContext,
 ) : RootComponent,
     ComponentContext by componentContext {
@@ -46,14 +47,20 @@ class DefaultRootComponent(
 
     override fun showBoard() { navigation.pop() }
 
+    override fun showWeekArchive(projectId: String, projectName: String, weekStart: String?) {
+        navigation.pushNew(Config.WeekArchive(projectId, projectName, weekStart))
+    }
+
     private fun child(config: Config, componentContext: ComponentContext): Child =
         when (config) {
             Config.Board -> Child.Board(boardComponentFactory(componentContext))
             Config.Archive -> Child.Archive(archiveComponentFactory(componentContext))
+            is Config.WeekArchive -> Child.WeekArchive(weekArchiveFactory.create(componentContext, config.projectId, config.projectName, config.weekStart))
         }
 
     private sealed interface Config {
         data object Board : Config
         data object Archive : Config
+        data class WeekArchive(val projectId: String, val projectName: String, val weekStart: String?) : Config
     }
 }

@@ -3,6 +3,7 @@ package app.assister.data.board
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.assister.core.database.AssisterDatabase
+import app.assister.core.database.Migration10To11
 import app.assister.domain.api.model.ProjectId
 import app.assister.domain.impl.usecase.DefaultCatchUpWeeksUseCase
 import app.assister.domain.impl.usecase.DefaultCloseWeekUseCase
@@ -68,6 +69,15 @@ class WeekCatchUpTest {
         assertEquals(listOf(1, 2, 2), closed.map { it.summary.carried })
         assertEquals(listOf(1, 0, 0), closed.map { it.summary.raised })
         assertEquals(listOf("2026-11-23", "2026-11-30", "2026-12-07"), db.closed().map { it.weekStart })
+        val firstSummary = assertNotNull(repo.observePendingWeekSummary().first())
+        assertEquals(listOf("Проект"), firstSummary.projects.map { it.name })
+        assertEquals(listOf("A" to 1), firstSummary.mostCarried.map { it.title to it.carryCount })
+        repo.dismissWeekSummary(LocalDate.parse("2026-11-23"))
+        val secondSummary = assertNotNull(repo.observePendingWeekSummary().first())
+        assertEquals(listOf("A" to 2), secondSummary.mostCarried.map { it.title to it.carryCount })
+        repo.dismissWeekSummary(LocalDate.parse("2026-11-30"))
+        val thirdSummary = assertNotNull(repo.observePendingWeekSummary().first())
+        assertEquals(listOf("A" to 3), thirdSummary.mostCarried.map { it.title to it.carryCount })
         assertEquals(listOf(0, 0, 0), db.closed().map { it.archivedCount }) // пустые архивы: строки есть, архив их не покажет
         val board = assertNotNull(repo.observeBoard(project).first())
         assertEquals(listOf("A", "N"), board.columns[0].cards.map { it.title })
@@ -218,6 +228,38 @@ class WeekCatchUpTest {
             assertEquals(LocalDate(2026, 11, 30), next.await().period.start)
         } finally {
             db.close()
+        }
+    }
+
+    @Test fun migrationRestoresAvailableDetailsForPendingSummary() = runTest {
+        val dir = Files.createTempDirectory("assister-summary-migration")
+        val path = dir.resolve("db").toString()
+        fun open() = Room.databaseBuilder<AssisterDatabase>(name = path)
+            .addMigrations(Migration10To11).setDriver(BundledSQLiteDriver()).build()
+        val clock = MutableClock(Instant.parse("2026-11-26T12:00:00Z"))
+        try {
+            var db = open()
+            repo(db, clock).seed()
+            catchUp(db, clock)()
+            clock.instant = Instant.parse("2026-11-30T00:00:00Z")
+            catchUp(db, clock)()
+            db.close()
+            DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
+                connection.createStatement().use { sql ->
+                    sql.execute("DROP TABLE week_summary_cards")
+                    sql.execute("PRAGMA user_version = 10")
+                }
+            }
+            db = open()
+            try {
+                val summary = assertNotNull(repo(db, clock).observePendingWeekSummary().first())
+                assertEquals(listOf("Проект"), summary.projects.map { it.name })
+                assertEquals(listOf("A" to 1), summary.mostCarried.map { it.title to it.carryCount })
+            } finally {
+                db.close()
+            }
+        } finally {
+            dir.toFile().deleteRecursively()
         }
     }
 

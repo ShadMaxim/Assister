@@ -1,5 +1,6 @@
 package app.assister.core.database.dao
 
+import app.assister.core.database.entity.WeekSummaryCardEntity
 import app.assister.core.database.entity.CardEntity
 import app.assister.core.database.entity.ClosedWeekEntity
 import app.assister.core.database.entity.ClosedWeekProjectEntity
@@ -23,6 +24,7 @@ data class CardClosingUpdate(
     val sortKey: String,
     val carryCount: Int,
     val archivedWeekStart: String?,
+    val archivedSortKey: String? = null,
 )
 
 /** Всё, что закрытие недели записывает одной транзакцией. */
@@ -31,4 +33,5 @@ class WeekClosingWrite(
     val operations: List<OperationEntity>,
     val week: ClosedWeekEntity,
     val projects: List<ClosedWeekProjectEntity>,
+    val summaryCards: List<WeekSummaryCardEntity>,
 )

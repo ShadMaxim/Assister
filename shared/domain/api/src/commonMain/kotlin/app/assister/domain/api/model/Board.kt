@@ -56,7 +56,21 @@ data class Card(
     val labelIds: List<LabelId> = emptyList(),
     val links: List<CardLink> = emptyList(),
     val comments: List<CardComment> = emptyList(),
+    val history: List<CardHistoryEvent> = emptyList(),
 )
+
+/** Событие хронологии карточки из журнала операций. [isSystem] — событие закрытия недели, иначе действие пользователя. */
+data class CardHistoryEvent(
+    val id: String,
+    val at: Instant,
+    val kind: CardHistoryKind,
+    val isSystem: Boolean = false,
+    val columnTitle: String? = null,
+    val weekStart: LocalDate? = null,
+    val carryCount: Int? = null,
+)
+
+enum class CardHistoryKind { Created, Done, Reopened, Moved, Carried, Raised, Archived, Returned, Restored }
 
 data class CardComment(val id: CardCommentId, val text: String, val authorId: String, val createdAt: Instant)
 

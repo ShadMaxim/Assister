@@ -72,11 +72,25 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
         if (intent is BoardIntent.SelectProject || intent == BoardIntent.OpenProjectDialog) component.showBoard()
         board.onIntent(intent)
     }
-    DesktopShell(state, onBoardIntent, modifier.fillMaxSize(), archiveSelected, component::showArchive) {
+    val activeWeekArchive = (stack.active.instance as? RootComponent.Child.WeekArchive)?.component
+    val selectedProject = (state as? BoardUiState.Content)?.projects?.firstOrNull { it.isSelected }
+    DesktopShell(
+        state, onBoardIntent, modifier.fillMaxSize(), archiveSelected, component::showArchive,
+        onShowWeekArchive = selectedProject?.let { project -> { week -> component.showWeekArchive(project.id, project.name, week) } },
+        onMoveWeek = activeWeekArchive?.let { archive -> { offset -> archive.moveWeek(offset) } },
+        onShowBoard = component::showBoard,
+    ) {
         Children(stack = stack, modifier = Modifier.fillMaxSize()) { child ->
             when (val instance = child.instance) {
-                is RootComponent.Child.Board -> BoardContent(instance.component, Modifier.fillMaxSize())
+                is RootComponent.Child.Board -> Column(Modifier.fillMaxSize()) {
+                    if (selectedProject != null) {
+                        Text("Архив недели", Modifier.clickable { component.showWeekArchive(selectedProject.id, selectedProject.name) }
+                            .padding(AssisterSpacing.s), style = AssisterTheme.typography.body, color = AssisterTheme.colors.textMuted)
+                    }
+                    BoardContent(instance.component, Modifier.weight(1f).fillMaxWidth())
+                }
                 is RootComponent.Child.Archive -> ArchiveContent(instance.component, component::showBoard, Modifier.fillMaxSize())
+                is RootComponent.Child.WeekArchive -> WeekArchiveContent(instance.component, component::showBoard, Modifier.fillMaxSize())
             }
         }
     }
@@ -91,6 +105,9 @@ internal fun DesktopShell(
     onShowArchive: () -> Unit = {},
     onSearch: (() -> Unit)? = null,
     onVoice: (() -> Unit)? = null,
+    onShowWeekArchive: ((String?) -> Unit)? = null,
+    onMoveWeek: ((Int) -> Unit)? = null,
+    onShowBoard: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val colors = AssisterTheme.colors
@@ -99,7 +116,7 @@ internal fun DesktopShell(
     Column(modifier.background(colors.bgBase).onPreviewKeyEvent { event ->
         val contentState = state as? BoardUiState.Content
         if (contentState?.projectDialogOpen == true) false
-        else commandShortcut(event, onSearch, onVoice) || (contentState != null && projectShortcut(event, contentState, onIntent))
+        else weekArchiveShortcut(event, onMoveWeek) || commandShortcut(event, onSearch, onVoice) || (contentState != null && projectShortcut(event, contentState, onIntent))
     }.focusRequester(focusRequester).focusable()) {
         Row(Modifier.weight(1f).fillMaxWidth()) {
             DesktopSidebar(state, onIntent, archiveSelected, onShowArchive)
@@ -118,9 +135,30 @@ internal fun DesktopShell(
         NewProjectDialog(state, onIntent)
     } else if (state is BoardUiState.Content) {
         state.weekSummary?.let { summary ->
-            WeekSummaryDialog(summary) { onIntent(BoardIntent.DismissWeekSummary(summary.weekStart)) }
+            WeekSummaryDialog(
+                summary,
+                onOpenArchive = onShowWeekArchive?.let { open -> {
+                    onIntent(BoardIntent.DismissWeekSummary(summary.weekStart))
+                    open(summary.weekStart)
+                } },
+            ) {
+                onIntent(BoardIntent.DismissWeekSummary(summary.weekStart))
+                onShowBoard()
+            }
         }
     }
+}
+
+internal fun weekArchiveShortcut(event: KeyEvent, onMoveWeek: ((Int) -> Unit)?): Boolean {
+    if (onMoveWeek == null || event.type != KeyEventType.KeyDown ||
+        event.isShiftPressed || event.isMetaPressed || event.isCtrlPressed || event.isAltPressed) return false
+    val offset = when (event.key) {
+        Key.LeftBracket -> 1
+        Key.RightBracket -> -1
+        else -> return false
+    }
+    onMoveWeek(offset)
+    return true
 }
 
 internal fun commandShortcut(event: KeyEvent, onSearch: (() -> Unit)?, onVoice: (() -> Unit)?): Boolean {

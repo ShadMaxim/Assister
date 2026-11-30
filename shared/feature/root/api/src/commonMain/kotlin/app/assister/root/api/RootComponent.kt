@@ -15,10 +15,12 @@ interface RootComponent {
 
     fun showArchive()
     fun showBoard()
+    fun showWeekArchive(projectId: String, projectName: String, weekStart: String? = null)
 
     sealed interface Child {
         class Board(val component: BoardComponent) : Child
         class Archive(val component: ArchiveComponent) : Child
+        class WeekArchive(val component: WeekArchiveComponent) : Child
     }
 
     fun interface Factory {

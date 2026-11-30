@@ -31,6 +31,10 @@ interface BoardRepository {
 
     fun observeArchivedProjects(): Flow<List<Project>>
 
+    fun observeArchivedWeeks(projectId: ProjectId): Flow<List<app.assister.domain.api.model.week.ArchivedWeek>>
+
+    fun observeArchivedWeekCards(projectId: ProjectId, weekStart: LocalDate): Flow<List<app.assister.domain.api.model.week.ArchivedWeekCard>>
+
     /** Доска проекта или `null`, если проекта нет. */
     fun observeBoard(projectId: ProjectId): Flow<Board?>
 

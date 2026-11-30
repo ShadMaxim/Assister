@@ -40,6 +40,7 @@ sealed interface BoardUiState {
         val selectedCard: CardDetailsItem? = null,
         val undoNotice: UndoNoticeItem? = null,
         val weekSummary: WeekSummaryItem? = null,
+        val timeUntilClose: String = "",
     ) : BoardUiState
 }
 
@@ -52,7 +53,15 @@ data class WeekSummaryItem(
     val raised: Int,
     val dismissing: Boolean = false,
     val dismissFailed: Boolean = false,
+    val projects: ImmutableList<WeekSummaryProjectItem> = persistentListOf(),
+    val mostCarried: ImmutableList<WeekSummaryCardItem> = persistentListOf(),
 )
+
+@Immutable
+data class WeekSummaryProjectItem(val name: String, val color: ProjectColor, val archived: Int, val carried: Int, val raised: Int)
+
+@Immutable
+data class WeekSummaryCardItem(val title: String, val projectName: String, val carryCount: Int)
 
 /** Уведомление о последнем обратимом действии: [destination] — «Проект · Колонка» для перемещения и добавления. */
 @Immutable
@@ -112,7 +121,13 @@ data class CardDetailsItem(
     val statusError: Boolean = false,
     val deleting: Boolean = false,
     val deleteError: Boolean = false,
+    /** Хронология: комментарии и события карточки, от старых к новым. */
+    val timeline: ImmutableList<CardTimelineItem> = persistentListOf(),
 )
+
+/** Запись хронологии; [isComment] — комментарий, иначе событие журнала. */
+@Immutable
+data class CardTimelineItem(val id: String, val text: String, val source: String, val date: String, val isComment: Boolean)
 
 @Immutable
 data class CardCommentItem(val id: String, val text: String, val author: String, val date: String)

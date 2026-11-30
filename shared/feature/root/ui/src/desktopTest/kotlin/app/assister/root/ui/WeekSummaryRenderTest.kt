@@ -12,6 +12,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.WeekSummaryItem
+import app.assister.board.api.WeekSummaryProjectItem
+import app.assister.board.api.WeekSummaryCardItem
+import app.assister.board.api.ProjectColor
+import kotlinx.collections.immutable.persistentListOf
 import app.assister.core.ui.theme.AssisterPlatform
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
@@ -26,10 +30,15 @@ class WeekSummaryRenderTest {
     @Test
     fun rendersClosingTotalsAndAllowsDismissal() {
         var dismissals = 0
-        val scene = ImageComposeScene(width = 640, height = 320, density = Density(1f)) {
+        var archivesOpened = 0
+        val scene = ImageComposeScene(width = 640, height = 520, density = Density(1f)) {
             AssisterTheme(platform = AssisterPlatform.Desktop) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    WeekSummaryContent(WeekSummaryItem("2026-11-23", "23–29.11", 2, 3, 4)) { dismissals++ }
+                    WeekSummaryContent(WeekSummaryItem(
+                        "2026-11-23", "23–29.11", 2, 3, 4,
+                        projects = persistentListOf(WeekSummaryProjectItem("Проект", ProjectColor.Green, 2, 3, 4)),
+                        mostCarried = persistentListOf(WeekSummaryCardItem("Задача", "Проект", 3)),
+                    ), onOpenArchive = { archivesOpened++ }) { dismissals++ }
                 }
             }
         }
@@ -39,12 +48,17 @@ class WeekSummaryRenderTest {
             File(dir, "week-summary.png").writeBytes(data.bytes)
             val nodes = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
             val labels = nodes.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { text -> text.text } }
-            assertTrue(labels.containsAll(listOf("Неделя 23–29.11 закрыта", "Закрыто в архив", "Перенесено", "Поднято из плана", "2", "3", "4")))
+            assertTrue(labels.containsAll(listOf("Неделя 23–29.11 закрыта", "Закрыто в архив", "Перенесено", "Поднято из плана", "2", "3", "4", "Проект", "Задача", "↻3 · Проект")))
             val dismiss = nodes.single {
-                it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Продолжить" } == true
+                it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "К неделе" } == true
             }
             assertTrue(assertNotNull(dismiss.config.getOrNull(SemanticsActions.OnClick)?.action)())
             assertEquals(1, dismissals)
+            val archive = nodes.single {
+                it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Открыть архив" } == true
+            }
+            assertTrue(assertNotNull(archive.config.getOrNull(SemanticsActions.OnClick)?.action)())
+            assertEquals(1, archivesOpened)
         } finally {
             scene.close()
         }

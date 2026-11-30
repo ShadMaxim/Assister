@@ -69,3 +69,32 @@ val Migration8To9 = object : Migration(8, 9) {
         connection.execSQL("CREATE TABLE IF NOT EXISTS closed_week_projects (week_start TEXT NOT NULL, project_id TEXT NOT NULL, archived INTEGER NOT NULL, carried INTEGER NOT NULL, raised INTEGER NOT NULL, PRIMARY KEY(week_start, project_id))")
     }
 }
+
+
+/** Фиксирует доступный порядок старых архивов; новые недели сохраняют порядок при закрытии. */
+val Migration9To10 = object : Migration(9, 10) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE cards ADD COLUMN archived_sort_key TEXT")
+        connection.execSQL("""
+            UPDATE cards SET archived_sort_key =
+                COALESCE((SELECT sort_key FROM board_columns WHERE id = cards.column_id), '') || char(31) || sort_key || char(31) || id
+            WHERE archived_week_start IS NOT NULL
+        """.trimIndent())
+    }
+}
+
+
+/** Сводки старых недель восстанавливают доступные текущие данные карточек. */
+val Migration10To11 = object : Migration(10, 11) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("CREATE TABLE IF NOT EXISTS week_summary_cards (week_start TEXT NOT NULL, card_id TEXT NOT NULL, title TEXT NOT NULL, project_name TEXT NOT NULL, carry_count INTEGER NOT NULL, position INTEGER NOT NULL, PRIMARY KEY(week_start, card_id))")
+        connection.execSQL("""
+            INSERT INTO week_summary_cards (week_start, card_id, title, project_name, carry_count, position)
+            SELECT w.week_start, c.id, c.title, p.name, c.carry_count, CAST(j.key AS INTEGER)
+            FROM closed_weeks w, json_each(w.most_carried) j
+            JOIN cards c ON c.id = j.value
+            JOIN board_columns col ON col.id = c.column_id
+            JOIN projects p ON p.id = col.project_id
+        """.trimIndent())
+    }
+}
