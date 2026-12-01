@@ -190,3 +190,18 @@ fun interface ObserveMyWeekUseCase {
 fun interface ObserveWeekForecastUseCase {
     operator fun invoke(): Flow<app.assister.domain.api.model.week.WeekForecast>
 }
+
+/** Добавляет карточку во «Входящие» вручную или голосом; `null` для пустого заголовка. */
+fun interface AddInboxCardUseCase {
+    suspend operator fun invoke(title: String, source: app.assister.domain.api.model.CardSource): CardId?
+}
+
+/** Карточки «Входящих» вне архива: открытые и выполненные, в порядке добавления. */
+fun interface ObserveInboxUseCase {
+    operator fun invoke(): Flow<List<app.assister.domain.api.model.InboxCard>>
+}
+
+/** Архив входящих: новые недели сверху. */
+fun interface ObserveInboxArchiveUseCase {
+    operator fun invoke(): Flow<List<app.assister.domain.api.model.InboxCard>>
+}

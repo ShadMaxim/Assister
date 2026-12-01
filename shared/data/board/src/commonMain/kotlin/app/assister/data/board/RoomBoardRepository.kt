@@ -220,6 +220,24 @@ class RoomBoardRepository(
         dao.setProjectPinned(projectId.value, isPinned, now, projectOperation(projectId, "is_pinned", isPinned.toString(), now))
     }
 
+    override suspend fun addInboxCard(title: String, source: app.assister.domain.api.model.CardSource): CardId? {
+        val value = title.trim()
+        if (value.isEmpty()) return null
+        val stored = if (source == app.assister.domain.api.model.CardSource.Voice) app.assister.core.database.entity.CardSourceValue.VOICE
+        else app.assister.core.database.entity.CardSourceValue.MANUAL
+        return dao.addInboxCard(newId(), value, stored, clock.now().toEpochMilliseconds(), SortKeys::after)?.let { CardId(it.id) }
+    }
+
+    override fun observeInbox(): Flow<List<app.assister.domain.api.model.InboxCard>> = dao.observeInbox().map { cards -> cards.map { it.toInboxCard() } }
+
+    override fun observeInboxArchive(): Flow<List<app.assister.domain.api.model.InboxCard>> = dao.observeInboxArchive().map { cards -> cards.map { it.toInboxCard() } }
+
+    private fun CardEntity.toInboxCard() = app.assister.domain.api.model.InboxCard(
+        CardId(id), title, isDone, Instant.fromEpochMilliseconds(createdAt), doneAt?.let(Instant::fromEpochMilliseconds),
+        if (source == app.assister.core.database.entity.CardSourceValue.VOICE) app.assister.domain.api.model.CardSource.Voice else app.assister.domain.api.model.CardSource.Manual,
+        archivedWeekStart?.let(LocalDate::parse),
+    )
+
     override fun observeMyWeek(): Flow<List<app.assister.domain.api.model.MyWeekGroup>> = dao.observeMyWeek().map { rows ->
         // Строки уже упорядочены по проекту и доске; группы идут в порядке первого появления проекта.
         rows.groupBy { it.projectId }.values.map { group ->
@@ -486,18 +504,19 @@ class RoomBoardRepository(
     private fun closingInput(snapshot: WeekClosingSnapshot, weekStart: LocalDate): WeekClosingInput {
         val cardsByColumn = snapshot.cards.groupBy { it.columnId }
         val columnsByProject = snapshot.columns.groupBy { it.projectId }
+        fun CardEntity.toClosing() = ClosingCard(CardId(id), isDone, carryCount, deadline?.let(LocalDate::parse), deletedAt != null)
         return WeekClosingInput(weekStart, snapshot.projects.map { project ->
             ClosingProject(ProjectId(project.id), columnsByProject[project.id].orEmpty().map { column ->
                 ClosingColumn(ColumnId(column.id), column.kind.toColumnKind(), cardsByColumn[column.id].orEmpty().map { card ->
                     ClosingCard(CardId(card.id), card.isDone, card.carryCount, card.deadline?.let(LocalDate::parse), card.deletedAt != null)
                 })
             }, isArchived = project.archivedAt != null)
-        })
+        }, inbox = snapshot.inbox.map { it.toClosing() })
     }
 
     override fun observeClosingInput(weekStart: LocalDate): Flow<WeekClosingInput> =
-        combine(dao.observeClosingProjects(), dao.observeClosingColumns(), dao.observeClosingCards()) { projects, columns, cards ->
-            closingInput(WeekClosingSnapshot(projects, columns, cards, emptyMap()), weekStart)
+        combine(dao.observeClosingProjects(), dao.observeClosingColumns(), dao.observeClosingCards(), dao.observeClosingInboxCards()) { projects, columns, cards, inbox ->
+            closingInput(WeekClosingSnapshot(projects, columns, cards, emptyMap(), inbox), weekStart)
         }
 
     /** Переводит доску в вход чистого расчёта и результат расчёта — в записи базы и журнала. */
@@ -507,7 +526,7 @@ class RoomBoardRepository(
         now: Long,
         close: (WeekClosingInput) -> WeekClosingResult,
     ): Pair<WeekClosingWrite, WeekClosingSummary> {
-        val original = snapshot.cards.associateBy { it.id }
+        val original = (snapshot.cards + snapshot.inbox).associateBy { it.id }
         val input = closingInput(snapshot, weekStart)
         val result = close(input)
         val week = weekStart.toString()
@@ -537,6 +556,14 @@ class RoomBoardRepository(
                     if (raised) { set(before.id, "column_id", column.id.value); set(before.id, "sort_key", key) }
                 }
             }
+        }
+        // Выполненные «Входящие» уходят в архив входящих этой недели; открытые остаются на месте.
+        for (card in result.inboxArchive) {
+            val before = original.getValue(card.id.value)
+            val archiveKey = "\u001f${before.sortKey}\u001f${before.id}"
+            updates += CardClosingUpdate(before.id, null, before.sortKey, before.carryCount, week, archiveKey)
+            set(before.id, "archived_week_start", week)
+            set(before.id, "archived_sort_key", archiveKey)
         }
         val summary = result.summary
         operations += OperationEntity(newId(), EntityType.WEEK, week, OperationAction.CREATE, null, week, now, null)

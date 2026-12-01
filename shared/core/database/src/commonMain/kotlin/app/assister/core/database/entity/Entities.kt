@@ -48,7 +48,8 @@ data class ColumnEntity(
 )
 data class CardEntity(
     @PrimaryKey val id: String,
-    @ColumnInfo(name = "column_id") val columnId: String,
+    /** Колонка проекта; `null` — карточка во «Входящих» (I01). */
+    @ColumnInfo(name = "column_id") val columnId: String?,
     val title: String,
     val description: String,
     @ColumnInfo(name = "sort_key") val sortKey: String,
@@ -64,7 +65,14 @@ data class CardEntity(
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "deleted_at") val deletedAt: Long?,
     @ColumnInfo(name = "archived_sort_key") val archivedSortKey: String? = null,
+    /** Как создана карточка: `manual` или `voice` — см. [CardSourceValue]. */
+    @ColumnInfo(defaultValue = "manual") val source: String = CardSourceValue.MANUAL,
 )
+
+object CardSourceValue {
+    const val MANUAL = "manual"
+    const val VOICE = "voice"
+}
 
 /** Независимый пункт чек-листа; порядок хранится отдельно от карточки. */
 @Entity(tableName = "checklist_items", indices = [Index("card_id")])

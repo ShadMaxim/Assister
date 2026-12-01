@@ -4,6 +4,7 @@ import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.assister.core.database.AssisterDatabase
 import app.assister.core.database.Migration10To11
+import app.assister.core.database.Migration11To12
 import app.assister.domain.api.model.ProjectId
 import app.assister.domain.impl.usecase.DefaultCatchUpWeeksUseCase
 import app.assister.domain.impl.usecase.DefaultCloseWeekUseCase
@@ -235,7 +236,7 @@ class WeekCatchUpTest {
         val dir = Files.createTempDirectory("assister-summary-migration")
         val path = dir.resolve("db").toString()
         fun open() = Room.databaseBuilder<AssisterDatabase>(name = path)
-            .addMigrations(Migration10To11).setDriver(BundledSQLiteDriver()).build()
+            .addMigrations(Migration10To11, Migration11To12).setDriver(BundledSQLiteDriver()).build()
         val clock = MutableClock(Instant.parse("2026-11-26T12:00:00Z"))
         try {
             var db = open()

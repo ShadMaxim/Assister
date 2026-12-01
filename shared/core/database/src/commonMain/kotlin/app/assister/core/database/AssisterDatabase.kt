@@ -45,7 +45,7 @@ import app.assister.core.database.entity.ProjectEntity
         OperationEntity::class,
         MetaEntity::class,
     ],
-    version = 11,
+    version = 12,
 )
 @ConstructedBy(AssisterDatabaseConstructor::class)
 abstract class AssisterDatabase : RoomDatabase() {

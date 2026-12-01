@@ -15,12 +15,15 @@ class WeekClosingSnapshot(
     val cards: List<CardEntity>,
     /** Последний ключ сортировки в колонке среди всех её карточек, включая архивные и удалённые. */
     val lastSortKeys: Map<String, String>,
+    /** Карточки «Входящих» без архива. */
+    val inbox: List<CardEntity> = emptyList(),
 )
 
 /** Новые значения полей карточки после закрытия. */
 data class CardClosingUpdate(
     val cardId: String,
-    val columnId: String,
+    /** `null` — карточка «Входящих». */
+    val columnId: String?,
     val sortKey: String,
     val carryCount: Int,
     val archivedWeekStart: String?,

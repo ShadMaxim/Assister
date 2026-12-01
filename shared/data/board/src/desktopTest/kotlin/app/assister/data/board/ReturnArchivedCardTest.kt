@@ -4,6 +4,7 @@ import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.assister.core.database.AssisterDatabase
 import app.assister.core.database.Migration10To11
+import app.assister.core.database.Migration11To12
 import app.assister.core.database.Migration1To2
 import app.assister.core.database.Migration2To3
 import app.assister.core.database.Migration3To4
@@ -38,7 +39,7 @@ class ReturnArchivedCardTest {
     private class MutableClock(var instant: Instant) : Clock { override fun now() = instant }
 
     private fun open(path: String) = Room.databaseBuilder<AssisterDatabase>(name = path)
-        .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8, Migration8To9, Migration9To10, Migration10To11)
+        .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8, Migration8To9, Migration9To10, Migration10To11, Migration11To12)
         .setDriver(BundledSQLiteDriver()).build()
 
     private fun repo(db: AssisterDatabase, clock: Clock) =

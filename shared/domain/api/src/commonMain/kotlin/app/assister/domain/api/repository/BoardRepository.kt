@@ -99,6 +99,11 @@ interface BoardRepository {
 
     suspend fun lastClosedWeek(): LocalDate?
 
+    /** Добавляет карточку во «Входящие»; `null`, если заголовок пустой (I01). */
+    suspend fun addInboxCard(title: String, source: app.assister.domain.api.model.CardSource): app.assister.domain.api.model.CardId?
+    fun observeInbox(): Flow<List<app.assister.domain.api.model.InboxCard>>
+    fun observeInboxArchive(): Flow<List<app.assister.domain.api.model.InboxCard>>
+
     /** Текущее состояние доски как вход расчёта закрытия недели [weekStart]; обновляется при изменениях (U03). */
     fun observeClosingInput(weekStart: LocalDate): Flow<app.assister.domain.api.model.week.WeekClosingInput>
 

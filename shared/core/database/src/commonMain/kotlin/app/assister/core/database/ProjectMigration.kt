@@ -98,3 +98,22 @@ val Migration10To11 = object : Migration(10, 11) {
         """.trimIndent())
     }
 }
+
+/**
+ * v12 (I01): `cards.column_id` становится необязательным для карточек «Входящих», появляется источник `source`.
+ * SQLite не меняет ограничения столбца на месте, поэтому таблица пересоздаётся с переносом всех строк;
+ * у существующих карточек источник — `manual`.
+ */
+val Migration11To12 = object : Migration(11, 12) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("CREATE TABLE IF NOT EXISTS `cards_new` (`id` TEXT NOT NULL, `column_id` TEXT, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `sort_key` TEXT NOT NULL, `is_done` INTEGER NOT NULL, `done_at` INTEGER, `deadline` TEXT, `carry_count` INTEGER NOT NULL, `archived_week_start` TEXT, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `deleted_at` INTEGER, `archived_sort_key` TEXT, `source` TEXT NOT NULL DEFAULT 'manual', PRIMARY KEY(`id`))")
+        connection.execSQL(
+            "INSERT INTO cards_new (id, column_id, title, description, sort_key, is_done, done_at, deadline, carry_count, archived_week_start, created_at, updated_at, deleted_at, archived_sort_key, source) " +
+                "SELECT id, column_id, title, description, sort_key, is_done, done_at, deadline, carry_count, archived_week_start, created_at, updated_at, deleted_at, archived_sort_key, 'manual' FROM cards",
+        )
+        connection.execSQL("DROP TABLE cards")
+        connection.execSQL("ALTER TABLE cards_new RENAME TO cards")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_cards_column_id` ON `cards` (`column_id`)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_cards_archived_week_start` ON `cards` (`archived_week_start`)")
+    }
+}

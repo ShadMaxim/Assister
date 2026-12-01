@@ -15,6 +15,7 @@ import app.assister.core.database.Migration7To8
 import app.assister.core.database.Migration8To9
 import app.assister.core.database.Migration9To10
 import app.assister.core.database.Migration10To11
+import app.assister.core.database.Migration11To12
 import app.assister.core.database.entity.ChecklistItemEntity
 import app.assister.domain.api.model.ProjectId
 import java.nio.file.Files
@@ -58,7 +59,7 @@ class ChecklistMigrationTest {
                 }
             }
             fun open() = Room.databaseBuilder<AssisterDatabase>(name = file.toString())
-                .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8, Migration8To9, Migration9To10, Migration10To11).setDriver(BundledSQLiteDriver()).build()
+                .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8, Migration8To9, Migration9To10, Migration10To11, Migration11To12).setDriver(BundledSQLiteDriver()).build()
             var db = open()
             var repo = RoomBoardRepository(db.boardDao(), FixedClock(), db.checklistDao(), db.labelDao(), db.cardLinkDao(), db.commentDao())
             var dao = db.checklistDao()
