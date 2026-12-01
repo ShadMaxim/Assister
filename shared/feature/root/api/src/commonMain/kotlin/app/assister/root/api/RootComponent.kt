@@ -2,6 +2,7 @@ package app.assister.root.api
 
 import app.assister.board.api.BoardComponent
 import app.assister.board.api.ArchiveComponent
+import app.assister.inbox.api.InboxComponent
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.value.Value
@@ -12,10 +13,13 @@ import com.arkivanov.decompose.value.Value
  */
 interface RootComponent {
     val stack: Value<ChildStack<*, Child>>
+    val inbox: InboxComponent
 
     fun showArchive()
     fun showBoard()
     fun showMyWeek()
+    fun showInbox()
+    fun showInboxArchive()
     fun showWeekArchive(projectId: String, projectName: String, weekStart: String? = null)
 
     sealed interface Child {
@@ -23,6 +27,7 @@ interface RootComponent {
         class Archive(val component: ArchiveComponent) : Child
         class WeekArchive(val component: WeekArchiveComponent) : Child
         class MyWeek(val component: app.assister.week.api.MyWeekComponent) : Child
+        class Inbox(val component: InboxComponent) : Child
     }
 
     fun interface Factory {

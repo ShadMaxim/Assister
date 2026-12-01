@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +59,7 @@ import app.assister.core.ui.components.AssisterStateMessage
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
+import app.assister.inbox.ui.InboxContent
 import app.assister.root.api.RootComponent
 import app.assister.week.api.MyWeekIntent
 import app.assister.week.ui.MyWeekContent
@@ -70,6 +72,9 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
     val board = (stack.items.first { it.instance is RootComponent.Child.Board }.instance as RootComponent.Child.Board).component
     val state by board.uiState.collectAsState()
     val archiveSelected = stack.active.instance is RootComponent.Child.Archive
+    val inboxSelected = stack.active.instance is RootComponent.Child.Inbox
+    val inboxState = component.inbox.uiState.collectAsState()
+    val inboxOpenCount by remember(inboxState) { derivedStateOf { inboxState.value.openCount } }
     val onBoardIntent: (BoardIntent) -> Unit = { intent ->
         if (intent is BoardIntent.SelectProject || intent == BoardIntent.OpenProjectDialog) component.showBoard()
         board.onIntent(intent)
@@ -87,6 +92,9 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
         myWeekSelected = activeMyWeek != null,
         onShowMyWeek = component::showMyWeek,
         onMyWeekIntent = activeMyWeek?.let { week -> week::onIntent },
+        inboxSelected = inboxSelected,
+        inboxOpenCount = inboxOpenCount,
+        onShowInbox = component::showInbox,
     ) {
         Children(stack = stack, modifier = Modifier.fillMaxSize()) { child ->
             when (val instance = child.instance) {
@@ -98,8 +106,13 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
                     BoardContent(instance.component, Modifier.weight(1f).fillMaxWidth())
                 }
                 is RootComponent.Child.Archive -> ArchiveContent(instance.component, component::showBoard, Modifier.fillMaxSize())
-                is RootComponent.Child.WeekArchive -> WeekArchiveContent(instance.component, component::showBoard, Modifier.fillMaxSize())
+                is RootComponent.Child.WeekArchive -> WeekArchiveContent(instance.component, { if (instance.component.uiState.value.isInbox) component.showInbox() else component.showBoard() }, Modifier.fillMaxSize())
                 is RootComponent.Child.MyWeek -> MyWeekContent(instance.component, Modifier.fillMaxSize())
+                is RootComponent.Child.Inbox -> Column(Modifier.fillMaxSize()) {
+                    Text("Архив входящих", Modifier.clickable { component.showInboxArchive() }.padding(AssisterSpacing.s),
+                        style = AssisterTheme.typography.body, color = AssisterTheme.colors.textMuted)
+                    InboxContent(instance.component, Modifier.weight(1f).fillMaxWidth())
+                }
             }
         }
     }
@@ -122,6 +135,9 @@ internal fun DesktopShell(
     myWeekSelected: Boolean = false,
     onShowMyWeek: () -> Unit = {},
     onMyWeekIntent: ((MyWeekIntent) -> Unit)? = null,
+    inboxSelected: Boolean = false,
+    inboxOpenCount: Int? = null,
+    onShowInbox: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val colors = AssisterTheme.colors
@@ -133,17 +149,27 @@ internal fun DesktopShell(
         else myWeekShortcut(event, onMyWeekIntent) || weekArchiveShortcut(event, onMoveWeek, onMoveArchiveCard, onReturnArchiveCard) || commandShortcut(event, onSearch, onVoice) || (contentState != null && projectShortcut(event, contentState, onIntent))
     }.focusRequester(focusRequester).focusable()) {
         Row(Modifier.weight(1f).fillMaxWidth()) {
-            DesktopSidebar(state, onIntent, archiveSelected, onShowArchive, myWeekSelected, onShowMyWeek)
+            DesktopSidebar(
+                state, onIntent, archiveSelected, onShowArchive, myWeekSelected, onShowMyWeek,
+                inboxSelected, inboxOpenCount, onShowInbox,
+            )
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                val projectName = (state as? BoardUiState.Content)?.projects?.firstOrNull { it.isSelected }?.name
-                val hint = if (projectName != null && !archiveSelected) {
-                    "Найти или скомандовать: «добавь … в проект $projectName на следующую неделю»"
-                } else "Найти или скомандовать…"
-                DeskCommandBar(hint, onSearch, onVoice, Modifier.fillMaxWidth().padding(start = AssisterSpacing.xl, end = AssisterSpacing.xl, top = AssisterSpacing.l))
+                if (!inboxSelected) {
+                    val projectName = (state as? BoardUiState.Content)?.projects?.firstOrNull { it.isSelected }?.name
+                    val hint = if (projectName != null && !archiveSelected) {
+                        "Найти или скомандовать: «добавь … в проект $projectName на следующую неделю»"
+                    } else "Найти или скомандовать…"
+                    DeskCommandBar(hint, onSearch, onVoice, Modifier.fillMaxWidth().padding(start = AssisterSpacing.xl, end = AssisterSpacing.xl, top = AssisterSpacing.l))
+                }
                 Box(Modifier.weight(1f).fillMaxWidth()) { content() }
             }
         }
-        DeskStatus(if (myWeekSelected) "↑↓ — выбрать · ↵ — открыть в проекте" else statusHints(state, archiveSelected), Modifier.fillMaxWidth())
+        val hints = when {
+            inboxSelected -> "↓ — к списку · J/K — выбрать · M — разобрать · X — выполнить"
+            myWeekSelected -> "↑↓ — выбрать · ↵ — открыть в проекте"
+            else -> statusHints(state, archiveSelected)
+        }
+        DeskStatus(hints, Modifier.fillMaxWidth())
     }
     if (state is BoardUiState.Content && state.projectDialogOpen) {
         NewProjectDialog(state, onIntent)
@@ -225,8 +251,17 @@ internal fun projectShortcut(event: KeyEvent, state: BoardUiState.Content, onInt
 }
 
 @Composable
-private fun DesktopSidebar(state: BoardUiState, onIntent: (BoardIntent) -> Unit, archiveSelected: Boolean, onShowArchive: () -> Unit,
-    myWeekSelected: Boolean = false, onShowMyWeek: () -> Unit = {}) {
+private fun DesktopSidebar(
+    state: BoardUiState,
+    onIntent: (BoardIntent) -> Unit,
+    archiveSelected: Boolean,
+    onShowArchive: () -> Unit,
+    myWeekSelected: Boolean,
+    onShowMyWeek: () -> Unit,
+    inboxSelected: Boolean,
+    inboxOpenCount: Int?,
+    onShowInbox: () -> Unit,
+) {
     val colors = AssisterTheme.colors
     val typography = AssisterTheme.typography
     Box(Modifier.width(AssisterSizes.Desktop.sidebar).fillMaxHeight().background(colors.surfaceSidebar)) {
@@ -242,7 +277,23 @@ private fun DesktopSidebar(state: BoardUiState, onIntent: (BoardIntent) -> Unit,
                         .semantics { selected = myWeekSelected }.clickable(onClick = onShowMyWeek)
                         .padding(horizontal = AssisterSpacing.s), contentAlignment = Alignment.CenterStart,
                 ) { Text("Моя неделя", style = if (myWeekSelected) typography.bodyStrong else typography.body, color = colors.textPrimary) }
-                UnavailableNavigationItem("Входящие")
+                Row(
+                    Modifier.fillMaxWidth().height(AssisterSizes.Desktop.navItem)
+                        .background(if (inboxSelected) colors.surfaceSelected else colors.surfaceSidebar, AssisterTheme.shapes.item)
+                        .semantics { selected = inboxSelected }.clickable(onClick = onShowInbox)
+                        .padding(horizontal = AssisterSpacing.s),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Входящие",
+                        Modifier.weight(1f),
+                        style = if (inboxSelected) typography.bodyStrong else typography.body,
+                        color = colors.textPrimary,
+                    )
+                    inboxOpenCount?.let { count ->
+                        Text(count.toString(), style = typography.label, color = colors.textMuted)
+                    }
+                }
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 if (state == BoardUiState.Loading) AssisterStateMessage("Загрузка проектов…")
@@ -250,15 +301,16 @@ private fun DesktopSidebar(state: BoardUiState, onIntent: (BoardIntent) -> Unit,
                     AssisterStateMessage("Не удалось загрузить проекты", onRetry = { onIntent(BoardIntent.RetryProjects) })
                 }
                 if (state is BoardUiState.Content) {
+                    val projectsActive = !archiveSelected && !myWeekSelected && !inboxSelected
                     val pinned = state.projects.filter { it.isPinned }
                     val other = state.projects.filterNot { it.isPinned }
                     if (pinned.isNotEmpty()) {
                         ProjectGroupLabel("ЗАКРЕПЛЁННЫЕ")
-                        pinned.forEach { project -> ProjectNavigationItem(project.copy(isSelected = project.isSelected && !archiveSelected && !myWeekSelected), onIntent) }
+                        pinned.forEach { project -> ProjectNavigationItem(project.copy(isSelected = project.isSelected && projectsActive), onIntent) }
                     }
                     ProjectGroupLabel("ПРОЕКТЫ")
                     if (state.projects.isEmpty()) Text("Проектов пока нет", style = typography.caption, color = colors.textMuted, modifier = Modifier.padding(horizontal = AssisterSpacing.s))
-                    other.forEach { project -> ProjectNavigationItem(project.copy(isSelected = project.isSelected && !archiveSelected && !myWeekSelected), onIntent) }
+                    other.forEach { project -> ProjectNavigationItem(project.copy(isSelected = project.isSelected && projectsActive), onIntent) }
                     Box(
                         Modifier.fillMaxWidth().height(AssisterSizes.Desktop.navItem)
                             .clickable { onIntent(BoardIntent.OpenProjectDialog) }

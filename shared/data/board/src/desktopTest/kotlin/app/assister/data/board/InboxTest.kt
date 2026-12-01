@@ -7,17 +7,22 @@ import app.assister.core.database.Migration11To12
 import app.assister.domain.api.model.Board
 import app.assister.domain.api.model.CardSource
 import app.assister.domain.api.model.CurrentWeekState
+import app.assister.domain.api.model.InboxDeadlineChange
+import app.assister.domain.api.model.UndoResult
 import app.assister.domain.api.model.ProjectId
 import app.assister.domain.api.model.WeekPeriod
 import app.assister.domain.api.model.week.CloseWeekResult
 import app.assister.domain.impl.usecase.DefaultAddInboxCardUseCase
 import app.assister.domain.impl.usecase.DefaultCloseWeekUseCase
+import app.assister.domain.impl.usecase.DefaultMoveInboxCardUseCase
+import app.assister.domain.impl.usecase.DefaultSetInboxCardDeadlineUseCase
 import app.assister.domain.impl.usecase.DefaultObserveMyWeekUseCase
 import app.assister.domain.impl.usecase.DefaultObserveWeekForecastUseCase
 import java.nio.file.Files
 import java.sql.DriverManager
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -25,6 +30,8 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -102,6 +109,148 @@ class InboxTest {
             assertEquals(listOf(done), archive.map { it.id })
             assertEquals(LocalDate(2026, 11, 23), archive.single().archivedWeekStart)
             assertEquals(emptyList(), repo.observeArchivedWeekCards(project, LocalDate(2026, 11, 23)).first())
+        } finally {
+            db.close()
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test fun resolvesCardInPlaceAndUndoRestoresItsInboxOrder() = runTest {
+        val dir = Files.createTempDirectory("assister-inbox-triage")
+        val path = dir.resolve("db").toString()
+        var db = open(path)
+        try {
+            val clock = MutableClock(Instant.parse("2026-11-26T10:00:00Z"))
+            var repo = repo(db, clock)
+            val neighbor = assertNotNull(repo.addInboxCard("Ранняя карточка", CardSource.Manual))
+            val cardId = assertNotNull(repo.addInboxCard("Посмотреть доклад", CardSource.Voice))
+            val project = repo.createProject("Assister")
+            val (current, next) = repo.observeInboxColumns(project).first()
+            val oldDeadline = LocalDate(2026, 12, 4)
+            assertTrue(DefaultSetInboxCardDeadlineUseCase(repo)(cardId, oldDeadline))
+            assertEquals(oldDeadline, repo.observeInbox().first().last().deadline)
+            assertTrue(repo.board(project).columns.all { it.cards.isEmpty() })
+
+            val initialMove = assertNotNull(repo.moveInboxCard(cardId, project, current.id, InboxDeadlineChange.Keep))
+            assertTrue(repo.setCardDescription(cardId, "Описание"))
+            assertTrue(repo.addCardComment(cardId, "Комментарий"))
+            assertTrue(repo.addChecklistItem(cardId, "Пункт"))
+            assertTrue(repo.setCardDone(cardId, true))
+            val details = repo.board(project).columns.first().cards.single()
+            assertEquals(oldDeadline, details.deadline)
+            assertIs<UndoResult.Applied>(repo.undoAction(initialMove))
+            repo.addCard(next.id, "Первая задача в колонке")
+
+            val newDeadline = LocalDate(2026, 12, 5)
+            val move = DefaultMoveInboxCardUseCase(repo)
+            val results = List(2) { async { move(cardId, project, next.id, InboxDeadlineChange.Set(newDeadline)) } }.awaitAll()
+            val undoId = results.filterNotNull().single()
+            assertEquals(listOf(neighbor), repo.observeInbox().first().map { it.id })
+
+            db.close()
+            db = open(path)
+            repo = repo(db, clock)
+            val moved = repo.board(project).columns.first { it.id == next.id }.cards
+            assertEquals(listOf("Первая задача в колонке", "Посмотреть доклад"), moved.map { it.title })
+            assertEquals(details.copy(deadline = newDeadline, history = emptyList()), moved.last().copy(history = emptyList()))
+            val journal = db.boardDao().operationsFor(cardId.value)
+            assertEquals(1, journal.count { it.field == "column_id" && it.value == next.id.value })
+            assertEquals(1, journal.count { it.field == "deadline" && it.value == newDeadline.toString() })
+
+            val addedAfterMove = assertNotNull(repo.addInboxCard("Добавлена после переноса", CardSource.Manual))
+            assertIs<UndoResult.Applied>(repo.undoAction(undoId))
+            assertIs<UndoResult.AlreadyUndone>(repo.undoAction(undoId))
+            val inbox = repo.observeInbox().first()
+            assertEquals(listOf(neighbor, cardId, addedAfterMove), inbox.map { it.id })
+            assertEquals(newDeadline, inbox[1].deadline)
+            assertEquals(CardSource.Voice, inbox[1].source)
+            assertEquals(clock.instant, inbox[1].doneAt)
+            assertEquals(listOf("Первая задача в колонке"), repo.board(project).columns.first { it.id == next.id }.cards.map { it.title })
+        } finally {
+            db.close()
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test fun unavailableDestinationAndJournalFailureLeaveInboxAndDeadlineIntact() = runTest {
+        val dir = Files.createTempDirectory("assister-inbox-triage-rollback")
+        val path = dir.resolve("db").toString()
+        var db = open(path)
+        try {
+            val clock = MutableClock(Instant.parse("2026-11-26T10:00:00Z"))
+            var repo = repo(db, clock)
+            val cardId = assertNotNull(repo.addInboxCard("Задача", CardSource.Manual))
+            val project = repo.createProject("Открытый")
+            val other = repo.createProject("Другой")
+            val current = repo.observeInboxColumns(project).first().first()
+            val archivedColumn = repo.observeInboxColumns(other).first().first()
+            val past = LocalDate(2026, 12, 1)
+            assertTrue(repo.setInboxCardDeadline(cardId, past))
+            val change = InboxDeadlineChange.Set(LocalDate(2026, 12, 5))
+            val before = db.boardDao().operationsFor(cardId.value)
+
+            assertNull(repo.moveInboxCard(cardId, other, current.id, change))
+            repo.archiveProject(other)
+            assertEquals(emptyList(), repo.observeInboxColumns(other).first())
+            assertNull(repo.moveInboxCard(cardId, other, archivedColumn.id, change))
+            assertEquals(before, db.boardDao().operationsFor(cardId.value))
+
+            db.close()
+            DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
+                connection.createStatement().use { sql ->
+                    sql.execute("CREATE TRIGGER fail_inbox_move BEFORE INSERT ON undo_actions WHEN NEW.kind = 'move' BEGIN SELECT RAISE(ABORT, 'undo failure'); END")
+                }
+            }
+            db = open(path)
+            repo = repo(db, clock)
+            assertFails { repo.moveInboxCard(cardId, project, current.id, change) }
+            assertEquals(past, repo.observeInbox().first().single().deadline)
+            assertTrue(repo.board(project).columns.all { it.cards.isEmpty() })
+            assertEquals(before, db.boardDao().operationsFor(cardId.value))
+        } finally {
+            db.close()
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test fun inboxArchiveReturnsOnlyItsOwnCardsAndKeepsHistoryAfterRestart() = runTest {
+        val dir = Files.createTempDirectory("assister-inbox-archive")
+        val path = dir.resolve("db").toString()
+        var db = open(path)
+        try {
+            val clock = MutableClock(Instant.parse("2026-11-26T10:00:00Z"))
+            var repo = repo(db, clock)
+            val card = assertNotNull(repo.addInboxCard("Входящая", CardSource.Voice))
+            val deadline = LocalDate(2026, 12, 4)
+            assertTrue(repo.setInboxCardDeadline(card, deadline))
+            assertTrue(repo.setCardDone(card, true))
+            val project = repo.createProject("Проект")
+            val column = repo.board(project).columns.first()
+            repo.addCard(column.id, "Карточка проекта")
+            assertTrue(repo.setCardDone(repo.board(project).columns.first().cards.single().id, true))
+            val week = LocalDate(2026, 11, 23)
+            clock.instant = Instant.parse("2026-11-30T00:00:00Z")
+            DefaultCloseWeekUseCase(repo, clock) { TimeZone.UTC }(week)
+
+            assertEquals(listOf(week), repo.observeInboxArchivedWeeks().first().map { it.start })
+            assertEquals(listOf(card), repo.observeInboxArchivedWeekCards(week).first().map { it.id })
+            val before = db.boardDao().operationsFor(card.value)
+            assertEquals(app.assister.domain.api.model.week.ReturnArchivedCardResult.Returned, repo.returnArchivedCard(card))
+            assertEquals(app.assister.domain.api.model.week.ReturnArchivedCardResult.AlreadyReturned, repo.returnArchivedCard(card))
+            assertTrue(repo.observeInboxArchivedWeeks().first().isEmpty())
+            assertEquals(1, repo.observeArchivedWeekCards(project, week).first().size)
+            db.close()
+            db = open(path)
+            repo = repo(db, clock)
+            val restored = repo.observeInbox().first().single()
+            assertEquals(card, restored.id)
+            assertEquals(deadline, restored.deadline)
+            assertEquals(CardSource.Voice, restored.source)
+            assertEquals(false, restored.isDone)
+            assertNull(restored.doneAt)
+            val after = db.boardDao().operationsFor(card.value)
+            assertTrue(after.containsAll(before))
+            assertEquals(1, after.count { it.field == "archived_week_start" && it.value == null })
         } finally {
             db.close()
             dir.toFile().deleteRecursively()

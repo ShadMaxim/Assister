@@ -5,6 +5,9 @@ import app.assister.board.api.ArchiveUiState
 import app.assister.board.api.BoardComponent
 import app.assister.board.api.BoardIntent
 import app.assister.board.api.BoardUiState
+import app.assister.inbox.api.InboxComponent
+import app.assister.inbox.api.InboxIntent
+import app.assister.inbox.api.InboxUiState
 import app.assister.root.api.RootComponent
 import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
@@ -14,6 +17,11 @@ import kotlin.test.assertSame
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class RootNavigationTest {
+    private val inbox = object : InboxComponent {
+        override val uiState = MutableStateFlow(InboxUiState())
+        override fun onIntent(intent: InboxIntent) = Unit
+    }
+
     @Test fun weeklyArchiveReceivesProjectAndReturnsToBoard() {
         val board = object : BoardComponent {
             override val uiState = MutableStateFlow<BoardUiState>(BoardUiState.Loading)
@@ -43,6 +51,7 @@ class RootNavigationTest {
                 weekArchive
             },
             app.assister.week.api.MyWeekComponent.Factory { _, _ -> error("not used") },
+            InboxComponent.Factory { inbox },
             DefaultComponentContext(LifecycleRegistry()),
         )
         root.showWeekArchive("p1", "Проект", "2026-11-23")
@@ -67,6 +76,7 @@ class RootNavigationTest {
         val root = DefaultRootComponent(BoardComponent.Factory { board }, ArchiveComponent.Factory { archive },
             app.assister.root.api.WeekArchiveComponent.Factory { _, _, _, _ -> error("not used") },
             app.assister.week.api.MyWeekComponent.Factory { _, _ -> error("not used") },
+            InboxComponent.Factory { inbox },
             DefaultComponentContext(LifecycleRegistry()))
         assertSame(board, assertIs<RootComponent.Child.Board>(root.stack.value.active.instance).component)
         root.showArchive()
@@ -78,6 +88,16 @@ class RootNavigationTest {
         assertSame(board, assertIs<RootComponent.Child.Board>(root.stack.value.active.instance).component)
         root.showBoard()
         assertSame(board, assertIs<RootComponent.Child.Board>(root.stack.value.active.instance).component)
+
+        root.showInbox()
+        assertSame(root.inbox, assertIs<RootComponent.Child.Inbox>(root.stack.value.active.instance).component)
+        inbox.uiState.value = InboxUiState(loading = false, openCount = 1)
+        root.showArchive()
+        root.showBoard()
+        assertSame(board, assertIs<RootComponent.Child.Board>(root.stack.value.active.instance).component)
+        kotlin.test.assertEquals(1, root.inbox.uiState.value.openCount)
+        root.showInbox()
+        assertSame(inbox, assertIs<RootComponent.Child.Inbox>(root.stack.value.active.instance).component)
     }
 
     @Test fun myWeekOpensSourceCardOnBoard() {
@@ -101,6 +121,7 @@ class RootNavigationTest {
         val root = DefaultRootComponent(BoardComponent.Factory { board }, ArchiveComponent.Factory { archive },
             app.assister.root.api.WeekArchiveComponent.Factory { _, _, _, _ -> error("not used") },
             app.assister.week.api.MyWeekComponent.Factory { _, onOpen -> open = onOpen; myWeek },
+            InboxComponent.Factory { inbox },
             DefaultComponentContext(LifecycleRegistry()))
         root.showArchive()
         root.showMyWeek()

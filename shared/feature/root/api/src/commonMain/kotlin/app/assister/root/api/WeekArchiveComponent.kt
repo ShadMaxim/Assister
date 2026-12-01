@@ -29,6 +29,7 @@ data class WeekArchiveState(
     val returnEnabled: Boolean = false,
     val returning: Boolean = false,
     val returnMessage: String? = null,
+    val isInbox: Boolean = false,
 )
 
 data class WeekArchiveItem(val start: String, val dates: String, val archived: Int, val carried: Int, val raised: Int)

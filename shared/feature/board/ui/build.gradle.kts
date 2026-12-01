@@ -5,6 +5,7 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
+            implementation(project(":shared:core:time"))
             implementation(project(":shared:feature:board:api"))
             implementation(project(":shared:domain:api"))
             implementation(libs.kotlinx.datetime)

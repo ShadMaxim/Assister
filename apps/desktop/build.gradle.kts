@@ -37,6 +37,7 @@ kotlin {
                 implementation(project(":shared:feature:week:api"))
                 implementation(project(":shared:feature:week:impl"))
                 implementation(project(":shared:feature:week:ui"))
+                implementation(project(":shared:feature:inbox:impl"))
             }
         }
     }

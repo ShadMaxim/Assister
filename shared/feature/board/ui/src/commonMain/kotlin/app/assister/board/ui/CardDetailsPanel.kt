@@ -51,7 +51,7 @@ import app.assister.board.api.BoardIntent
 import app.assister.board.api.UndoNoticeItem
 import app.assister.core.ui.components.AssisterTextField
 import app.assister.core.ui.components.AssisterCheckbox
-import kotlinx.datetime.LocalDate
+import app.assister.core.time.parseCardDeadline
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
@@ -184,8 +184,4 @@ internal fun displayDeadline(iso: String): String = iso.split("-").let { parts -
     if (parts.size == 3) "${parts[2]}.${parts[1]}.${parts[0]}" else iso
 }
 
-internal fun parseDeadline(text: String): String? {
-    val match = Regex("^(\\d{2})\\.(\\d{2})\\.(\\d{4})$").matchEntire(text.trim()) ?: return null
-    val (day, month, year) = match.destructured
-    return try { LocalDate(year.toInt(), month.toInt(), day.toInt()).toString() } catch (_: IllegalArgumentException) { null }
-}
+internal fun parseDeadline(text: String): String? = parseCardDeadline(text)?.toString()

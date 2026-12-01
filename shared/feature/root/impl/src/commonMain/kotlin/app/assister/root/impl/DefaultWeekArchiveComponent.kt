@@ -42,6 +42,7 @@ class DefaultWeekArchiveComponent(
     override val uiState: StateFlow<WeekArchiveState> = store.mapStateIn(componentScope(dispatchers)) { state ->
         WeekArchiveState(
             projectName = projectName,
+            isInbox = projectId.isEmpty(),
             weeks = state.weeks.map { week ->
                 WeekArchiveItem(week.start.toString(), "${week.start} — ${week.end}", week.archived, week.carried, week.raised)
             },
@@ -56,7 +57,7 @@ class DefaultWeekArchiveComponent(
                 val done = card.doneAt?.toLocalDateTime(zone.current())?.date
                 val week = state.selected
                 buildString {
-                    append("«${card.title}» → $projectName · Текущая неделя, статус «Открыта».")
+                    append(if (projectId.isEmpty()) "«${card.title}» → Входящие, статус «Открыта»." else "«${card.title}» → $projectName · Текущая неделя, статус «Открыта».")
                     if (done != null && week != null) append(" В истории карточки останется, что она была выполнена ${done.day.pad()}.${done.month.number.pad()} и закрыта с неделей ${week.day.pad()}.${week.month.number.pad()}.")
                 }
             },

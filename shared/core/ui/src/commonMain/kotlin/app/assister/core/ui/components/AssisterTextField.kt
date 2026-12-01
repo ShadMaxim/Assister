@@ -24,7 +24,7 @@ import app.assister.core.ui.theme.AssisterTheme
 
 /**
  * Однострочное поле ввода в стиле «Командного центра». Enter на клавиатуре и «Готово»
- * на экранной клавиатуре вызывают [onSubmit].
+ * на экранной клавиатуре вызывают [onSubmit]. [decoration] оборачивает поле вместе с подсказкой.
  */
 @Composable
 fun AssisterTextField(
@@ -33,6 +33,8 @@ fun AssisterTextField(
     placeholder: String,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
+    readOnly: Boolean = false,
+    decoration: (@Composable (content: @Composable () -> Unit) -> Unit)? = null,
 ) {
     val colors = AssisterTheme.colors
     val typography = AssisterTheme.typography
@@ -41,30 +43,36 @@ fun AssisterTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.onPreviewKeyEvent { event ->
-            if (event.key == Key.Enter && event.type == KeyEventType.KeyDown) {
-                onSubmit()
+            if ((event.key == Key.Enter || event.key == Key.NumPadEnter) && event.type == KeyEventType.KeyDown) {
+                if (!readOnly) onSubmit()
                 true
             } else {
                 false
             }
         },
         singleLine = true,
+        readOnly = readOnly,
         textStyle = typography.body.copy(color = colors.textPrimary),
         cursorBrush = SolidColor(colors.accent),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+        keyboardActions = KeyboardActions(onDone = { if (!readOnly) onSubmit() }),
         decorationBox = { innerTextField ->
-            Box(
-                modifier = Modifier
-                    .background(colors.surfaceRaised, shape)
-                    .border(AssisterSizes.Stroke.hairline, colors.borderStrong, shape)
-                    .padding(horizontal = AssisterSpacing.m, vertical = AssisterSpacing.s),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (value.isEmpty()) {
-                    Text(placeholder, style = typography.body, color = colors.textMuted)
+            val content: @Composable (Modifier) -> Unit = { fieldModifier ->
+                Box(modifier = fieldModifier, contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) {
+                        Text(placeholder, style = typography.body, color = colors.textMuted)
+                    }
+                    innerTextField()
                 }
-                innerTextField()
+            }
+            if (decoration != null) {
+                decoration { content(Modifier) }
+            } else {
+                content(
+                    Modifier.background(colors.surfaceRaised, shape)
+                        .border(AssisterSizes.Stroke.hairline, colors.borderStrong, shape)
+                        .padding(horizontal = AssisterSpacing.m, vertical = AssisterSpacing.s),
+                )
             }
         },
     )

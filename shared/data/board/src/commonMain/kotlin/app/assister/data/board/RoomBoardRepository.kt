@@ -40,6 +40,8 @@ import app.assister.core.database.entity.OperationAction
 import app.assister.core.database.entity.OperationEntity
 import app.assister.core.database.entity.ProjectEntity
 import app.assister.domain.api.model.Board
+import app.assister.domain.api.model.InboxColumn
+import app.assister.domain.api.model.InboxDeadlineChange
 import app.assister.domain.api.model.UndoAction
 import app.assister.domain.api.model.UndoKind
 import app.assister.domain.api.model.UndoResult
@@ -119,6 +121,19 @@ class RoomBoardRepository(
                 val summary = byDate[week.weekStart]
                 ArchivedWeek(start, start.plus(DatePeriod(days = 6)), summary?.archived ?: 0, summary?.carried ?: 0, summary?.raised ?: 0)
             }
+        }
+
+    override fun observeInboxArchivedWeeks(): Flow<List<ArchivedWeek>> =
+        dao.observeInboxArchivedWeeks().map { weeks ->
+            weeks.map { week ->
+                val start = LocalDate.parse(week.weekStart)
+                ArchivedWeek(start, start.plus(DatePeriod(days = 6)), week.inboxArchived, 0, 0)
+            }
+        }
+
+    override fun observeInboxArchivedWeekCards(weekStart: LocalDate): Flow<List<ArchivedWeekCard>> =
+        dao.observeInboxArchivedWeekCards(weekStart.toString()).map { cards ->
+            cards.map { ArchivedWeekCard(CardId(it.id), it.title, it.description, it.deadline?.let(LocalDate::parse), it.carryCount, it.doneAt?.let(Instant::fromEpochMilliseconds)) }
         }
 
     override suspend fun returnArchivedCard(cardId: CardId): app.assister.domain.api.model.week.ReturnArchivedCardResult =
@@ -232,10 +247,34 @@ class RoomBoardRepository(
 
     override fun observeInboxArchive(): Flow<List<app.assister.domain.api.model.InboxCard>> = dao.observeInboxArchive().map { cards -> cards.map { it.toInboxCard() } }
 
+    override fun observeInboxColumns(projectId: ProjectId): Flow<List<InboxColumn>> =
+        dao.observeColumns(projectId.value, includeArchivedProject = false).map { columns ->
+            columns.map { InboxColumn(ColumnId(it.id), it.title, it.kind.toColumnKind()) }
+        }
+
+    override suspend fun setInboxCardDeadline(cardId: CardId, deadline: LocalDate?): Boolean =
+        dao.setInboxCardDeadline(cardId.value, deadline?.toString(), clock.now().toEpochMilliseconds())
+
+    override suspend fun moveInboxCard(
+        cardId: CardId,
+        projectId: ProjectId,
+        columnId: ColumnId,
+        deadline: InboxDeadlineChange,
+    ): Long? = dao.moveInboxCard(
+        cardId = cardId.value,
+        projectId = projectId.value,
+        columnId = columnId.value,
+        updateDeadline = deadline is InboxDeadlineChange.Set,
+        deadline = (deadline as? InboxDeadlineChange.Set)?.date?.toString(),
+        now = clock.now().toEpochMilliseconds(),
+        nextKey = SortKeys::after,
+    )
+
     private fun CardEntity.toInboxCard() = app.assister.domain.api.model.InboxCard(
         CardId(id), title, isDone, Instant.fromEpochMilliseconds(createdAt), doneAt?.let(Instant::fromEpochMilliseconds),
         if (source == app.assister.core.database.entity.CardSourceValue.VOICE) app.assister.domain.api.model.CardSource.Voice else app.assister.domain.api.model.CardSource.Manual,
         archivedWeekStart?.let(LocalDate::parse),
+        deadline?.let(LocalDate::parse),
     )
 
     override fun observeMyWeek(): Flow<List<app.assister.domain.api.model.MyWeekGroup>> = dao.observeMyWeek().map { rows ->

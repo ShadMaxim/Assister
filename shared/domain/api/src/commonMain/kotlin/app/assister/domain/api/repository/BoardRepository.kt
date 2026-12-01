@@ -1,6 +1,8 @@
 package app.assister.domain.api.repository
 
 import app.assister.domain.api.model.Board
+import app.assister.domain.api.model.InboxColumn
+import app.assister.domain.api.model.InboxDeadlineChange
 import app.assister.domain.api.model.UndoAction
 import app.assister.domain.api.model.UndoResult
 import app.assister.domain.api.model.CardId
@@ -33,6 +35,8 @@ interface BoardRepository {
 
     fun observeArchivedWeeks(projectId: ProjectId): Flow<List<app.assister.domain.api.model.week.ArchivedWeek>>
 
+    fun observeInboxArchivedWeeks(): Flow<List<app.assister.domain.api.model.week.ArchivedWeek>>
+    fun observeInboxArchivedWeekCards(weekStart: LocalDate): Flow<List<app.assister.domain.api.model.week.ArchivedWeekCard>>
     suspend fun returnArchivedCard(cardId: CardId): app.assister.domain.api.model.week.ReturnArchivedCardResult
     fun observeArchivedWeekCards(projectId: ProjectId, weekStart: LocalDate): Flow<List<app.assister.domain.api.model.week.ArchivedWeekCard>>
 
@@ -103,6 +107,11 @@ interface BoardRepository {
     suspend fun addInboxCard(title: String, source: app.assister.domain.api.model.CardSource): app.assister.domain.api.model.CardId?
     fun observeInbox(): Flow<List<app.assister.domain.api.model.InboxCard>>
     fun observeInboxArchive(): Flow<List<app.assister.domain.api.model.InboxCard>>
+    fun observeInboxColumns(projectId: ProjectId): Flow<List<InboxColumn>>
+    suspend fun setInboxCardDeadline(cardId: CardId, deadline: LocalDate?): Boolean
+
+    /** Переносит карточку в конец колонки; возвращает ID отмены или null для недоступной цели/карточки. */
+    suspend fun moveInboxCard(cardId: CardId, projectId: ProjectId, columnId: ColumnId, deadline: InboxDeadlineChange): Long?
 
     /** Текущее состояние доски как вход расчёта закрытия недели [weekStart]; обновляется при изменениях (U03). */
     fun observeClosingInput(weekStart: LocalDate): Flow<app.assister.domain.api.model.week.WeekClosingInput>

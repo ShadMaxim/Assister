@@ -52,6 +52,8 @@ class WeekArchiveStoreFactory(
     private val observeCards: ObserveArchivedWeekCardsUseCase,
     private val observeArchivedProjects: ObserveArchivedProjectsUseCase,
     private val returnCard: ReturnArchivedCardUseCase,
+    private val observeInboxWeeks: app.assister.domain.api.usecase.ObserveInboxArchivedWeeksUseCase,
+    private val observeInboxCards: app.assister.domain.api.usecase.ObserveInboxArchivedWeekCardsUseCase,
 ) {
     fun create(project: ProjectId, initialWeek: LocalDate?): WeekArchiveStore = object : WeekArchiveStore,
         Store<WeekArchiveStore.Intent, WeekArchiveStore.State, Nothing> by storeFactory.create(
@@ -80,14 +82,14 @@ class WeekArchiveStoreFactory(
         private var cardsJob: Job? = null
 
         override fun executeAction(action: Unit) {
-            scope.launch {
+            if (project.value.isNotEmpty()) scope.launch {
                 try { observeArchivedProjects().collect { projects -> dispatch(Message.ProjectArchived(projects.any { it.id == project })) } }
                 catch (error: CancellationException) { throw error }
                 catch (_: Exception) { dispatch(Message.ProjectArchived(false)) }
             }
             scope.launch {
                 try {
-                    observeWeeks(project).collect { weeks ->
+                    (if (project.value.isEmpty()) observeInboxWeeks() else observeWeeks(project)).collect { weeks ->
                         val selected = state().selected?.takeIf { date -> weeks.any { it.start == date } }
                             ?: if (initialWeek == null) weeks.firstOrNull()?.start
                             else initialWeek.takeIf { date -> weeks.any { it.start == date } }
@@ -141,7 +143,7 @@ class WeekArchiveStoreFactory(
             dispatch(Message.Selected(date))
             if (date == null) return
             cardsJob = scope.launch {
-                try { observeCards(project, date).collect { dispatch(Message.Cards(date, it)) } }
+                try { (if (project.value.isEmpty()) observeInboxCards(date) else observeCards(project, date)).collect { dispatch(Message.Cards(date, it)) } }
                 catch (error: CancellationException) { throw error }
                 catch (_: Exception) { dispatch(Message.Failed) }
             }

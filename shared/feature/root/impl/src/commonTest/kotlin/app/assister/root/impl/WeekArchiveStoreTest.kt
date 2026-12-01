@@ -48,6 +48,7 @@ class WeekArchiveStoreTest {
             ObserveArchivedWeekCardsUseCase { _, _ -> flowOf(emptyList()) },
             object : ObserveArchivedProjectsUseCase { override fun invoke() = flowOf(emptyList<Project>()) },
             ReturnArchivedCardUseCase { ReturnArchivedCardResult.Returned },
+            { flowOf(emptyList()) }, { flowOf(emptyList()) },
         ).create(ProjectId("p"), recent)
         try {
             assertEquals(recent, store.state.selected)
@@ -89,6 +90,7 @@ class WeekArchiveStoreTest {
             ObserveArchivedWeekCardsUseCase { _, _ -> cards },
             object : ObserveArchivedProjectsUseCase { override fun invoke() = archivedProjects },
             ReturnArchivedCardUseCase { id -> calls += id; gate.await() },
+            { flowOf(emptyList()) }, { flowOf(emptyList()) },
         ).create(ProjectId("p"), null)
         try {
             assertEquals(CardId("a"), store.state.selectedCard)

@@ -7,6 +7,7 @@ kotlin {
         commonMain.dependencies {
             api(project(":shared:feature:board:api"))
             api(project(":shared:feature:week:api"))
+            api(project(":shared:feature:inbox:api"))
         }
     }
 }

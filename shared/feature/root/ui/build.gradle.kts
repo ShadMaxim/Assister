@@ -8,6 +8,7 @@ kotlin {
             implementation(project(":shared:feature:root:api"))
             implementation(project(":shared:feature:board:ui"))
             implementation(project(":shared:feature:week:ui"))
+            implementation(project(":shared:feature:inbox:ui"))
         }
     }
 }

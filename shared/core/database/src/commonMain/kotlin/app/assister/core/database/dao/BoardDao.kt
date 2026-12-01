@@ -33,8 +33,12 @@ abstract class BoardDao {
     @Query("SELECT * FROM projects WHERE id = :projectId AND deleted_at IS NULL AND archived_at IS NULL")
     abstract fun observeProject(projectId: String): Flow<ProjectEntity?>
 
-    @Query("SELECT board_columns.* FROM board_columns JOIN projects ON projects.id = board_columns.project_id WHERE board_columns.project_id = :projectId AND board_columns.deleted_at IS NULL AND projects.deleted_at IS NULL ORDER BY board_columns.sort_key, board_columns.id")
-    abstract fun observeColumns(projectId: String): Flow<List<ColumnEntity>>
+    @Query(
+        "SELECT board_columns.* FROM board_columns JOIN projects ON projects.id = board_columns.project_id " +
+            "WHERE board_columns.project_id = :projectId AND board_columns.deleted_at IS NULL AND projects.deleted_at IS NULL " +
+            "AND (:includeArchivedProject OR projects.archived_at IS NULL) ORDER BY board_columns.sort_key, board_columns.id",
+    )
+    abstract fun observeColumns(projectId: String, includeArchivedProject: Boolean = true): Flow<List<ColumnEntity>>
 
     /** Карточки на доске проекта: без удалённых и без ушедших в архив. */
     @Query(
@@ -97,7 +101,8 @@ abstract class BoardDao {
     @Query("INSERT INTO meta (key, value) VALUES (:key, :value) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
     abstract suspend fun upsertMeta(key: String, value: String)
 
-    @Query("SELECT undo_actions.*, cards.title AS display_title, projects.name AS display_project, board_columns.title AS display_column FROM undo_actions JOIN cards ON cards.id = undo_actions.card_id JOIN board_columns ON board_columns.id = cards.column_id JOIN projects ON projects.id = board_columns.project_id WHERE undo_actions.consumed_at IS NULL AND undo_actions.invalidated_at IS NULL ORDER BY undo_actions.id DESC LIMIT 1")
+    // Перенос из «Входящих» показывает уведомление на своём экране по ID из транзакции.
+    @Query("SELECT undo_actions.*, cards.title AS display_title, projects.name AS display_project, board_columns.title AS display_column FROM undo_actions JOIN cards ON cards.id = undo_actions.card_id JOIN board_columns ON board_columns.id = cards.column_id JOIN projects ON projects.id = board_columns.project_id WHERE undo_actions.consumed_at IS NULL AND undo_actions.invalidated_at IS NULL AND NOT (undo_actions.kind = 'move' AND undo_actions.previous_column_id IS NULL) ORDER BY undo_actions.id DESC LIMIT 1")
     abstract fun observeLatestUndoDisplay(): Flow<UndoDisplayRow?>
 
     @Query("SELECT * FROM undo_actions WHERE id = :id")
@@ -114,8 +119,8 @@ abstract class BoardDao {
 
     @Insert protected abstract suspend fun insertUndo(action: UndoActionEntity): Long
 
-    @Query("SELECT COUNT(*) FROM cards WHERE column_id = :columnId AND sort_key = :key AND deleted_at IS NULL AND id != :exceptId")
-    protected abstract suspend fun cardsAtKey(columnId: String, key: String, exceptId: String): Int
+    @Query("SELECT COUNT(*) FROM cards WHERE column_id IS :columnId AND sort_key = :key AND deleted_at IS NULL AND id != :exceptId")
+    protected abstract suspend fun cardsAtKey(columnId: String?, key: String, exceptId: String): Int
 
     @Query("SELECT (SELECT COUNT(*) FROM checklist_items WHERE card_id = :cardId) + (SELECT COUNT(*) FROM card_comments WHERE card_id = :cardId) + (SELECT COUNT(*) FROM card_links WHERE card_id = :cardId) + (SELECT COUNT(*) FROM card_labels WHERE card_id = :cardId)")
     protected abstract suspend fun relatedRecordCount(cardId: String): Int
@@ -129,7 +134,7 @@ abstract class BoardDao {
         expectedSortKey = after.sortKey, expectedDone = after.isDone, expectedDoneAt = after.doneAt,
         expectedDeletedAt = after.deletedAt, createdAt = now, consumedAt = null, invalidatedAt = null)
 
-    private fun undoOperation(cardId: String, field: String?, value: String?, now: Long, action: String = OperationAction.SET) =
+    private fun cardOperation(cardId: String, field: String?, value: String?, now: Long, action: String = OperationAction.SET) =
         OperationEntity(Uuid.random().toString(), EntityType.CARD, cardId, action, field, value, now, null)
 
     /** Результат: applied, already_undone, conflict или unavailable. */
@@ -143,14 +148,17 @@ abstract class BoardDao {
         when (undo.kind) {
             "move" -> {
                 if (card.deletedAt != null || card.archivedWeekStart != null || card.columnId != undo.expectedColumnId || card.sortKey != undo.expectedSortKey) return "conflict"
-                val previousColumn = undo.previousColumnId ?: return "conflict"
+                val previousColumn = undo.previousColumnId
                 val previousKey = undo.previousSortKey ?: return "conflict"
-                val target = activeColumn(previousColumn) ?: return "unavailable"
-                if (column.projectId != target.projectId || cardsAtKey(previousColumn, previousKey, card.id) != 0) return "conflict"
+                if (previousColumn != null) {
+                    val target = activeColumn(previousColumn) ?: return "unavailable"
+                    if (column.projectId != target.projectId) return "conflict"
+                }
+                if (cardsAtKey(previousColumn, previousKey, card.id) != 0) return "conflict"
                 updateCardPosition(card.id, previousColumn, previousKey, now)
                 val ops = buildList {
-                    if (card.columnId != previousColumn) add(undoOperation(card.id, "column_id", previousColumn, now))
-                    add(undoOperation(card.id, "sort_key", previousKey, now))
+                    if (card.columnId != previousColumn) add(cardOperation(card.id, "column_id", previousColumn, now))
+                    add(cardOperation(card.id, "sort_key", previousKey, now))
                 }
                 insertOperations(ops)
             }
@@ -158,20 +166,20 @@ abstract class BoardDao {
                 if (card.deletedAt != null || card.archivedWeekStart != null || card.isDone != undo.expectedDone || card.doneAt != undo.expectedDoneAt) return "conflict"
                 val previous = undo.previousDone ?: return "conflict"
                 updateCardDone(card.id, previous, undo.previousDoneAt, now)
-                insertOperations(listOf(undoOperation(card.id, "is_done", previous.toString(), now),
-                    undoOperation(card.id, "done_at", undo.previousDoneAt?.toString(), now)))
+                insertOperations(listOf(cardOperation(card.id, "is_done", previous.toString(), now),
+                    cardOperation(card.id, "done_at", undo.previousDoneAt?.toString(), now)))
             }
             "delete" -> {
                 if (card.deletedAt == null || card.deletedAt != undo.expectedDeletedAt || card.columnId != undo.expectedColumnId || card.sortKey != undo.expectedSortKey || card.isDone != undo.expectedDone || card.doneAt != undo.expectedDoneAt) return "conflict"
-                if (cardsAtKey(card.columnId ?: return "unavailable", card.sortKey, card.id) != 0) return "conflict"
+                if (cardsAtKey(column.id, card.sortKey, card.id) != 0) return "conflict"
                 check(restoreDeletedCard(card.id, now) == 1)
-                insertOperations(listOf(undoOperation(card.id, "deleted_at", null, now)))
+                insertOperations(listOf(cardOperation(card.id, "deleted_at", null, now)))
             }
             "voice_create" -> {
                 if (card.deletedAt != null || card.archivedWeekStart != null || card.columnId != undo.expectedColumnId || card.sortKey != undo.expectedSortKey ||
                     card.isDone != undo.expectedDone || card.doneAt != undo.expectedDoneAt || relatedRecordCount(card.id) != 0) return "conflict"
                 check(markCardDeleted(card.id, now) == 1)
-                insertOperations(listOf(undoOperation(card.id, null, null, now, OperationAction.DELETE)))
+                insertOperations(listOf(cardOperation(card.id, null, null, now, OperationAction.DELETE)))
             }
             else -> return "unavailable"
         }
@@ -212,12 +220,17 @@ abstract class BoardDao {
     @Transaction
     open suspend fun setCardDeadline(cardId: String, deadline: String?, updatedAt: Long, operation: OperationEntity): Boolean {
         val card = activeBoardCard(cardId) ?: return false
-        if (card.deadline == deadline) return true
-        invalidateUndo(cardId, "voice_create", updatedAt)
-        updateCardDeadline(cardId, deadline, updatedAt)
-        insertOperations(listOf(operation))
+        writeCardDeadline(card, deadline, updatedAt, operation)
         return true
     }
+
+    private suspend fun writeCardDeadline(card: CardEntity, deadline: String?, now: Long, operation: OperationEntity) {
+        if (card.deadline == deadline) return
+        invalidateUndo(card.id, "voice_create", now)
+        updateCardDeadline(card.id, deadline, now)
+        insertOperations(listOf(operation))
+    }
+
 
     @Query("SELECT cards.* FROM cards JOIN board_columns ON board_columns.id = cards.column_id JOIN projects ON projects.id = board_columns.project_id WHERE cards.id = :cardId AND board_columns.deleted_at IS NULL AND projects.deleted_at IS NULL")
     protected abstract suspend fun availableCardIncludingDeleted(cardId: String): CardEntity?
@@ -319,7 +332,7 @@ abstract class BoardDao {
     }
 
     @Query("UPDATE cards SET column_id = :targetId, sort_key = :sortKey, updated_at = :now WHERE id = :cardId AND deleted_at IS NULL")
-    protected abstract suspend fun updateCardPosition(cardId: String, targetId: String, sortKey: String, now: Long)
+    protected abstract suspend fun updateCardPosition(cardId: String, targetId: String?, sortKey: String, now: Long)
 
     @Query("UPDATE board_columns SET deleted_at = :now, updated_at = :now WHERE id = :columnId AND kind = 'custom' AND deleted_at IS NULL")
     protected abstract suspend fun markCustomColumnDeleted(columnId: String, now: Long): Int
@@ -443,9 +456,9 @@ abstract class BoardDao {
         val card = CardEntity(id, columnId, title, "", nextKey(lastCardSortKey(columnId)), false, null, null, 0, null, now, now, null,
             source = CardSourceValue.VOICE)
         insertCards(listOf(card))
-        insertOperations(listOf(undoOperation(id, null, title, now, OperationAction.CREATE),
-            undoOperation(id, "column_id", columnId, now), undoOperation(id, "sort_key", card.sortKey, now),
-            undoOperation(id, "source", CardSourceValue.VOICE, now)))
+        insertOperations(listOf(cardOperation(id, null, title, now, OperationAction.CREATE),
+            cardOperation(id, "column_id", columnId, now), cardOperation(id, "sort_key", card.sortKey, now),
+            cardOperation(id, "source", CardSourceValue.VOICE, now)))
         insertUndo(undoSnapshot("voice_create", card, card, now))
         return true
     }
@@ -465,8 +478,45 @@ abstract class BoardDao {
     @Query("SELECT * FROM cards WHERE id = :cardId AND column_id IS NULL AND deleted_at IS NULL AND archived_week_start IS NULL")
     protected abstract suspend fun activeInboxCard(cardId: String): CardEntity?
 
-    @Query("SELECT sort_key FROM cards WHERE column_id IS NULL ORDER BY sort_key DESC LIMIT 1")
+    // Карточки, добавленные после переноса, не занимают исходную позицию операции с доступной отменой.
+    @Query(
+        "SELECT MAX(sort_key) FROM (SELECT sort_key FROM cards WHERE column_id IS NULL UNION ALL " +
+            "SELECT previous_sort_key AS sort_key FROM undo_actions WHERE kind = 'move' AND previous_column_id IS NULL " +
+            "AND consumed_at IS NULL AND invalidated_at IS NULL)",
+    )
     protected abstract suspend fun lastInboxSortKey(): String?
+
+    @Transaction
+    open suspend fun setInboxCardDeadline(cardId: String, deadline: String?, now: Long): Boolean {
+        val card = activeInboxCard(cardId) ?: return false
+        writeCardDeadline(card, deadline, now, cardOperation(cardId, "deadline", deadline, now))
+        return true
+    }
+
+    /** Перенос, явная правка дедлайна, журнал и запись отмены фиксируются вместе. */
+    @Transaction
+    open suspend fun moveInboxCard(
+        cardId: String,
+        projectId: String,
+        columnId: String,
+        updateDeadline: Boolean,
+        deadline: String?,
+        now: Long,
+        nextKey: (String?) -> String,
+    ): Long? {
+        val card = activeInboxCard(cardId) ?: return null
+        val target = activeColumn(columnId)?.takeIf { it.projectId == projectId } ?: return null
+        val key = nextKey(lastCardSortKey(target.id))
+        invalidateUndo(card.id, "move", now)
+        updateCardPosition(card.id, target.id, key, now)
+        insertOperations(listOf(
+            cardOperation(card.id, "column_id", target.id, now),
+            cardOperation(card.id, "sort_key", key, now),
+        ))
+        if (updateDeadline) writeCardDeadline(card, deadline, now, cardOperation(card.id, "deadline", deadline, now))
+        return insertUndo(undoSnapshot("move", card, card.copy(columnId = target.id, sortKey = key), now))
+    }
+
 
     /** Карточка во «Входящих» (I01): новый ключ в конце, источник и операции журнала — одной транзакцией. */
     @Transaction
@@ -474,8 +524,8 @@ abstract class BoardDao {
         if (title.isBlank()) return null
         val card = CardEntity(id, null, title, "", nextKey(lastInboxSortKey()), false, null, null, 0, null, now, now, null, source = source)
         insertCards(listOf(card))
-        insertOperations(listOf(undoOperation(id, null, title, now, OperationAction.CREATE),
-            undoOperation(id, "sort_key", card.sortKey, now), undoOperation(id, "source", source, now)))
+        insertOperations(listOf(cardOperation(id, null, title, now, OperationAction.CREATE),
+            cardOperation(id, "sort_key", card.sortKey, now), cardOperation(id, "source", source, now)))
         return card
     }
 
@@ -524,6 +574,12 @@ abstract class BoardDao {
     """)
     abstract fun observeArchivedWeekCards(projectId: String, weekStart: String): Flow<List<CardEntity>>
 
+    @Query("SELECT closed_weeks.* FROM closed_weeks WHERE EXISTS (SELECT 1 FROM cards WHERE cards.column_id IS NULL AND cards.deleted_at IS NULL AND cards.archived_week_start = closed_weeks.week_start) ORDER BY week_start DESC")
+    abstract fun observeInboxArchivedWeeks(): Flow<List<ClosedWeekEntity>>
+
+    @Query("SELECT * FROM cards WHERE column_id IS NULL AND deleted_at IS NULL AND archived_week_start = :weekStart ORDER BY archived_sort_key, id")
+    abstract fun observeInboxArchivedWeekCards(weekStart: String): Flow<List<CardEntity>>
+
     @Query("SELECT * FROM cards WHERE id = :cardId")
     protected abstract suspend fun cardById(cardId: String): CardEntity?
 
@@ -534,7 +590,7 @@ abstract class BoardDao {
     protected abstract suspend fun currentWeekColumn(projectId: String): ColumnEntity?
 
     @Query("UPDATE cards SET column_id = :columnId, sort_key = :sortKey, is_done = 0, done_at = NULL, archived_week_start = NULL, archived_sort_key = NULL, updated_at = :now WHERE id = :cardId AND archived_week_start IS NOT NULL AND deleted_at IS NULL")
-    protected abstract suspend fun updateReturnedCard(cardId: String, columnId: String, sortKey: String, now: Long): Int
+    protected abstract suspend fun updateReturnedCard(cardId: String, columnId: String?, sortKey: String, now: Long): Int
 
     /**
      * Возвращает архивную карточку открытой в конец текущей недели её проекта (W11).
@@ -545,20 +601,22 @@ abstract class BoardDao {
         val card = cardById(cardId) ?: return "unavailable"
         if (card.deletedAt != null) return "unavailable"
         if (card.archivedWeekStart == null) return "already_returned"
-        val project = card.columnId?.let { projectOfColumn(it) } ?: return "unavailable"
-        if (project.deletedAt != null) return "unavailable"
-        if (project.archivedAt != null) return "project_archived"
-        val target = currentWeekColumn(project.id) ?: return "unavailable"
-        val key = keyAfter(lastCardSortKey(target.id))
-        check(updateReturnedCard(cardId, target.id, key, now) == 1)
+        val targetId = if (card.columnId == null) null else {
+            val project = projectOfColumn(card.columnId) ?: return "unavailable"
+            if (project.deletedAt != null) return "unavailable"
+            if (project.archivedAt != null) return "project_archived"
+            (currentWeekColumn(project.id) ?: return "unavailable").id
+        }
+        val key = keyAfter(if (targetId == null) lastInboxSortKey() else lastCardSortKey(targetId))
+        check(updateReturnedCard(cardId, targetId, key, now) == 1)
         invalidateAllUndo(cardId, now)
         insertOperations(listOf(
-            undoOperation(cardId, "archived_week_start", null, now),
-            undoOperation(cardId, "archived_sort_key", null, now),
-            undoOperation(cardId, "is_done", "false", now),
-            undoOperation(cardId, "done_at", null, now),
-            undoOperation(cardId, "column_id", target.id, now),
-            undoOperation(cardId, "sort_key", key, now),
+            cardOperation(cardId, "archived_week_start", null, now),
+            cardOperation(cardId, "archived_sort_key", null, now),
+            cardOperation(cardId, "is_done", "false", now),
+            cardOperation(cardId, "done_at", null, now),
+            cardOperation(cardId, "column_id", targetId, now),
+            cardOperation(cardId, "sort_key", key, now),
         ))
         return "returned"
     }

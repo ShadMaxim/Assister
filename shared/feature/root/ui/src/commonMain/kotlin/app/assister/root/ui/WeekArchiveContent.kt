@@ -52,7 +52,7 @@ internal fun WeekArchiveScreen(
             verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s),
         ) {
             Text("Архив · ${state.projectName}", style = type.bodyStrong, color = colors.textPrimary)
-            Text("← Доска", Modifier.clickable(onClick = onBack).padding(AssisterSpacing.s), style = type.body, color = colors.textSecondary)
+            Text(if (state.isInbox) "← Входящие" else "← Доска", Modifier.clickable(onClick = onBack).padding(AssisterSpacing.s), style = type.body, color = colors.textSecondary)
             state.weeks.forEach { week ->
                 Column(
                     Modifier.fillMaxWidth()
@@ -60,7 +60,7 @@ internal fun WeekArchiveScreen(
                         .clickable { onSelect(week.start) }.padding(AssisterSpacing.s),
                 ) {
                     Text(week.dates, style = type.bodyStrong, color = colors.textPrimary)
-                    Text("✓${week.archived} · ↻${week.carried} · ↑${week.raised}", style = type.meta, color = colors.textMuted)
+                    Text(if (state.isInbox) "✓${week.archived}" else "✓${week.archived} · ↻${week.carried} · ↑${week.raised}", style = type.meta, color = colors.textMuted)
                 }
             }
         }
@@ -71,14 +71,14 @@ internal fun WeekArchiveScreen(
             when {
                 state.loading -> Text("Загрузка…", style = type.body, color = colors.textMuted)
                 state.error -> Text("Не удалось загрузить архив.", style = type.body, color = colors.danger)
-                state.weeks.isEmpty() -> Text("В архиве проекта пока нет закрытых карточек", style = type.body, color = colors.textMuted)
+                state.weeks.isEmpty() -> Text(if (state.isInbox) "В архиве входящих пока нет закрытых карточек" else "В архиве проекта пока нет закрытых карточек", style = type.body, color = colors.textMuted)
                 else -> {
                     val week = state.weeks.firstOrNull { it.start == state.selectedWeek }
                     if (week == null) {
                         Text("За выбранную неделю нет архивных карточек", style = type.body, color = colors.textMuted)
                     } else {
                         Text(week.dates, style = type.screenTitle, color = colors.textPrimary)
-                        Text("Закрыто ${week.archived} · Перенесено ${week.carried} · Из плана ${week.raised}", style = type.body, color = colors.textSecondary)
+                        Text(if (state.isInbox) "Закрыто ${week.archived}" else "Закрыто ${week.archived} · Перенесено ${week.carried} · Из плана ${week.raised}", style = type.body, color = colors.textSecondary)
                         state.cards.forEach { card ->
                             val selected = card.id == state.selectedCard
                             Row(Modifier.fillMaxWidth().background(if (selected) colors.surfaceSelected else colors.surfaceRaised, AssisterTheme.shapes.card)

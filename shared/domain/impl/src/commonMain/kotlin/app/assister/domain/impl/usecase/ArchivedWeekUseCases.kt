@@ -27,3 +27,13 @@ class DefaultReturnArchivedCardUseCase(private val repository: BoardRepository) 
 class DefaultObserveMyWeekUseCase(private val repository: BoardRepository) : app.assister.domain.api.usecase.ObserveMyWeekUseCase {
     override fun invoke() = repository.observeMyWeek()
 }
+
+@ContributesBinding(AppScope::class)
+class DefaultObserveInboxArchivedWeeksUseCase(private val repository: BoardRepository) : app.assister.domain.api.usecase.ObserveInboxArchivedWeeksUseCase {
+    override fun invoke() = repository.observeInboxArchivedWeeks()
+}
+
+@ContributesBinding(AppScope::class)
+class DefaultObserveInboxArchivedWeekCardsUseCase(private val repository: BoardRepository) : app.assister.domain.api.usecase.ObserveInboxArchivedWeekCardsUseCase {
+    override fun invoke(weekStart: LocalDate) = repository.observeInboxArchivedWeekCards(weekStart)
+}

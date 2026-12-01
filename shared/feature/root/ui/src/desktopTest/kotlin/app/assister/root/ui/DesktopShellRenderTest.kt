@@ -24,6 +24,14 @@ import app.assister.board.api.ProjectColor
 import app.assister.board.ui.BoardContent
 import app.assister.core.ui.theme.AssisterPlatform
 import app.assister.core.ui.theme.AssisterTheme
+import app.assister.inbox.api.InboxCardItem
+import app.assister.inbox.api.InboxComponent
+import app.assister.inbox.api.InboxIntent
+import app.assister.inbox.api.InboxUiState
+import app.assister.root.api.RootComponent
+import com.arkivanov.decompose.Child
+import com.arkivanov.decompose.router.stack.ChildStack
+import com.arkivanov.decompose.value.MutableValue
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,6 +49,77 @@ class DesktopShellRenderTest {
 
     @Test
     fun rendersLongProjectList() = render("desktop-shell-long", 40)
+
+    @Test
+    fun inboxNavigationDisplaysLatestOpenCount() {
+        val board = object : BoardComponent {
+            override val uiState = MutableStateFlow<BoardUiState>(
+                BoardUiState.Content("", persistentListOf(ProjectItem("one", "Проект", true)), null),
+            )
+            override fun onIntent(intent: BoardIntent) = Unit
+        }
+        val cards = persistentListOf(
+            InboxCardItem("talk", "Посмотреть доклад про Compose Hot Reload", "голос · 26.11", isDone = false),
+            InboxCardItem("domain", "Продлить домен", "быстрый ввод · 28.11", isDone = false),
+            InboxCardItem("book", "Вернуть книгу", "быстрый ввод · 25.11 · выполнено 25.11", isDone = true),
+        )
+        val inboxComponent = object : InboxComponent {
+            override val uiState = MutableStateFlow(InboxUiState(loading = false, openCount = 1))
+            override fun onIntent(intent: InboxIntent) = Unit
+        }
+        val boardChild = Child.Created<String, RootComponent.Child>("board", RootComponent.Child.Board(board))
+        val root = object : RootComponent {
+            override val inbox = inboxComponent
+            override val stack = MutableValue(ChildStack(active = boardChild))
+            override fun showInbox() {
+                stack.value = ChildStack(
+                    active = Child.Created("inbox", RootComponent.Child.Inbox(inbox)),
+                    backStack = listOf(boardChild),
+                )
+            }
+            override fun showInboxArchive() = Unit
+            override fun showBoard() { stack.value = ChildStack(active = boardChild) }
+            override fun showArchive() = Unit
+            override fun showMyWeek() = Unit
+            override fun showWeekArchive(projectId: String, projectName: String, weekStart: String?) = Unit
+        }
+        val scene = ImageComposeScene(width = 1440, height = 960, density = Density(1f)) {
+            AssisterTheme(platform = AssisterPlatform.Desktop) { RootContent(root, Modifier.fillMaxSize()) }
+        }
+        try {
+            fun all() = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
+            fun inboxItem(): SemanticsNode = all().first { item ->
+                item.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    item.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Входящие" } == true
+            }
+            fun labels() = inboxItem().config[SemanticsProperties.Text].map { it.text }
+            scene.render()
+            assertEquals(listOf("Входящие", "1"), labels())
+            assertEquals(false, inboxItem().config[SemanticsProperties.Selected])
+
+            inboxComponent.uiState.value = InboxUiState(
+                loading = false, cards = cards, openCount = 2, doneCount = 1, weekNumber = 48,
+            )
+            scene.render()
+            assertEquals(listOf("Входящие", "2"), labels())
+            requireNotNull(inboxItem().config[SemanticsActions.OnClick].action)()
+            scene.render()
+            assertEquals(true, inboxItem().config[SemanticsProperties.Selected])
+            assertTrue(all().any { row ->
+                row.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "2 открыто · 1 выполнено · в архив входящих при закрытии W48" } == true
+            })
+            val dir = File(requireNotNull(System.getProperty("assister.renderDir"))).apply { mkdirs() }
+            File(dir, "desktop-inbox.png").writeBytes(requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG)).bytes)
+
+            root.showBoard()
+            inboxComponent.uiState.value = InboxUiState(loading = false, openCount = 0)
+            scene.render()
+            assertEquals(listOf("Входящие", "0"), labels())
+            assertEquals(false, inboxItem().config[SemanticsProperties.Selected])
+        } finally {
+            scene.close()
+        }
+    }
 
     @Test
     fun projectMenuDispatchesPinAndColor() {

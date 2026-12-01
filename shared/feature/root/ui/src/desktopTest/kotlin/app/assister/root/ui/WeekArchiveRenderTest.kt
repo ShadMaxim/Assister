@@ -35,10 +35,16 @@ class WeekArchiveRenderTest {
                 val labels = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
                     .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { text -> text.text } }
                 if (state.weeks.isEmpty()) assertTrue(labels.any { it.contains("пока нет") })
-                else assertTrue(labels.containsAll(listOf("Архив · Проект", "Задача", "2026-11-23 — 2026-11-29")))
+                else assertTrue(labels.containsAll(listOf("Архив · ${state.projectName}", "Задача", "2026-11-23 — 2026-11-29")))
             } finally { scene.close() }
         }
         render(WeekArchiveState("Проект", loading = false), "week-archive-empty.png")
+        render(
+            WeekArchiveState("Входящие", listOf(WeekArchiveItem("2026-11-23", "2026-11-23 — 2026-11-29", 1, 0, 0)),
+                "2026-11-23", listOf(WeekArchiveCard("1", "Задача", "2026-11-27", 0)), loading = false,
+                selectedCard = "1", returnEnabled = true, returnHint = "«Задача» → Входящие, статус «Открыта».", isInbox = true),
+            "inbox-archive.png",
+        )
         render(
             WeekArchiveState("Проект", listOf(WeekArchiveItem("2026-11-23", "2026-11-23 — 2026-11-29", 1, 2, 3)),
                 "2026-11-23", listOf(WeekArchiveCard("1", "Задача", "2026-11-27", 2)), loading = false),

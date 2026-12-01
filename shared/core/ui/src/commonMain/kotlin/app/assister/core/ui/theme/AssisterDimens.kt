@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.dp
 
 /** Шкала отступов. Источник значений — группа `space` в `design/tokens.json`. */
 object AssisterSpacing {
+    val xxs = 2.dp
     val xs = 4.dp
     val columnInset = 6.dp
     val s = 8.dp
@@ -33,6 +34,9 @@ object AssisterSizes {
         val commandBar = 44.dp
         val statusBar = 30.dp
         val navItem = 28.dp
+        val inboxRow = 52.dp
+        val inboxChoice = 32.dp
+        val inboxAction = 36.dp
         val projectDot = 7.dp
         val checkbox = 15.dp
         val toastMaxWidth = 720.dp

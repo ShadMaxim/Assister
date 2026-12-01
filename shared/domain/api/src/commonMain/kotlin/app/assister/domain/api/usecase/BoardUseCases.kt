@@ -1,6 +1,8 @@
 package app.assister.domain.api.usecase
 
 import app.assister.domain.api.model.Board
+import app.assister.domain.api.model.InboxColumn
+import app.assister.domain.api.model.InboxDeadlineChange
 import app.assister.domain.api.model.UndoAction
 import app.assister.domain.api.model.UndoResult
 import app.assister.domain.api.model.CardId
@@ -204,4 +206,23 @@ fun interface ObserveInboxUseCase {
 /** Архив входящих: новые недели сверху. */
 fun interface ObserveInboxArchiveUseCase {
     operator fun invoke(): Flow<List<app.assister.domain.api.model.InboxCard>>
+}
+
+fun interface ObserveInboxColumnsUseCase {
+    operator fun invoke(projectId: ProjectId): Flow<List<InboxColumn>>
+}
+
+fun interface SetInboxCardDeadlineUseCase {
+    suspend operator fun invoke(cardId: CardId, deadline: LocalDate?): Boolean
+}
+
+fun interface MoveInboxCardUseCase {
+    suspend operator fun invoke(cardId: CardId, projectId: ProjectId, columnId: ColumnId, deadline: InboxDeadlineChange): Long?
+}
+
+fun interface ObserveInboxArchivedWeeksUseCase {
+    operator fun invoke(): Flow<List<app.assister.domain.api.model.week.ArchivedWeek>>
+}
+fun interface ObserveInboxArchivedWeekCardsUseCase {
+    operator fun invoke(weekStart: LocalDate): Flow<List<app.assister.domain.api.model.week.ArchivedWeekCard>>
 }

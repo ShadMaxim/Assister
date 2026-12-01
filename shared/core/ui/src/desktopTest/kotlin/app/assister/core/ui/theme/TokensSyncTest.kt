@@ -115,6 +115,7 @@ class TokensSyncTest {
     fun spacingMatchesTokens() = assertDimens(
         "space",
         mapOf(
+            "xxs" to AssisterSpacing.xxs,
             "xs" to AssisterSpacing.xs,
             "columnInset" to AssisterSpacing.columnInset,
             "s" to AssisterSpacing.s,
@@ -143,6 +144,9 @@ class TokensSyncTest {
             "desktop.commandBar" to AssisterSizes.Desktop.commandBar,
             "desktop.statusBar" to AssisterSizes.Desktop.statusBar,
             "desktop.navItem" to AssisterSizes.Desktop.navItem,
+            "desktop.inboxRow" to AssisterSizes.Desktop.inboxRow,
+            "desktop.inboxChoice" to AssisterSizes.Desktop.inboxChoice,
+            "desktop.inboxAction" to AssisterSizes.Desktop.inboxAction,
             "desktop.projectDot" to AssisterSizes.Desktop.projectDot,
             "desktop.checkbox" to AssisterSizes.Desktop.checkbox,
             "desktop.toastMaxWidth" to AssisterSizes.Desktop.toastMaxWidth,
