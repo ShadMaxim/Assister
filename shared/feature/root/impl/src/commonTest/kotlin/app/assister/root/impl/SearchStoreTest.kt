@@ -44,6 +44,31 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchStoreTest {
+    @Test fun explicitCommandsDoNotSearchAndPlainTextStillSearches() = runTest {
+        val previous = isAssertOnMainThreadEnabled
+        isAssertOnMainThreadEnabled = false
+        val queries = mutableListOf<String>()
+        val store = factory(StandardTestDispatcher(testScheduler), search = { query ->
+            queries += query.text
+            SearchResult(emptyList())
+        }).create()
+        try {
+            store.accept(SearchIntent.EditQuery("Добавь проверить авторизацию"))
+            advanceUntilIdle()
+            assertEquals("Добавить карточку", store.state.textCommand)
+            assertTrue(queries.isEmpty())
+            store.accept(SearchIntent.EditQuery("Отметь выполненной проверить авторизацию"))
+            assertEquals("Отметить карточку выполненной", store.state.textCommand)
+            store.accept(SearchIntent.EditQuery("проверить авторизацию"))
+            advanceUntilIdle()
+            assertNull(store.state.textCommand)
+            assertEquals(listOf("проверить авторизацию"), queries)
+        } finally {
+            store.dispose()
+            isAssertOnMainThreadEnabled = previous
+        }
+    }
+
     @Test fun staleRepliesCannotReplaceNewResultsAndBothInputModesOpenTheSameTarget() = runTest {
         val previous = isAssertOnMainThreadEnabled
         isAssertOnMainThreadEnabled = false
@@ -234,6 +259,7 @@ class SearchStoreTest {
             object : UndoActionUseCase {
                 override suspend fun invoke(id: Long) = undoAction(id)
             },
+            app.assister.domain.impl.command.DefaultParseCommandUseCase(),
         )
     }
 }

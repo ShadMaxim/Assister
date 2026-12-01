@@ -55,6 +55,7 @@ class DefaultSearchComponent(
 
 private fun SearchStore.State.toUiState() = SearchUiState(
     query = query.text,
+    textCommand = textCommand,
     includeArchive = query.includeArchive,
     loading = loading,
     failed = failed,

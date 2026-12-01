@@ -27,6 +27,7 @@ import kotlin.test.assertSame
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class RootNavigationTest {
+    private val unusedVoice = app.assister.root.impl.voice.VoiceComponentFactory { _, _, _, _, _, _ -> error("Voice is not used in this test") }
     private val unusedQuickAdd = app.assister.quickadd.api.QuickAddComponent.Factory { _, _, _ -> error("Quick add is not used in this test") }
     private val unusedSearch = SearchComponentFactory { _, _ -> error("Search is not used in this test") }
 
@@ -67,6 +68,7 @@ class RootNavigationTest {
             InboxComponent.Factory { inbox },
             unusedSearch,
             unusedQuickAdd,
+            unusedVoice,
             DefaultComponentContext(LifecycleRegistry()),
         )
         root.showWeekArchive("p1", "Проект", "2026-11-23")
@@ -94,6 +96,7 @@ class RootNavigationTest {
             InboxComponent.Factory { inbox },
             unusedSearch,
             unusedQuickAdd,
+            unusedVoice,
             DefaultComponentContext(LifecycleRegistry()))
         assertSame(board, assertIs<RootComponent.Child.Board>(root.stack.value.active.instance).component)
         root.showArchive()
@@ -141,6 +144,7 @@ class RootNavigationTest {
             InboxComponent.Factory { inbox },
             unusedSearch,
             unusedQuickAdd,
+            unusedVoice,
             DefaultComponentContext(LifecycleRegistry()))
         root.showArchive()
         root.showMyWeek()
@@ -193,6 +197,7 @@ class RootNavigationTest {
             InboxComponent.Factory { inbox },
             SearchComponentFactory { _, onOpen -> open = onOpen; search },
             unusedQuickAdd,
+            unusedVoice,
             DefaultComponentContext(LifecycleRegistry()),
         )
         fun select(target: SearchTarget): RootComponent.Child {
@@ -216,4 +221,38 @@ class RootNavigationTest {
         assertEquals(listOf("", "Входящие", "2026-11-23", "card"), archiveArguments)
         assertEquals("p", assertIs<RootComponent.Child.Archive>(select(SearchTarget.ArchivedProjects(project))).selectedProjectId)
     }
+    @Test fun voiceTextFallbackPreservesProjectAndTranscript() {
+        val board = object : BoardComponent {
+            override val uiState = MutableStateFlow<BoardUiState>(BoardUiState.Loading)
+            override fun onIntent(intent: BoardIntent) = Unit
+        }
+        val voice = object : app.assister.root.api.VoiceComponent {
+            override val uiState = MutableStateFlow(app.assister.root.api.VoiceUiState())
+            override fun onIntent(intent: app.assister.root.api.VoiceIntent) = Unit
+        }
+        val intents = mutableListOf<app.assister.quickadd.api.QuickAddIntent>()
+        val quickAdd = object : app.assister.quickadd.api.QuickAddComponent {
+            override val uiState = MutableStateFlow(app.assister.quickadd.api.QuickAddUiState())
+            override fun onIntent(intent: app.assister.quickadd.api.QuickAddIntent) { intents += intent }
+        }
+        var textCallback: ((String) -> Unit)? = null
+        var project: String? = null
+        val root = DefaultRootComponent(
+            BoardComponent.Factory { board }, ArchiveComponent.Factory { error("not used") },
+            app.assister.root.api.WeekArchiveComponent.Factory { _, _, _, _, _ -> error("not used") },
+            app.assister.week.api.MyWeekComponent.Factory { _, _ -> error("not used") },
+            InboxComponent.Factory { inbox }, unusedSearch,
+            app.assister.quickadd.api.QuickAddComponent.Factory { _, id, _ -> project = id; quickAdd },
+            app.assister.root.impl.voice.VoiceComponentFactory { _, _, _, _, _, onText -> textCallback = onText; voice },
+            DefaultComponentContext(LifecycleRegistry()),
+        )
+        root.showVoice("project")
+        assertSame(voice, root.voice.value.child?.instance)
+        requireNotNull(textCallback)("Купить молоко")
+        assertNull(root.voice.value.child)
+        assertSame(quickAdd, root.quickAdd.value.child?.instance)
+        assertEquals("project", project)
+        assertEquals(listOf<app.assister.quickadd.api.QuickAddIntent>(app.assister.quickadd.api.QuickAddIntent.EditText("Купить молоко")), intents)
+    }
+
 }

@@ -18,6 +18,11 @@ interface RootComponent {
     val inbox: InboxComponent
     val search: Value<ChildSlot<*, SearchComponent>>
     val quickAdd: Value<ChildSlot<*, QuickAddComponent>>
+    val voice: Value<ChildSlot<*, VoiceComponent>>
+
+    fun showVoice(activeProjectId: String?)
+    fun showCommentVoice(initialText: String, onText: (String) -> Unit)
+    fun dismissVoice()
 
     fun showSearch()
     fun dismissSearch()

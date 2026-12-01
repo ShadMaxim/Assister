@@ -16,9 +16,9 @@ import app.assister.board.ui.preview.previewCardDetails
 import app.assister.core.ui.preview.AssisterPreview
 
 @Composable
-fun BoardContent(component: BoardComponent, modifier: Modifier = Modifier) {
+fun BoardContent(component: BoardComponent, modifier: Modifier = Modifier, onCommentVoice: ((String, (String) -> Unit) -> Unit)? = null) {
     val state by component.uiState.collectAsState()
-    BoardScreen(state = state, onIntent = component::onIntent, modifier = modifier)
+    BoardScreen(state = state, onIntent = component::onIntent, onCommentVoice = onCommentVoice, modifier = modifier)
 }
 
 @Composable

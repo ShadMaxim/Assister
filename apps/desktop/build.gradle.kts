@@ -25,6 +25,7 @@ kotlin {
                 implementation(project(":shared:core:di"))
                 implementation(project(":shared:core:time"))
                 implementation(project(":shared:core:ui"))
+                implementation(project(":shared:core:speech"))
                 implementation(project(":shared:domain:api"))
                 implementation(project(":shared:domain:impl"))
                 implementation(project(":shared:data:board"))
@@ -56,6 +57,12 @@ compose.desktop {
 
             macOS {
                 bundleID = "app.assister.desktop"
+                infoPlist {
+                    extraKeysRawXml = """
+                        <key>NSMicrophoneUsageDescription</key><string>Микрофон нужен для голосовых команд Assister.</string>
+                        <key>NSSpeechRecognitionUsageDescription</key><string>Распознавание речи нужно для голосовых команд Assister.</string>
+                    """
+                }
             }
         }
     }

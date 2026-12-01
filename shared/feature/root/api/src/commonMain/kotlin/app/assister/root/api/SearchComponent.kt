@@ -18,6 +18,7 @@ sealed interface SearchIntent {
     data object Retry : SearchIntent
     data class MoveSelection(val offset: Int) : SearchIntent
     data object OpenSelection : SearchIntent
+    data object EditTextCommand : SearchIntent
     data class OpenItem(val id: String) : SearchIntent
     data class RunCommand(val id: String, val command: SearchCommand) : SearchIntent
     data class EditDeadline(val text: String) : SearchIntent
@@ -37,6 +38,7 @@ data class SearchDeadlineEditor(val cardTitle: String, val draft: String, val ha
 @Immutable
 data class SearchUiState(
     val query: String = "",
+    val textCommand: String? = null,
     val includeArchive: Boolean = false,
     val loading: Boolean = false,
     val failed: Boolean = false,

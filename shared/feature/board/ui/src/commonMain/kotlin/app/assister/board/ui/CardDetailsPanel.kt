@@ -70,7 +70,7 @@ private object CardDetailsPanelDimens {
 }
 
 @Composable
-internal fun CardDetailsPanel(card: CardDetailsItem, onClose: () -> Unit, onDeadline: (String?) -> Unit, onTitle: (String) -> Unit, onDescription: (String) -> Unit, onChecklistIntent: (BoardIntent) -> Unit, undoNotice: UndoNoticeItem? = null, autoEditDeadline: Boolean = false, autoComment: Boolean = false, modifier: Modifier = Modifier) {
+internal fun CardDetailsPanel(card: CardDetailsItem, onClose: () -> Unit, onDeadline: (String?) -> Unit, onTitle: (String) -> Unit, onDescription: (String) -> Unit, onChecklistIntent: (BoardIntent) -> Unit, undoNotice: UndoNoticeItem? = null, autoEditDeadline: Boolean = false, autoComment: Boolean = false, onCommentVoice: ((String, (String) -> Unit) -> Unit)? = null, modifier: Modifier = Modifier) {
     val colors = AssisterTheme.colors
     val typography = AssisterTheme.typography
     val focus = remember { FocusRequester() }
@@ -135,7 +135,7 @@ internal fun CardDetailsPanel(card: CardDetailsItem, onClose: () -> Unit, onDead
             LabelSection(card, onChecklistIntent, returnFocus = { focus.requestFocus() })
             ChecklistSection(card, onChecklistIntent, returnFocus = { focus.requestFocus() })
             CardLinksSection(card, onChecklistIntent, returnFocus = { focus.requestFocus() })
-            CardCommentsSection(card, onChecklistIntent, returnFocus = { focus.requestFocus() }, autoFocus = autoComment, focusRequest = commentFocusRequest)
+            CardCommentsSection(card, onChecklistIntent, returnFocus = { focus.requestFocus() }, autoFocus = autoComment, focusRequest = commentFocusRequest, onVoice = onCommentVoice)
             Text("Удалить карточку", Modifier.clickable(enabled = !card.deleting, role = Role.Button) { attemptedDelete = false; confirmDelete = true }
                 .padding(CardDetailsPanelDimens.spacingXs), style = typography.caption, color = colors.danger)
             Column(verticalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingS)) {

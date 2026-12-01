@@ -149,5 +149,25 @@ class SearchScreenTest {
         }
     }
 
+    @Test fun textCommandShowsActionAndEnterStartsEditing() {
+        val intents = mutableListOf<SearchIntent>()
+        val scene = ImageComposeScene(width = 720, height = 560, density = Density(1f)) {
+            AssisterTheme(platform = AssisterPlatform.Desktop) {
+                SearchScreen(SearchUiState(query = "Добавь задачу", textCommand = "Добавить карточку"), intents::add, {})
+            }
+        }
+        try {
+            val image = scene.render()
+            val dir = File(requireNotNull(System.getProperty("assister.renderDir"))).apply { mkdirs() }
+            File(dir, "desktop-search-text-command.png").writeBytes(assertNotNull(image.encodeToData(EncodedImageFormat.PNG)).bytes)
+            val all = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
+            assertTrue(all.any { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Добавить карточку" } == true })
+            assertTrue(scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyDown)))
+            assertEquals(listOf<SearchIntent>(SearchIntent.EditTextCommand), intents)
+        } finally {
+            scene.close()
+        }
+    }
+
     private fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
 }

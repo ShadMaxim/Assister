@@ -40,6 +40,7 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
     val stack by component.stack.subscribeAsState()
     val search by component.search.subscribeAsState()
     val quickAdd by component.quickAdd.subscribeAsState()
+    val voice by component.voice.subscribeAsState()
     val board = (stack.items.first { it.instance is RootComponent.Child.Board }.instance as RootComponent.Child.Board).component
     val state by board.uiState.collectAsState()
     val archiveSelected = stack.active.instance is RootComponent.Child.Archive
@@ -56,6 +57,7 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
     DesktopShell(
         state, onBoardIntent, modifier.fillMaxSize(), archiveSelected, component::showArchive,
         onSearch = component::showSearch,
+        onVoice = { component.showVoice(selectedProject?.id) },
         onQuickAdd = { component.showQuickAdd(selectedProject?.id) },
         onShowWeekArchive = selectedProject?.let { project -> { week -> component.showWeekArchive(project.id, project.name, week) } },
         onMoveWeek = activeWeekArchive?.let { archive -> { offset -> archive.moveWeek(offset) } },
@@ -76,7 +78,7 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
                         Text("Архив недели", Modifier.clickable { component.showWeekArchive(selectedProject.id, selectedProject.name) }
                             .padding(RootContentDimens.spacingS), style = AssisterTheme.typography.body, color = AssisterTheme.colors.textMuted)
                     }
-                    BoardContent(instance.component, Modifier.weight(1f).fillMaxWidth())
+                    BoardContent(instance.component, Modifier.weight(1f).fillMaxWidth()) { draft, onText -> component.showCommentVoice(draft, onText) }
                 }
                 is RootComponent.Child.Archive -> ArchiveContent(
                     instance.component, component::showBoard, Modifier.fillMaxSize(), instance.selectedProjectId,
@@ -91,8 +93,15 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
             }
         }
     }
-    search.child?.instance?.let { SearchDialog(it, component::dismissSearch) }
+    search.child?.instance?.let { searchComponent ->
+        SearchDialog(searchComponent, component::dismissSearch) { text ->
+            component.dismissSearch()
+            component.showQuickAdd(selectedProject?.id)
+            component.quickAdd.value.child?.instance?.onIntent(app.assister.quickadd.api.QuickAddIntent.EditText(text))
+        }
+    }
     quickAdd.child?.instance?.let { QuickAddDialog(it, component::dismissQuickAdd) }
+    voice.child?.instance?.let { VoiceDialog(it) }
 }
 
 @Composable

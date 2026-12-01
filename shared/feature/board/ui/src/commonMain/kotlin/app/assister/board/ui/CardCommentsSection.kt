@@ -43,7 +43,7 @@ private object CardCommentsSectionDimens {
 
 @Composable
 internal fun CardCommentsSection(card: CardDetailsItem, onIntent: (BoardIntent) -> Unit, returnFocus: () -> Unit,
-    autoFocus: Boolean, focusRequest: Int) {
+    autoFocus: Boolean, focusRequest: Int, onVoice: ((String, (String) -> Unit) -> Unit)? = null) {
     val colors = AssisterTheme.colors
     val typography = AssisterTheme.typography
     var draft by rememberSaveable(card.id) { mutableStateOf("") }
@@ -76,6 +76,9 @@ internal fun CardCommentsSection(card: CardDetailsItem, onIntent: (BoardIntent) 
             Modifier.fillMaxWidth().bringIntoViewRequester(bring).focusRequester(focus).semantics { contentDescription = "Новый комментарий" }.onPreviewKeyEvent { event ->
                 if (event.key == Key.Escape && event.type == KeyEventType.KeyDown) { if (!card.commentAdding) returnFocus(); true } else false
             })
+        if (onVoice != null) Text("🎙 Диктовать", Modifier.semantics { contentDescription = "Диктовать комментарий" }.clickable(role = Role.Button) {
+            onVoice(draft) { text -> if (text.isNotBlank()) draft = listOf(draft.trimEnd(), text.trim()).filter(String::isNotBlank).joinToString("\n") }
+        }.padding(CardCommentsSectionDimens.spacingXs), style = typography.caption, color = colors.textPrimary)
         if (card.commentError && submittedVersion != null) Text("Не удалось отправить комментарий. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
         Text("Отправить", Modifier.semantics { contentDescription = "Отправить комментарий" }
             .clickable(enabled = !card.commentAdding, role = Role.Button, onClick = ::send).padding(CardCommentsSectionDimens.spacingXs),

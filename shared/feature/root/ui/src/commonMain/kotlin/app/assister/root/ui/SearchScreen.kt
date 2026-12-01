@@ -176,6 +176,10 @@ internal fun SearchScreen(state: SearchUiState, onIntent: (SearchIntent) -> Unit
             verticalArrangement = Arrangement.spacedBy(SearchScreenDimens.spacingM),
         ) {
             when {
+                state.textCommand != null -> Column(Modifier.clickable(role = Role.Button) { onIntent(SearchIntent.EditTextCommand) }.padding(SearchScreenDimens.spacingS)) {
+                    Text(state.textCommand.orEmpty(), style = typography.body, color = colors.textPrimary)
+                    Text("Редактировать и продолжить ↵", style = typography.caption, color = colors.textMuted)
+                }
                 state.failed -> Text(
                     "Не удалось выполнить поиск. Повторить",
                     Modifier.clickable(role = Role.Button) { onIntent(SearchIntent.Retry) }.padding(SearchScreenDimens.spacingS),
@@ -228,7 +232,7 @@ internal fun SearchScreen(state: SearchUiState, onIntent: (SearchIntent) -> Unit
             horizontalArrangement = Arrangement.spacedBy(SearchScreenDimens.spacingXl),
         ) {
             Text("↑↓ — выбор", style = typography.meta, color = colors.textMuted)
-            Text(if (focusedCommand == null) "↵ — открыть" else "↵ — выполнить", style = typography.meta, color = colors.textMuted)
+            Text(if (state.textCommand != null) "↵ — редактировать" else if (focusedCommand == null) "↵ — открыть" else "↵ — выполнить", style = typography.meta, color = colors.textMuted)
             Text("⇥ — команды", style = typography.meta, color = colors.textMuted)
             Spacer(Modifier.weight(1f))
             Text(if (editing) "Esc — отменить" else "Esc — закрыть", style = typography.meta, color = colors.textMuted)
@@ -294,7 +298,7 @@ private fun searchShortcut(
         }
         Key.Enter, Key.NumPadEnter -> when {
             focusedCommand != null -> run(focusedCommand)
-            queryFocused -> { onIntent(SearchIntent.OpenSelection); true }
+            queryFocused -> { onIntent(if (state.textCommand != null) SearchIntent.EditTextCommand else SearchIntent.OpenSelection); true }
             else -> false
         }
         Key.X -> focusedCommand != null && run(SearchCommand.ToggleDone)

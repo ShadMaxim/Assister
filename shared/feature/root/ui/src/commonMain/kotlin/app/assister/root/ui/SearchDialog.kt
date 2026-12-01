@@ -10,7 +10,7 @@ import app.assister.root.api.SearchComponent
 import app.assister.root.api.SearchIntent
 
 @Composable
-internal fun SearchDialog(component: SearchComponent, onDismiss: () -> Unit) {
+internal fun SearchDialog(component: SearchComponent, onDismiss: () -> Unit, onEditCommand: (String) -> Unit) {
     val state by component.uiState.collectAsState()
     Dialog(
         onDismissRequest = {
@@ -20,6 +20,9 @@ internal fun SearchDialog(component: SearchComponent, onDismiss: () -> Unit) {
         },
         properties = DialogProperties(dismissOnBackPress = !state.saving, usePlatformDefaultWidth = false),
     ) {
-        SearchScreen(state, component::onIntent, onDismiss)
+        SearchScreen(state, { intent ->
+            if (intent == SearchIntent.EditTextCommand && state.textCommand != null) onEditCommand(state.query)
+            else component.onIntent(intent)
+        }, onDismiss)
     }
 }

@@ -40,6 +40,9 @@ object AssisterSizes {
         val quickAddBadge = 22.dp
         val quickAddButton = 32.dp
         val quickAddIndent = 52.dp
+        val voiceWidth = 720.dp
+        val voiceHeight = 460.dp
+        val voiceWaveHeight = 26.dp
         val searchWidth = 720.dp
         val searchHeight = 560.dp
         val searchHeader = 56.dp

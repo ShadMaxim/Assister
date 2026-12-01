@@ -1,5 +1,9 @@
 package app.assister.root.impl.search
 
+import app.assister.domain.api.command.CommandInputMode
+import app.assister.domain.api.command.CommandParseResult
+import app.assister.domain.api.command.CommandDraft
+import app.assister.domain.api.command.ParseCommandUseCase
 import app.assister.core.coroutines.AppDispatchers
 import app.assister.core.time.formatCardDeadline
 import app.assister.core.time.parseCardDeadline
@@ -32,6 +36,7 @@ import kotlinx.coroutines.withContext
 internal interface SearchStore : Store<SearchIntent, SearchStore.State, SearchTarget> {
     data class State(
         val query: SearchQuery = SearchQuery(""),
+        val textCommand: String? = null,
         val loading: Boolean = false,
         val failed: Boolean = false,
         val result: SearchResult = SearchResult(emptyList()),
@@ -64,6 +69,7 @@ class SearchStoreFactory(
     private val setCardDeadline: SetCardDeadlineUseCase,
     private val setCardDone: SetCardDoneUseCase,
     private val undoAction: UndoActionUseCase,
+    private val parse: ParseCommandUseCase,
 ) {
     internal fun create(): SearchStore = object : SearchStore,
         Store<SearchIntent, SearchStore.State, SearchTarget> by storeFactory.create(
@@ -74,7 +80,7 @@ class SearchStoreFactory(
         ) {}
 
     private sealed interface Message {
-        data class QueryChanged(val query: SearchQuery) : Message
+        data class QueryChanged(val query: SearchQuery, val textCommand: String?) : Message
         data class ResultsLoaded(val result: SearchResult?) : Message
         data class Selected(val index: Int) : Message
         data class DeadlineChanged(val editor: SearchStore.Deadline?) : Message
@@ -106,6 +112,7 @@ class SearchStoreFactory(
                 is SearchIntent.EditQuery -> if (intent.text != current.query.text) {
                     request(current.query.copy(text = intent.text), debounce = true)
                 }
+                SearchIntent.EditTextCommand -> Unit
                 SearchIntent.ToggleArchive -> request(current.query.copy(includeArchive = !current.query.includeArchive))
                 SearchIntent.Retry -> if (current.failed) request(current.query)
                 is SearchIntent.MoveSelection -> if (hits.isNotEmpty()) {
@@ -205,8 +212,20 @@ class SearchStoreFactory(
 
         private fun request(query: SearchQuery, debounce: Boolean = false) {
             searchJob?.cancel()
-            dispatch(Message.QueryChanged(query))
-            if (query.text.isBlank()) return
+            val parsed = parse(query.text, CommandInputMode.Explicit)
+            val draft = when (parsed) {
+                is CommandParseResult.Parsed -> parsed.draft
+                is CommandParseResult.Incomplete -> parsed.draft
+                else -> null
+            }
+            val command = when (draft) {
+                is CommandDraft.AddCard -> "Добавить карточку"
+                is CommandDraft.CompleteCard -> "Отметить карточку выполненной"
+                is CommandDraft.CreateColumn -> "Создать колонку"
+                null -> if (parsed is CommandParseResult.Invalid) "Исправить команду" else null
+            }
+            dispatch(Message.QueryChanged(query, command))
+            if (query.text.isBlank() || command != null) return
             searchJob = scope.launch {
                 if (debounce) delay(150)
                 val result = load(query)
@@ -227,7 +246,7 @@ class SearchStoreFactory(
     private object ReducerImpl : Reducer<SearchStore.State, Message> {
         override fun SearchStore.State.reduce(msg: Message): SearchStore.State = when (msg) {
             is Message.QueryChanged -> copy(
-                query = msg.query, loading = msg.query.text.isNotBlank(), failed = false,
+                query = msg.query, textCommand = msg.textCommand, loading = msg.query.text.isNotBlank() && msg.textCommand == null, failed = false,
                 result = SearchResult(emptyList()), selectedIndex = 0, actionError = null,
             )
             is Message.ResultsLoaded -> applyResults(msg.result)

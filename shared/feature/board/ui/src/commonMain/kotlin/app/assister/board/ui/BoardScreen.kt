@@ -55,6 +55,7 @@ internal fun BoardScreen(
     state: BoardUiState,
     onIntent: (BoardIntent) -> Unit,
     modifier: Modifier = Modifier,
+    onCommentVoice: ((String, (String) -> Unit) -> Unit)? = null,
 ) {
     val colors = AssisterTheme.colors
     val boardStates = rememberSaveableStateHolder()
@@ -117,7 +118,7 @@ internal fun BoardScreen(
                                             selectedCard.id !in state.movingCardIds && nextColumn != null) {
                                             onIntent(BoardIntent.MoveCard(selectedCard.id, nextColumn.id, null)); true
                                         } else false
-                                    })
+                                    }, onCommentVoice = onCommentVoice)
                                 }
                             }
                         }

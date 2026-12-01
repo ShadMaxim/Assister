@@ -8,6 +8,10 @@ import app.assister.quickadd.api.QuickAddComponent
 import app.assister.root.api.SearchComponent
 import app.assister.root.api.WeekArchiveComponent
 import app.assister.root.impl.search.SearchComponentFactory
+import app.assister.root.impl.voice.VoiceComponentFactory
+import app.assister.root.api.VoiceComponent
+import app.assister.root.api.VoiceInputTarget
+import app.assister.quickadd.api.QuickAddIntent
 import app.assister.board.api.ArchiveComponent
 import app.assister.inbox.api.InboxComponent
 import app.assister.root.api.RootComponent
@@ -46,6 +50,7 @@ class DefaultRootComponent(
     inboxFactory: InboxComponent.Factory,
     searchFactory: SearchComponentFactory,
     quickAddFactory: QuickAddComponent.Factory,
+    voiceFactory: VoiceComponentFactory,
     @Assisted componentContext: ComponentContext,
 ) : RootComponent,
     ComponentContext by componentContext {
@@ -53,6 +58,7 @@ class DefaultRootComponent(
     private val navigation = StackNavigation<Config>()
     private val searchNavigation = SlotNavigation<SearchConfig>()
     private val quickAddNavigation = SlotNavigation<QuickAddConfig>()
+    private val voiceNavigation = SlotNavigation<VoiceConfig>()
 
     override val search: Value<ChildSlot<*, SearchComponent>> = childSlot(
         source = searchNavigation,
@@ -69,6 +75,21 @@ class DefaultRootComponent(
         handleBackButton = true,
         childFactory = { config, context -> quickAddFactory.create(context, config.activeProjectId, ::dismissQuickAdd) },
     )
+
+    override val voice: Value<ChildSlot<*, VoiceComponent>> = childSlot(
+        source = voiceNavigation, serializer = null, key = "voice", handleBackButton = true,
+        childFactory = { config, context -> voiceFactory.create(context, config.activeProjectId, config.target, config.initialText, ::dismissVoice) { text ->
+            dismissVoice()
+            if (config.target == VoiceInputTarget.Command) {
+                showQuickAdd(config.activeProjectId)
+                if (text.isNotEmpty()) quickAdd.value.child?.instance?.onIntent(QuickAddIntent.EditText(text))
+            } else config.commentCallback?.invoke(text)
+        } },
+    )
+
+    override fun showVoice(activeProjectId: String?) = voiceNavigation.activate(VoiceConfig(activeProjectId))
+    override fun showCommentVoice(initialText: String, onText: (String) -> Unit) = voiceNavigation.activate(VoiceConfig(null, VoiceInputTarget.Comment, initialText, onText))
+    override fun dismissVoice() = voiceNavigation.dismiss()
 
     override fun showQuickAdd(activeProjectId: String?) = quickAddNavigation.activate(QuickAddConfig(activeProjectId))
 
@@ -155,6 +176,13 @@ class DefaultRootComponent(
     private data object SearchConfig
 
     private data class QuickAddConfig(val activeProjectId: String?)
+
+    private data class VoiceConfig(
+        val activeProjectId: String?,
+        val target: VoiceInputTarget = VoiceInputTarget.Command,
+        val initialText: String = "",
+        val commentCallback: ((String) -> Unit)? = null,
+    )
 
     private sealed interface Config {
         data object Board : Config

@@ -23,6 +23,8 @@ interface DesktopAppGraph {
     /** Заполнение поискового индекса после переноса и миграций. */
     val searchIndexer: app.assister.data.board.SearchIndexer
 
+    val speechRecognizer: app.assister.core.speech.SpeechRecognizer
+
     val clock: Clock
     val dispatchers: AppDispatchers
     val getCurrentWeek: GetCurrentWeekUseCase

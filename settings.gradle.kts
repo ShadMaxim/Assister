@@ -25,6 +25,7 @@ include(":shared:core:decompose")
 include(":shared:core:di")
 include(":shared:core:time")
 include(":shared:core:ui")
+include(":shared:core:speech")
 
 include(":shared:domain:api")
 include(":shared:domain:impl")
