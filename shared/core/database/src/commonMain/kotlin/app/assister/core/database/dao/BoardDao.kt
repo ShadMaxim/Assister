@@ -19,6 +19,9 @@ import app.assister.core.database.entity.ColumnEntity
 import app.assister.core.database.entity.MetaEntity
 import app.assister.core.database.entity.OperationEntity
 import app.assister.core.database.entity.ProjectEntity
+import app.assister.core.database.entity.SearchIndexEntity
+import app.assister.core.database.entity.SearchKindValue
+import app.assister.core.database.search.SearchText
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -200,6 +203,7 @@ abstract class BoardDao {
         if (card.title == title) return true
         invalidateUndo(cardId, "voice_create", updatedAt)
         updateCardTitle(cardId, title, updatedAt)
+        indexCards(listOf(card.copy(title = title)))
         insertOperations(listOf(operation))
         return true
     }
@@ -210,6 +214,7 @@ abstract class BoardDao {
         if (card.description == description) return true
         invalidateUndo(cardId, "voice_create", updatedAt)
         updateCardDescription(cardId, description, updatedAt)
+        indexCards(listOf(card.copy(description = description)))
         insertOperations(listOf(operation))
         return true
     }
@@ -433,6 +438,7 @@ abstract class BoardDao {
     @Transaction
     open suspend fun createProject(project: ProjectEntity, columns: List<ColumnEntity>, operations: List<OperationEntity>) {
         insertProjects(listOf(project))
+        indexProjects(listOf(project))
         insertColumns(columns)
         insertOperations(operations)
     }
@@ -446,6 +452,7 @@ abstract class BoardDao {
     @Transaction
     open suspend fun addCard(card: CardEntity, operation: OperationEntity) {
         insertCards(listOf(card))
+        indexCards(listOf(card))
         insertOperations(listOf(operation))
     }
 
@@ -456,6 +463,7 @@ abstract class BoardDao {
         val card = CardEntity(id, columnId, title, "", nextKey(lastCardSortKey(columnId)), false, null, null, 0, null, now, now, null,
             source = CardSourceValue.VOICE)
         insertCards(listOf(card))
+        indexCards(listOf(card))
         insertOperations(listOf(cardOperation(id, null, title, now, OperationAction.CREATE),
             cardOperation(id, "column_id", columnId, now), cardOperation(id, "sort_key", card.sortKey, now),
             cardOperation(id, "source", CardSourceValue.VOICE, now)))
@@ -524,6 +532,7 @@ abstract class BoardDao {
         if (title.isBlank()) return null
         val card = CardEntity(id, null, title, "", nextKey(lastInboxSortKey()), false, null, null, 0, null, now, now, null, source = source)
         insertCards(listOf(card))
+        indexCards(listOf(card))
         insertOperations(listOf(cardOperation(id, null, title, now, OperationAction.CREATE),
             cardOperation(id, "sort_key", card.sortKey, now), cardOperation(id, "source", source, now)))
         return card
@@ -548,11 +557,73 @@ abstract class BoardDao {
         insertProjects(projects)
         insertColumns(columns)
         insertCards(cards)
+        indexProjects(projects)
+        indexCards(cards)
         insertMeta(marker)
     }
 
     @Insert
     abstract suspend fun putMeta(meta: MetaEntity)
+
+    // Поиск (S02). Индекс хранит основы для всех записей, включая удалённые: восстановление не требует переиндексации,
+    // а удалённое и архивное отсекается по исходным таблицам.
+
+    @Insert protected abstract suspend fun insertSearchRows(rows: List<SearchIndexEntity>)
+
+    @Query("DELETE FROM search_index WHERE entity_id IN (:ids)")
+    protected abstract suspend fun deleteSearchRows(ids: List<String>)
+
+    @Query("DELETE FROM search_index")
+    protected abstract suspend fun clearSearchIndex()
+
+    @Query("SELECT * FROM projects")
+    protected abstract suspend fun allProjectsForIndex(): List<ProjectEntity>
+
+    @Query("SELECT * FROM cards")
+    protected abstract suspend fun allCardsForIndex(): List<CardEntity>
+
+    private suspend fun indexProjects(projects: List<ProjectEntity>) = replaceSearchRows(projects.map {
+        SearchIndexEntity(it.id, SearchKindValue.PROJECT, SearchText.terms(it.name), "")
+    })
+
+    private suspend fun indexCards(cards: List<CardEntity>) = replaceSearchRows(cards.map {
+        SearchIndexEntity(it.id, SearchKindValue.CARD, SearchText.terms(it.title), SearchText.terms(it.description))
+    })
+
+    private suspend fun replaceSearchRows(rows: List<SearchIndexEntity>) {
+        if (rows.isEmpty()) return
+        rows.map { it.entityId }.chunked(500).forEach { deleteSearchRows(it) }
+        insertSearchRows(rows)
+    }
+
+    /** Полная перестройка индекса, если версия нормализации в `meta` отличается. Возвращает `true`, если индекс перестроен. */
+    @Transaction
+    open suspend fun rebuildSearchIndexIfNeeded(): Boolean {
+        if (meta(SEARCH_INDEX_VERSION_KEY) == SearchText.VERSION) return false
+        clearSearchIndex()
+        indexProjects(allProjectsForIndex())
+        indexCards(allCardsForIndex())
+        upsertMeta(SEARCH_INDEX_VERSION_KEY, SearchText.VERSION)
+        return true
+    }
+
+    @Query("""
+        SELECT projects.*, search_index.title_terms AS title_terms FROM search_index
+        JOIN projects ON projects.id = search_index.entity_id
+        WHERE search_index MATCH :match AND search_index.kind = 'project' AND projects.deleted_at IS NULL
+    """)
+    abstract suspend fun searchProjects(match: String): List<SearchProjectRow>
+
+    @Query("""
+        SELECT cards.*, search_index.title_terms AS title_terms, projects.id AS project_id, projects.name AS project_name,
+            projects.archived_at AS project_archived_at FROM search_index
+        JOIN cards ON cards.id = search_index.entity_id
+        LEFT JOIN board_columns ON board_columns.id = cards.column_id
+        LEFT JOIN projects ON projects.id = board_columns.project_id
+        WHERE search_index MATCH :match AND search_index.kind = 'card' AND cards.deleted_at IS NULL
+            AND (cards.column_id IS NULL OR (board_columns.deleted_at IS NULL AND projects.deleted_at IS NULL))
+    """)
+    abstract suspend fun searchCards(match: String): List<SearchCardRow>
 
     @Query("""
         SELECT DISTINCT closed_weeks.* FROM closed_weeks
@@ -774,4 +845,19 @@ data class MyWeekRow(
     val checklistTotal: Int,
     val checklistDone: Int,
     val commentCount: Int,
+)
+
+const val SEARCH_INDEX_VERSION_KEY = "search_index_version"
+
+data class SearchProjectRow(
+    @androidx.room3.Embedded val project: ProjectEntity,
+    @androidx.room3.ColumnInfo(name = "title_terms") val titleTerms: String,
+)
+
+data class SearchCardRow(
+    @androidx.room3.Embedded val card: CardEntity,
+    @androidx.room3.ColumnInfo(name = "title_terms") val titleTerms: String,
+    @androidx.room3.ColumnInfo(name = "project_id") val projectId: String?,
+    @androidx.room3.ColumnInfo(name = "project_name") val projectName: String?,
+    @androidx.room3.ColumnInfo(name = "project_archived_at") val projectArchivedAt: Long?,
 )

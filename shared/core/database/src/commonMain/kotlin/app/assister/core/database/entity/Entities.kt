@@ -238,3 +238,21 @@ object EntityType {
     /** Настройки аккаунта; id — `local` для локального профиля. */
     const val ACCOUNT = "account"
 }
+
+/**
+ * Полнотекстовый индекс поиска (S02): основы слов названия и описания проекта или карточки.
+ * Текст нормализует `SearchText`; удалённые и архивные записи отсекаются при запросе по исходным таблицам.
+ */
+@androidx.room3.Fts4(tokenizer = androidx.room3.FtsOptions.TOKENIZER_UNICODE61, notIndexed = ["entity_id", "kind"])
+@Entity(tableName = "search_index")
+data class SearchIndexEntity(
+    @ColumnInfo(name = "entity_id") val entityId: String,
+    val kind: String,
+    @ColumnInfo(name = "title_terms") val titleTerms: String,
+    @ColumnInfo(name = "body_terms") val bodyTerms: String,
+)
+
+object SearchKindValue {
+    const val PROJECT = "project"
+    const val CARD = "card"
+}

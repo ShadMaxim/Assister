@@ -4,6 +4,7 @@ import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.assister.core.database.AssisterDatabase
 import app.assister.core.database.Migration11To12
+import app.assister.core.database.Migration12To13
 import app.assister.domain.api.model.Board
 import app.assister.domain.api.model.CardSource
 import app.assister.domain.api.model.CurrentWeekState
@@ -42,7 +43,7 @@ class InboxTest {
     private class MutableClock(var instant: Instant) : Clock { override fun now() = instant }
 
     private fun open(path: String) = Room.databaseBuilder<AssisterDatabase>(name = path)
-        .addMigrations(Migration11To12).setDriver(BundledSQLiteDriver()).build()
+        .addMigrations(Migration11To12, Migration12To13).setDriver(BundledSQLiteDriver()).build()
     private fun repo(db: AssisterDatabase, clock: Clock) =
         RoomBoardRepository(db.boardDao(), clock, db.checklistDao(), db.labelDao(), db.cardLinkDao(), db.commentDao())
     private suspend fun RoomBoardRepository.board(id: ProjectId): Board = assertNotNull(observeBoard(id).first())

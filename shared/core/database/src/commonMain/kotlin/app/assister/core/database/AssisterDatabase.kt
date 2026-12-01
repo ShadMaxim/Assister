@@ -23,6 +23,7 @@ import app.assister.core.database.entity.ColumnEntity
 import app.assister.core.database.entity.MetaEntity
 import app.assister.core.database.entity.OperationEntity
 import app.assister.core.database.entity.ProjectEntity
+import app.assister.core.database.entity.SearchIndexEntity
 
 /**
  * Локальная база Assister. Новая версия схемы — новая `version`, JSON схемы в `schemas/`
@@ -44,8 +45,9 @@ import app.assister.core.database.entity.ProjectEntity
         ClosedWeekProjectEntity::class,
         OperationEntity::class,
         MetaEntity::class,
+        SearchIndexEntity::class,
     ],
-    version = 12,
+    version = 13,
 )
 @ConstructedBy(AssisterDatabaseConstructor::class)
 abstract class AssisterDatabase : RoomDatabase() {

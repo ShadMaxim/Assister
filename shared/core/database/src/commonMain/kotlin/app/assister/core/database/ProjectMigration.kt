@@ -117,3 +117,13 @@ val Migration11To12 = object : Migration(11, 12) {
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_cards_archived_week_start` ON `cards` (`archived_week_start`)")
     }
 }
+
+/**
+ * v13 (S02): пустой полнотекстовый индекс поиска. Заполняет его `BoardDao.rebuildSearchIndexIfNeeded` при запуске,
+ * потому что основы слов вычисляются в Kotlin, а не в SQL.
+ */
+val Migration12To13 = object : Migration(12, 13) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS `search_index` USING FTS4(`entity_id` TEXT NOT NULL, `kind` TEXT NOT NULL, `title_terms` TEXT NOT NULL, `body_terms` TEXT NOT NULL, tokenize=unicode61, notindexed=`entity_id`, notindexed=`kind`)")
+    }
+}

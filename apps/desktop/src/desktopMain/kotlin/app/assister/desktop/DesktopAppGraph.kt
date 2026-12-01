@@ -20,6 +20,9 @@ interface DesktopAppGraph {
     /** Однократный перенос данных первого прототипа в базу Room до показа интерфейса. */
     val prototypeImport: PrototypeImport
 
+    /** Заполнение поискового индекса после переноса и миграций. */
+    val searchIndexer: app.assister.data.board.SearchIndexer
+
     val clock: Clock
     val dispatchers: AppDispatchers
     val getCurrentWeek: GetCurrentWeekUseCase

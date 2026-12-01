@@ -16,6 +16,7 @@ import com.arkivanov.decompose.extensions.compose.lifecycle.LifecycleController
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import dev.zacsweers.metro.createGraph
 import javax.swing.SwingUtilities
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 fun main() = startApplication()
@@ -23,6 +24,7 @@ fun main() = startApplication()
 internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {}) {
     val graph = createGraph<DesktopAppGraph>()
     importPrototypeData(graph)
+    rebuildSearchIndex(graph)
     loadAccountTimeZone(graph)
     catchUpWeeks(graph)
     val weekMonitor = DesktopWeekMonitor(graph.clock, graph.getCurrentWeek, graph.catchUpWeeks, graph.dispatchers.io)
@@ -59,6 +61,18 @@ private fun importPrototypeData(graph: DesktopAppGraph) {
             System.err.println("Перенос данных прототипа не удался, он повторится при следующем запуске")
             error.printStackTrace()
         }
+}
+
+/** Перестраивает поисковый индекс в фоне; ошибка не мешает работе, следующий запуск повторит перестройку. */
+private fun rebuildSearchIndex(graph: DesktopAppGraph) {
+    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + graph.dispatchers.io).launch {
+        runCatching { graph.searchIndexer.rebuildIfNeeded() }
+            .onSuccess { rebuilt -> if (rebuilt) println("Поисковый индекс перестроен") }
+            .onFailure { error ->
+                System.err.println("Не удалось перестроить поисковый индекс")
+                error.printStackTrace()
+            }
+    }
 }
 
 /**

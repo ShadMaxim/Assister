@@ -113,6 +113,9 @@ interface BoardRepository {
     /** Переносит карточку в конец колонки; возвращает ID отмены или null для недоступной цели/карточки. */
     suspend fun moveInboxCard(cardId: CardId, projectId: ProjectId, columnId: ColumnId, deadline: InboxDeadlineChange): Long?
 
+    /** Проекты и карточки по словоформам запроса в порядке: точное название, начало названия, остальное (S02). */
+    suspend fun search(query: String): List<app.assister.domain.api.model.SearchHit>
+
     /** Текущее состояние доски как вход расчёта закрытия недели [weekStart]; обновляется при изменениях (U03). */
     fun observeClosingInput(weekStart: LocalDate): Flow<app.assister.domain.api.model.week.WeekClosingInput>
 

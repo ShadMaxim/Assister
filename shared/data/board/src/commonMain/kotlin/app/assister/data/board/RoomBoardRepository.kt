@@ -292,6 +292,37 @@ class RoomBoardRepository(
         }
     }
 
+    override suspend fun search(query: String): List<app.assister.domain.api.model.SearchHit> {
+        val match = app.assister.core.database.search.SearchText.matchQuery(query) ?: return emptyList()
+        val queryTerms = app.assister.core.database.search.SearchText.terms(query)
+        val projects = dao.searchProjects(match).map { row ->
+            row.titleTerms to app.assister.domain.api.model.SearchHit.ProjectHit(
+                ProjectId(row.project.id), row.project.name, row.project.toProject().color, row.project.archivedAt != null)
+        }
+        val cards = dao.searchCards(match).map { row ->
+            row.titleTerms to app.assister.domain.api.model.SearchHit.CardHit(
+                cardId = CardId(row.card.id),
+                title = row.card.title,
+                projectId = row.projectId?.let(::ProjectId),
+                projectName = row.projectName,
+                isDone = row.card.isDone,
+                archivedWeekStart = row.card.archivedWeekStart?.let(LocalDate::parse),
+                isArchived = row.card.archivedWeekStart != null || row.projectArchivedAt != null,
+            )
+        }
+        // Порядок S01: точное совпадение названия, затем начало названия, затем остальное; внутри — название и ID.
+        fun rank(titleTerms: String) = when {
+            titleTerms == queryTerms -> 0
+            titleTerms.startsWith(queryTerms) -> 1
+            else -> 2
+        }
+        return (projects + cards).sortedWith(
+            compareBy<Pair<String, app.assister.domain.api.model.SearchHit>>({ rank(it.first) }, { it.first }, { it.second.title.lowercase() })
+                .thenBy { (it.second as? app.assister.domain.api.model.SearchHit.ProjectHit)?.projectId?.value
+                    ?: (it.second as app.assister.domain.api.model.SearchHit.CardHit).cardId.value },
+        ).map { it.second }
+    }
+
     private fun ProjectEntity.toProject(): Project = Project(
         id = ProjectId(id),
         name = name,

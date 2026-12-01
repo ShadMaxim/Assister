@@ -226,3 +226,8 @@ fun interface ObserveInboxArchivedWeeksUseCase {
 fun interface ObserveInboxArchivedWeekCardsUseCase {
     operator fun invoke(weekStart: LocalDate): Flow<List<app.assister.domain.api.model.week.ArchivedWeekCard>>
 }
+
+/** Поиск проектов и карточек по всему профилю (S02). */
+fun interface SearchUseCase {
+    suspend operator fun invoke(query: String): List<app.assister.domain.api.model.SearchHit>
+}
