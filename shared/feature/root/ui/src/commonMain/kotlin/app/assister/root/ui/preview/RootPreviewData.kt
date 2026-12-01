@@ -116,6 +116,9 @@ internal fun previewRootComponent(state: BoardUiState) = object : RootComponent 
     }
     override val search = MutableValue(ChildSlot<String, SearchComponent>())
 
+    override val quickAdd = MutableValue(ChildSlot<String, app.assister.quickadd.api.QuickAddComponent>())
+    override fun showQuickAdd(activeProjectId: String?) = Unit
+    override fun dismissQuickAdd() = Unit
     override fun showSearch() = Unit
     override fun dismissSearch() = Unit
     override fun showArchive() = Unit

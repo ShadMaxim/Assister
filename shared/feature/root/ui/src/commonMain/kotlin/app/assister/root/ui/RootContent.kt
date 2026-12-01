@@ -39,6 +39,7 @@ private object RootContentDimens {
 fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
     val stack by component.stack.subscribeAsState()
     val search by component.search.subscribeAsState()
+    val quickAdd by component.quickAdd.subscribeAsState()
     val board = (stack.items.first { it.instance is RootComponent.Child.Board }.instance as RootComponent.Child.Board).component
     val state by board.uiState.collectAsState()
     val archiveSelected = stack.active.instance is RootComponent.Child.Archive
@@ -55,6 +56,7 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
     DesktopShell(
         state, onBoardIntent, modifier.fillMaxSize(), archiveSelected, component::showArchive,
         onSearch = component::showSearch,
+        onQuickAdd = { component.showQuickAdd(selectedProject?.id) },
         onShowWeekArchive = selectedProject?.let { project -> { week -> component.showWeekArchive(project.id, project.name, week) } },
         onMoveWeek = activeWeekArchive?.let { archive -> { offset -> archive.moveWeek(offset) } },
         onMoveArchiveCard = activeWeekArchive?.let { archive -> { offset -> archive.moveCard(offset) } },
@@ -90,6 +92,7 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
         }
     }
     search.child?.instance?.let { SearchDialog(it, component::dismissSearch) }
+    quickAdd.child?.instance?.let { QuickAddDialog(it, component::dismissQuickAdd) }
 }
 
 @Composable

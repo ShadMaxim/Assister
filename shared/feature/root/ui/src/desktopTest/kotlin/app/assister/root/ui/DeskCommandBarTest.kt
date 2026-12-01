@@ -80,5 +80,10 @@ class DeskCommandBarTest {
         assertFalse(commandShortcut(event(Key.K, meta = true, shift = true), { searches++ }, { voices++ }))
         assertEquals(1, searches)
         assertEquals(1, voices)
+        var quickAdds = 0
+        assertFalse(commandShortcut(event(Key.N, meta = true, alt = true), { searches++ }, { voices++ }))
+        assertFalse(commandShortcut(event(Key.N, meta = true), null, null) { quickAdds++ })
+        assertTrue(commandShortcut(event(Key.N, meta = true, alt = true), null, null) { quickAdds++ })
+        assertEquals(1, quickAdds)
     }
 }

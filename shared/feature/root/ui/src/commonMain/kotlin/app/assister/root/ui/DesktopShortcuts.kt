@@ -47,9 +47,10 @@ internal fun weekArchiveShortcut(
     return true
 }
 
-internal fun commandShortcut(event: KeyEvent, onSearch: (() -> Unit)?, onVoice: (() -> Unit)?): Boolean {
+internal fun commandShortcut(event: KeyEvent, onSearch: (() -> Unit)?, onVoice: (() -> Unit)?, onQuickAdd: (() -> Unit)? = null): Boolean {
     if (event.type != KeyEventType.KeyDown || event.isShiftPressed || event.isCtrlPressed) return false
     val action = when {
+        event.key == Key.N && event.isMetaPressed && event.isAltPressed -> onQuickAdd
         event.key == Key.K && event.isMetaPressed && !event.isAltPressed -> onSearch
         event.key == Key.Spacebar && event.isAltPressed && !event.isMetaPressed -> onVoice
         else -> null

@@ -27,6 +27,7 @@ import kotlin.test.assertSame
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class RootNavigationTest {
+    private val unusedQuickAdd = app.assister.quickadd.api.QuickAddComponent.Factory { _, _, _ -> error("Quick add is not used in this test") }
     private val unusedSearch = SearchComponentFactory { _, _ -> error("Search is not used in this test") }
 
     private val inbox = object : InboxComponent {
@@ -65,6 +66,7 @@ class RootNavigationTest {
             app.assister.week.api.MyWeekComponent.Factory { _, _ -> error("not used") },
             InboxComponent.Factory { inbox },
             unusedSearch,
+            unusedQuickAdd,
             DefaultComponentContext(LifecycleRegistry()),
         )
         root.showWeekArchive("p1", "Проект", "2026-11-23")
@@ -91,6 +93,7 @@ class RootNavigationTest {
             app.assister.week.api.MyWeekComponent.Factory { _, _ -> error("not used") },
             InboxComponent.Factory { inbox },
             unusedSearch,
+            unusedQuickAdd,
             DefaultComponentContext(LifecycleRegistry()))
         assertSame(board, assertIs<RootComponent.Child.Board>(root.stack.value.active.instance).component)
         root.showArchive()
@@ -137,6 +140,7 @@ class RootNavigationTest {
             app.assister.week.api.MyWeekComponent.Factory { _, onOpen -> open = onOpen; myWeek },
             InboxComponent.Factory { inbox },
             unusedSearch,
+            unusedQuickAdd,
             DefaultComponentContext(LifecycleRegistry()))
         root.showArchive()
         root.showMyWeek()
@@ -188,6 +192,7 @@ class RootNavigationTest {
             app.assister.week.api.MyWeekComponent.Factory { _, _ -> error("not used") },
             InboxComponent.Factory { inbox },
             SearchComponentFactory { _, onOpen -> open = onOpen; search },
+            unusedQuickAdd,
             DefaultComponentContext(LifecycleRegistry()),
         )
         fun select(target: SearchTarget): RootComponent.Child {

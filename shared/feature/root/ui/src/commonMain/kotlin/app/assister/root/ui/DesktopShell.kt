@@ -41,6 +41,7 @@ internal fun DesktopShell(
     onShowArchive: () -> Unit = {},
     onSearch: (() -> Unit)? = null,
     onVoice: (() -> Unit)? = null,
+    onQuickAdd: (() -> Unit)? = null,
     onShowWeekArchive: ((String?) -> Unit)? = null,
     onMoveWeek: ((Int) -> Unit)? = null,
     onMoveArchiveCard: ((Int) -> Unit)? = null,
@@ -60,7 +61,7 @@ internal fun DesktopShell(
     Column(modifier.background(colors.bgBase).onPreviewKeyEvent { event ->
         val contentState = state as? BoardUiState.Content
         if (contentState?.projectDialogOpen == true) false
-        else myWeekShortcut(event, onMyWeekIntent) || weekArchiveShortcut(event, onMoveWeek, onMoveArchiveCard, onReturnArchiveCard) || commandShortcut(event, onSearch, onVoice) || (contentState != null && projectShortcut(event, contentState, onIntent))
+        else myWeekShortcut(event, onMyWeekIntent) || weekArchiveShortcut(event, onMoveWeek, onMoveArchiveCard, onReturnArchiveCard) || commandShortcut(event, onSearch, onVoice, onQuickAdd) || (contentState != null && projectShortcut(event, contentState, onIntent))
     }.focusRequester(focusRequester).focusable()) {
         Row(Modifier.weight(1f).fillMaxWidth()) {
             DesktopSidebar(

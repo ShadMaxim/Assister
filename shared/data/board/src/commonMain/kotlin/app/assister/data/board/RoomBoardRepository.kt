@@ -48,6 +48,8 @@ import app.assister.domain.api.model.UndoResult
 import app.assister.domain.api.model.BoardColumn
 import app.assister.domain.api.model.Card
 import app.assister.domain.api.model.CardChange
+import app.assister.domain.api.model.CardSource
+import app.assister.domain.api.command.CommandCardCreation
 import app.assister.domain.api.model.CardId
 import app.assister.domain.api.model.ColumnId
 import app.assister.domain.api.model.ColumnKind
@@ -93,7 +95,7 @@ class RoomBoardRepository(
     override fun observeLatestUndo(): Flow<UndoAction?> = dao.observeLatestUndoDisplay().map { row ->
         row?.let { display ->
             val action = display.action
-            val kind = when (action.kind) { "move" -> UndoKind.Move; "status" -> UndoKind.Status; "delete" -> UndoKind.Delete; "voice_create" -> UndoKind.VoiceCreate; else -> null }
+            val kind = when (action.kind) { "move" -> UndoKind.Move; "status" -> UndoKind.Status; "delete" -> UndoKind.Delete; "create" -> UndoKind.Create; "voice_create" -> UndoKind.VoiceCreate; else -> null }
             kind?.let { value -> UndoAction(action.id, CardId(action.cardId), value, display.title, display.project, display.column, action.expectedDone.takeIf { value == UndoKind.Status }) }
         }
     }
@@ -456,6 +458,20 @@ class RoomBoardRepository(
         dao.addCard(card, createOperation(EntityType.CARD, card.id, title, now))
     }
 
+    override suspend fun addCommandCard(columnId: ColumnId, title: String, deadline: LocalDate?, source: CardSource): CommandCardCreation? {
+        val id = newId()
+        val undoId = dao.addCommandCard(id, columnId.value, title.trim(), deadline?.toString(), source.toStorageValue(), clock.now().toEpochMilliseconds(), SortKeys::after)
+            ?: return null
+        return CommandCardCreation(CardId(id), undoId)
+    }
+
+    override suspend fun addCommandInboxCard(title: String, deadline: LocalDate?, source: CardSource): CommandCardCreation? {
+        val id = newId()
+        val undoId = dao.addCommandCard(id, null, title.trim(), deadline?.toString(), source.toStorageValue(), clock.now().toEpochMilliseconds(), SortKeys::after)
+            ?: return null
+        return CommandCardCreation(CardId(id), undoId)
+    }
+
     override suspend fun addCardComment(cardId: CardId, text: String): Boolean {
         val value = text.trim()
         if (value.isEmpty()) return false
@@ -750,3 +766,7 @@ internal fun String.toColumnKind(): ColumnKind =
         ColumnKindValue.LATER -> ColumnKind.Later
         else -> ColumnKind.Custom
     }
+
+private fun CardSource.toStorageValue(): String =
+    if (this == CardSource.Voice) app.assister.core.database.entity.CardSourceValue.VOICE
+    else app.assister.core.database.entity.CardSourceValue.MANUAL

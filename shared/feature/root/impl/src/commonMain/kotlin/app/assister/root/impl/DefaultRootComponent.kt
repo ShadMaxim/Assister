@@ -4,6 +4,7 @@ import app.assister.board.api.BoardComponent
 import app.assister.board.api.BoardIntent
 import app.assister.domain.api.model.SearchTarget
 import app.assister.inbox.api.InboxIntent
+import app.assister.quickadd.api.QuickAddComponent
 import app.assister.root.api.SearchComponent
 import app.assister.root.api.WeekArchiveComponent
 import app.assister.root.impl.search.SearchComponentFactory
@@ -44,12 +45,14 @@ class DefaultRootComponent(
     private val myWeekFactory: app.assister.week.api.MyWeekComponent.Factory,
     inboxFactory: InboxComponent.Factory,
     searchFactory: SearchComponentFactory,
+    quickAddFactory: QuickAddComponent.Factory,
     @Assisted componentContext: ComponentContext,
 ) : RootComponent,
     ComponentContext by componentContext {
 
     private val navigation = StackNavigation<Config>()
     private val searchNavigation = SlotNavigation<SearchConfig>()
+    private val quickAddNavigation = SlotNavigation<QuickAddConfig>()
 
     override val search: Value<ChildSlot<*, SearchComponent>> = childSlot(
         source = searchNavigation,
@@ -58,6 +61,18 @@ class DefaultRootComponent(
         handleBackButton = true,
         childFactory = { _, context -> searchFactory.create(context, ::openSearchResult) },
     )
+
+    override val quickAdd: Value<ChildSlot<*, QuickAddComponent>> = childSlot(
+        source = quickAddNavigation,
+        serializer = null,
+        key = "quickAdd",
+        handleBackButton = true,
+        childFactory = { config, context -> quickAddFactory.create(context, config.activeProjectId, ::dismissQuickAdd) },
+    )
+
+    override fun showQuickAdd(activeProjectId: String?) = quickAddNavigation.activate(QuickAddConfig(activeProjectId))
+
+    override fun dismissQuickAdd() = quickAddNavigation.dismiss()
 
     override fun showSearch() = searchNavigation.activate(SearchConfig)
 
@@ -138,6 +153,8 @@ class DefaultRootComponent(
         }
 
     private data object SearchConfig
+
+    private data class QuickAddConfig(val activeProjectId: String?)
 
     private sealed interface Config {
         data object Board : Config

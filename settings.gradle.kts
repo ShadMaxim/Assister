@@ -46,3 +46,7 @@ include(":shared:feature:week:ui")
 include(":shared:feature:inbox:api")
 include(":shared:feature:inbox:impl")
 include(":shared:feature:inbox:ui")
+
+include(":shared:feature:quickadd:api")
+include(":shared:feature:quickadd:impl")
+include(":shared:feature:quickadd:ui")

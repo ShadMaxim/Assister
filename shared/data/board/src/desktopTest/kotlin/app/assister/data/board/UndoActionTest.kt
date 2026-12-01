@@ -4,6 +4,7 @@ import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.assister.core.database.*
 import app.assister.domain.api.model.ProjectId
+import app.assister.domain.api.model.CardSource
 import app.assister.domain.api.model.UndoKind
 import app.assister.domain.api.model.UndoResult
 import java.nio.file.Files
@@ -25,8 +26,29 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.datetime.LocalDate
 
 class UndoActionTest {
+    @Test fun commandCreationStoresDeadlineAndUndoForBoardAndInbox() = runTest {
+        val db = inMemoryDatabase()
+        try {
+            val repo = RoomBoardRepository(db.boardDao(), FixedClock(), db.checklistDao(), db.labelDao(), db.cardLinkDao(), db.commentDao())
+            val project = repo.createProject("Проект")
+            val current = assertNotNull(repo.observeBoard(project).first()).columns.first()
+            val boardCard = assertNotNull(repo.addCommandCard(current.id, "Срок", LocalDate(2026, 12, 4), CardSource.Voice))
+            assertEquals(UndoKind.Create, assertNotNull(repo.observeLatestUndo().first()).kind)
+            assertEquals(LocalDate(2026, 12, 4), assertNotNull(repo.observeBoard(project).first()).columns.first().cards.single().deadline)
+            assertTrue(db.boardDao().operationsFor(boardCard.id.value).any { it.field == "deadline" && it.value == "2026-12-04" })
+            assertEquals(UndoResult.Applied, repo.undoAction(boardCard.undoId))
+            assertTrue(assertNotNull(repo.observeBoard(project).first()).columns.first().cards.isEmpty())
+
+            val inboxCard = assertNotNull(repo.addCommandInboxCard("Во входящие", null, CardSource.Manual))
+            assertEquals(UndoKind.Create, assertNotNull(repo.observeLatestUndo().first()).kind)
+            assertEquals(UndoResult.Applied, repo.undoAction(inboxCard.undoId))
+            assertTrue(repo.observeInbox().first().isEmpty())
+        } finally { db.close() }
+    }
+
     @Test fun migrateVersionSevenAndRestoreMoveStatusAndDeletionAcrossRestart() = runTest {
         val dir = Files.createTempDirectory("assister-undo-migration")
         val file = dir.resolve("db")

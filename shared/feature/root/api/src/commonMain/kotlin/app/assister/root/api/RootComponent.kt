@@ -3,6 +3,7 @@ package app.assister.root.api
 import app.assister.board.api.BoardComponent
 import app.assister.board.api.ArchiveComponent
 import app.assister.inbox.api.InboxComponent
+import app.assister.quickadd.api.QuickAddComponent
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.router.slot.ChildSlot
 import com.arkivanov.decompose.router.stack.ChildStack
@@ -16,9 +17,14 @@ interface RootComponent {
     val stack: Value<ChildStack<*, Child>>
     val inbox: InboxComponent
     val search: Value<ChildSlot<*, SearchComponent>>
+    val quickAdd: Value<ChildSlot<*, QuickAddComponent>>
 
     fun showSearch()
     fun dismissSearch()
+
+    /** [activeProjectId] — проект по умолчанию для нового окна «Быстро добавить». */
+    fun showQuickAdd(activeProjectId: String?)
+    fun dismissQuickAdd()
 
     fun showArchive()
     fun showBoard()

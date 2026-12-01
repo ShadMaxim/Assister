@@ -32,6 +32,14 @@ object AssisterSizes {
         val cardPanel = 360.dp
         val column = 236.dp
         val commandBar = 44.dp
+        val quickAddWidth = 680.dp
+        val quickAddHeight = 280.dp
+        val quickAddFooter = 52.dp
+        val quickAddChip = 28.dp
+        val quickAddMic = 34.dp
+        val quickAddBadge = 22.dp
+        val quickAddButton = 32.dp
+        val quickAddIndent = 52.dp
         val searchWidth = 720.dp
         val searchHeight = 560.dp
         val searchHeader = 56.dp

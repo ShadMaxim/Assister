@@ -78,6 +78,9 @@ class DesktopShellRenderTest {
         val root = object : RootComponent {
             override val inbox = inboxComponent
             override val search = MutableValue(ChildSlot<String, SearchComponent>())
+            override val quickAdd = MutableValue(ChildSlot<String, app.assister.quickadd.api.QuickAddComponent>())
+            override fun showQuickAdd(activeProjectId: String?) = Unit
+            override fun dismissQuickAdd() = Unit
             override fun showSearch() { searches++ }
             override fun dismissSearch() = Unit
             override val stack = MutableValue(ChildStack(active = boardChild))

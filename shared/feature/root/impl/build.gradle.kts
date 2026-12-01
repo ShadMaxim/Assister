@@ -10,6 +10,7 @@ kotlin {
             implementation(project(":shared:feature:board:api"))
             implementation(project(":shared:feature:week:api"))
             implementation(project(":shared:feature:inbox:api"))
+            implementation(project(":shared:feature:quickadd:api"))
         }
     }
 }

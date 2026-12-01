@@ -47,9 +47,10 @@ class BoardUiStateMapper(private val timeZoneProvider: AccountTimeZoneProvider) 
                     UndoKind.Move -> "Перемещено"
                     UndoKind.Status -> if (action.done == false) "Снова в работе" else "Выполнено"
                     UndoKind.Delete -> "Удалено"
+                    UndoKind.Create -> "Добавлено"
                     UndoKind.VoiceCreate -> "Добавлено"
                 }
-                val destination = if (action.kind == UndoKind.Move || action.kind == UndoKind.VoiceCreate) "${action.projectName} · ${action.columnName}" else null
+                val destination = if (action.kind == UndoKind.Move || action.kind == UndoKind.Create || action.kind == UndoKind.VoiceCreate) "${action.projectName} · ${action.columnName}" else null
                 UndoNoticeItem(action.id, "$verb «${action.cardTitle}»", destination, state.undoBusy, state.undoError)
             },
             weekSummary = state.weekSummary?.let { summary ->

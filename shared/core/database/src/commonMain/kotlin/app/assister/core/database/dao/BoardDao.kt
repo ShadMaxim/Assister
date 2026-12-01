@@ -112,13 +112,13 @@ abstract class BoardDao {
     abstract suspend fun upsertMeta(key: String, value: String)
 
     // Перенос из «Входящих» показывает уведомление на своём экране по ID из транзакции.
-    @Query("SELECT undo_actions.*, cards.title AS display_title, projects.name AS display_project, board_columns.title AS display_column FROM undo_actions JOIN cards ON cards.id = undo_actions.card_id JOIN board_columns ON board_columns.id = cards.column_id JOIN projects ON projects.id = board_columns.project_id WHERE undo_actions.consumed_at IS NULL AND undo_actions.invalidated_at IS NULL AND NOT (undo_actions.kind = 'move' AND undo_actions.previous_column_id IS NULL) ORDER BY undo_actions.id DESC LIMIT 1")
+    @Query("SELECT undo_actions.*, cards.title AS display_title, COALESCE(projects.name, '') AS display_project, COALESCE(board_columns.title, '') AS display_column FROM undo_actions JOIN cards ON cards.id = undo_actions.card_id LEFT JOIN board_columns ON board_columns.id = cards.column_id LEFT JOIN projects ON projects.id = board_columns.project_id WHERE undo_actions.consumed_at IS NULL AND undo_actions.invalidated_at IS NULL AND NOT (undo_actions.kind = 'move' AND undo_actions.previous_column_id IS NULL) ORDER BY undo_actions.id DESC LIMIT 1")
     abstract fun observeLatestUndoDisplay(): Flow<UndoDisplayRow?>
 
     @Query("SELECT * FROM undo_actions WHERE id = :id")
     protected abstract suspend fun undoById(id: Long): UndoActionEntity?
 
-    @Query("UPDATE undo_actions SET invalidated_at = :now WHERE card_id = :cardId AND consumed_at IS NULL AND invalidated_at IS NULL AND (kind = :kind OR kind = 'voice_create')")
+    @Query("UPDATE undo_actions SET invalidated_at = :now WHERE card_id = :cardId AND consumed_at IS NULL AND invalidated_at IS NULL AND (kind = :kind OR kind = 'voice_create' OR kind = 'create')")
     protected abstract suspend fun invalidateUndo(cardId: String, kind: String, now: Long)
 
     @Query("UPDATE undo_actions SET invalidated_at = :now WHERE card_id = :cardId AND consumed_at IS NULL AND invalidated_at IS NULL")
@@ -154,9 +154,9 @@ abstract class BoardDao {
         if (undo.consumedAt != null) return "already_undone"
         if (undo.invalidatedAt != null) return "conflict"
         val card = availableCardIncludingDeleted(undo.cardId) ?: return "unavailable"
-        val column = card.columnId?.let { activeColumn(it) } ?: return "unavailable"
         when (undo.kind) {
             "move" -> {
+                val column = card.columnId?.let { activeColumn(it) } ?: return "unavailable"
                 if (card.deletedAt != null || card.archivedWeekStart != null || card.columnId != undo.expectedColumnId || card.sortKey != undo.expectedSortKey) return "conflict"
                 val previousColumn = undo.previousColumnId
                 val previousKey = undo.previousSortKey ?: return "conflict"
@@ -180,12 +180,13 @@ abstract class BoardDao {
                     cardOperation(card.id, "done_at", undo.previousDoneAt?.toString(), now)))
             }
             "delete" -> {
+                val column = card.columnId?.let { activeColumn(it) } ?: return "unavailable"
                 if (card.deletedAt == null || card.deletedAt != undo.expectedDeletedAt || card.columnId != undo.expectedColumnId || card.sortKey != undo.expectedSortKey || card.isDone != undo.expectedDone || card.doneAt != undo.expectedDoneAt) return "conflict"
                 if (cardsAtKey(column.id, card.sortKey, card.id) != 0) return "conflict"
                 check(restoreDeletedCard(card.id, now) == 1)
                 insertOperations(listOf(cardOperation(card.id, "deleted_at", null, now)))
             }
-            "voice_create" -> {
+            "create", "voice_create" -> {
                 if (card.deletedAt != null || card.archivedWeekStart != null || card.columnId != undo.expectedColumnId || card.sortKey != undo.expectedSortKey ||
                     card.isDone != undo.expectedDone || card.doneAt != undo.expectedDoneAt || relatedRecordCount(card.id) != 0) return "conflict"
                 check(markCardDeleted(card.id, now) == 1)
@@ -244,7 +245,7 @@ abstract class BoardDao {
     }
 
 
-    @Query("SELECT cards.* FROM cards JOIN board_columns ON board_columns.id = cards.column_id JOIN projects ON projects.id = board_columns.project_id WHERE cards.id = :cardId AND board_columns.deleted_at IS NULL AND projects.deleted_at IS NULL")
+    @Query("SELECT cards.* FROM cards LEFT JOIN board_columns ON board_columns.id = cards.column_id LEFT JOIN projects ON projects.id = board_columns.project_id WHERE cards.id = :cardId AND (cards.column_id IS NULL OR (board_columns.deleted_at IS NULL AND projects.deleted_at IS NULL))")
     protected abstract suspend fun availableCardIncludingDeleted(cardId: String): CardEntity?
 
     @Query("UPDATE cards SET deleted_at = :now, updated_at = :now WHERE id = :cardId AND deleted_at IS NULL")
@@ -481,6 +482,33 @@ abstract class BoardDao {
             cardOperation(id, "source", CardSourceValue.VOICE, now)))
         insertUndo(undoSnapshot("voice_create", card, card, now))
         return true
+    }
+
+    /** Карточка команды и её отмена создаются одной транзакцией; колонка может отсутствовать для «Входящих». */
+    @Transaction
+    open suspend fun addCommandCard(
+        id: String,
+        columnId: String?,
+        title: String,
+        deadline: String?,
+        source: String,
+        now: Long,
+        nextKey: (String?) -> String,
+    ): Long? {
+        if (title.isBlank() || columnId != null && activeColumn(columnId) == null) return null
+        val key = nextKey(if (columnId == null) lastInboxSortKey() else lastCardSortKey(columnId))
+        val card = CardEntity(id, columnId, title, "", key, false, null, deadline, 0, null, now, now, null, source = source)
+        insertCards(listOf(card))
+        indexCards(listOf(card))
+        val operations = buildList {
+            add(cardOperation(id, null, title, now, OperationAction.CREATE))
+            if (columnId != null) add(cardOperation(id, "column_id", columnId, now))
+            add(cardOperation(id, "sort_key", key, now))
+            add(cardOperation(id, "source", source, now))
+            if (deadline != null) add(cardOperation(id, "deadline", deadline, now))
+        }
+        insertOperations(operations)
+        return insertUndo(undoSnapshot("create", card, card, now))
     }
 
     @Transaction

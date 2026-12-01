@@ -14,6 +14,7 @@ import app.assister.domain.api.model.ColumnId
 import app.assister.domain.api.model.Project
 import app.assister.domain.api.model.ProjectId
 import app.assister.domain.api.model.ProjectColor
+import app.assister.domain.api.model.CardSource
 import app.assister.domain.api.model.week.CloseWeekResult
 import app.assister.domain.api.model.week.PendingWeekSummary
 import app.assister.domain.api.model.week.WeekClosingInput
@@ -76,6 +77,12 @@ interface BoardRepository {
     ): CardChange?
 
     suspend fun addCard(columnId: ColumnId, title: String)
+
+    /** Создаёт карточку с дедлайном и отменой в одной транзакции. */
+    suspend fun addCommandCard(columnId: ColumnId, title: String, deadline: LocalDate?, source: CardSource): app.assister.domain.api.command.CommandCardCreation?
+
+    /** Создаёт карточку во «Входящих» с дедлайном и отменой в одной транзакции. */
+    suspend fun addCommandInboxCard(title: String, deadline: LocalDate?, source: CardSource): app.assister.domain.api.command.CommandCardCreation?
 
     suspend fun addCardComment(cardId: CardId, text: String): Boolean
 

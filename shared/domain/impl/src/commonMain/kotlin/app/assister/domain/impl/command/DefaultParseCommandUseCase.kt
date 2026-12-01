@@ -19,7 +19,7 @@ private val reservedVerb = Regex("""^(добавь|отметь|создай)(?=
 
 // «До» становится аргументом перед числом или известным словом даты. В остальных случаях оно остаётся в заголовке.
 private const val DEADLINE_START = """(?:\d|(?:сегодня|завтра|послезавтра|понедельника|вторника|среды|четверга|пятницы|субботы|воскресенья)(?=\s|$|[.,;!?]))"""
-private val argumentMarker = Regex(
+internal val argumentMarker = Regex(
     """(?<!\S)(?:(?<project>#|в\s+проект(?:е)?(?=\s|$|[.,;!?]$))""" +
         """|(?<column>в\s+колонк[уе](?=\s|$|[.,;!?]$))""" +
         """|(?<week>на\s+(?:эту|текущую|следующую)\s+неделю)(?=\s|$|[.,;!?])""" +
@@ -122,26 +122,28 @@ class DefaultParseCommandUseCase : ParseCommandUseCase {
         return substring(1, lastIndex).trim()
     }
 
-    /** Скрывает содержимое кавычек, сохраняя исходные позиции для выделения значений. */
-    private fun maskQuotes(text: String): String? {
-        val masked = text.toCharArray()
-        var closing: Char? = null
-        for ((index, char) in text.withIndex()) {
-            if (closing != null) {
-                masked[index] = '\u0000'
-                if (char == closing) closing = null
-            } else if (index == 0 || text[index - 1].isWhitespace() || text[index - 1] == '#') {
-                closing = quoteCloser(char)
-                if (closing != null) masked[index] = '\u0000'
-            }
-        }
-        return if (closing == null) masked.concatToString() else null
-    }
+}
 
-    private fun quoteCloser(opening: Char): Char? = when (opening) {
-        '"' -> '"'
-        '«' -> '»'
-        '“' -> '”'
-        else -> null
+/** Скрывает содержимое кавычек, сохраняя исходные позиции для выделения значений. */
+internal fun maskQuotes(text: String): String? {
+    val masked = text.toCharArray()
+    var closing: Char? = null
+    for ((index, char) in text.withIndex()) {
+        if (closing != null) {
+            masked[index] = '\u0000'
+            if (char == closing) closing = null
+        } else if (index == 0 || text[index - 1].isWhitespace() || text[index - 1] == '#') {
+            closing = quoteCloser(char)
+            if (closing != null) masked[index] = '\u0000'
+        }
     }
+    return if (closing == null) masked.concatToString() else null
+}
+
+
+private fun quoteCloser(opening: Char): Char? = when (opening) {
+    '"' -> '"'
+    '«' -> '»'
+    '“' -> '”'
+    else -> null
 }
