@@ -5,6 +5,7 @@ import app.assister.domain.api.model.InboxColumn
 import app.assister.domain.api.model.InboxDeadlineChange
 import app.assister.domain.api.model.UndoAction
 import app.assister.domain.api.model.UndoResult
+import app.assister.domain.api.model.CardChange
 import app.assister.domain.api.model.CardId
 import app.assister.domain.api.model.CardLinkId
 import app.assister.domain.api.model.LabelId
@@ -66,7 +67,13 @@ interface BoardRepository {
     suspend fun addColumn(projectId: ProjectId, title: String)
 
     /** Вставляет перед beforeCardId или в конец; false означает недоступную цель. */
-    suspend fun moveCard(cardId: CardId, targetColumnId: ColumnId, beforeCardId: CardId?): Boolean
+    suspend fun moveCard(
+        cardId: CardId, targetColumnId: ColumnId, beforeCardId: CardId?, requireNextColumn: Boolean = false,
+    ): Boolean = moveCardWithUndo(cardId, targetColumnId, beforeCardId, requireNextColumn) != null
+
+    suspend fun moveCardWithUndo(
+        cardId: CardId, targetColumnId: ColumnId, beforeCardId: CardId?, requireNextColumn: Boolean,
+    ): CardChange?
 
     suspend fun addCard(columnId: ColumnId, title: String)
 
@@ -92,7 +99,9 @@ interface BoardRepository {
 
     suspend fun deleteCard(cardId: CardId): Boolean
 
-    suspend fun setCardDone(cardId: CardId, isDone: Boolean): Boolean
+    suspend fun setCardDone(cardId: CardId, isDone: Boolean): Boolean = setCardDoneWithUndo(cardId, isDone) != null
+
+    suspend fun setCardDoneWithUndo(cardId: CardId, isDone: Boolean): CardChange?
 
     /** Начало недели, на которую фактически переведены карточки. */
     fun observeActiveWeekStart(): Flow<LocalDate?>
@@ -113,7 +122,7 @@ interface BoardRepository {
     /** Переносит карточку в конец колонки; возвращает ID отмены или null для недоступной цели/карточки. */
     suspend fun moveInboxCard(cardId: CardId, projectId: ProjectId, columnId: ColumnId, deadline: InboxDeadlineChange): Long?
 
-    /** Проекты и карточки по словоформам запроса в порядке: точное название, начало названия, остальное (S02). */
+    /** Все живые проекты и карточки по словоформам запроса, включая архив, в порядке: точное название, начало названия, остальное (S02). */
     suspend fun search(query: String): List<app.assister.domain.api.model.SearchHit>
 
     /** Текущее состояние доски как вход расчёта закрытия недели [weekStart]; обновляется при изменениях (U03). */

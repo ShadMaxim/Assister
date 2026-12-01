@@ -38,6 +38,7 @@ interface WeekArchiveStore : Store<WeekArchiveStore.Intent, WeekArchiveStore.Sta
         val loading: Boolean = true,
         val error: Boolean = false,
         val selectedCard: CardId? = null,
+        val pendingCard: CardId? = null,
         val projectArchived: Boolean = false,
         val returning: Boolean = false,
         val returnProblem: ReturnProblem? = null,
@@ -55,18 +56,18 @@ class WeekArchiveStoreFactory(
     private val observeInboxWeeks: app.assister.domain.api.usecase.ObserveInboxArchivedWeeksUseCase,
     private val observeInboxCards: app.assister.domain.api.usecase.ObserveInboxArchivedWeekCardsUseCase,
 ) {
-    fun create(project: ProjectId, initialWeek: LocalDate?): WeekArchiveStore = object : WeekArchiveStore,
+    fun create(project: ProjectId, initialWeek: LocalDate?, initialCard: CardId? = null): WeekArchiveStore = object : WeekArchiveStore,
         Store<WeekArchiveStore.Intent, WeekArchiveStore.State, Nothing> by storeFactory.create(
             name = "WeekArchiveStore",
             initialState = WeekArchiveStore.State(),
             bootstrapper = SimpleBootstrapper(Unit),
-            executorFactory = { Executor(project, initialWeek) },
+            executorFactory = { Executor(project, initialWeek, initialCard) },
             reducer = ReducerImpl,
         ) {}
 
     private sealed interface Message {
         data class Weeks(val weeks: List<ArchivedWeek>) : Message
-        data class Selected(val date: LocalDate?) : Message
+        data class Selected(val date: LocalDate?, val card: CardId?) : Message
         data class Cards(val date: LocalDate, val cards: List<ArchivedWeekCard>) : Message
         data object Failed : Message
         data class CardSelected(val id: CardId?) : Message
@@ -78,6 +79,7 @@ class WeekArchiveStoreFactory(
     private inner class Executor(
         private val project: ProjectId,
         private val initialWeek: LocalDate?,
+        private val initialCard: CardId?,
     ) : CoroutineExecutor<WeekArchiveStore.Intent, Unit, WeekArchiveStore.State, Message, Nothing>(dispatchers.main) {
         private var cardsJob: Job? = null
 
@@ -94,7 +96,7 @@ class WeekArchiveStoreFactory(
                             ?: if (initialWeek == null) weeks.firstOrNull()?.start
                             else initialWeek.takeIf { date -> weeks.any { it.start == date } }
                         dispatch(Message.Weeks(weeks))
-                        if (selected != state().selected) select(selected)
+                        if (selected != state().selected) select(selected, initialCard.takeIf { selected == initialWeek })
                     }
                 } catch (error: CancellationException) { throw error }
                 catch (_: Exception) { dispatch(Message.Failed) }
@@ -138,9 +140,9 @@ class WeekArchiveStoreFactory(
             }
         }
 
-        private fun select(date: LocalDate?) {
+        private fun select(date: LocalDate?, preferredCard: CardId? = null) {
             cardsJob?.cancel()
-            dispatch(Message.Selected(date))
+            dispatch(Message.Selected(date, preferredCard))
             if (date == null) return
             cardsJob = scope.launch {
                 try { (if (project.value.isEmpty()) observeInboxCards(date) else observeCards(project, date)).collect { dispatch(Message.Cards(date, it)) } }
@@ -160,8 +162,15 @@ class WeekArchiveStoreFactory(
 
         override fun WeekArchiveStore.State.reduce(msg: Message): WeekArchiveStore.State = when (msg) {
             is Message.Weeks -> copy(weeks = msg.weeks, loading = false, error = false)
-            is Message.Selected -> copy(selected = msg.date, cards = emptyList(), selectedCard = null, returnProblem = null)
-            is Message.Cards -> if (selected == msg.date) copy(cards = msg.cards, selectedCard = keepSelection(cards, msg.cards, selectedCard)) else this
+            is Message.Selected -> copy(
+                selected = msg.date, cards = emptyList(), selectedCard = null, pendingCard = msg.card, returnProblem = null,
+            )
+            is Message.Cards -> if (selected == msg.date) copy(
+                cards = msg.cards,
+                selectedCard = if (pendingCard == null) keepSelection(cards, msg.cards, selectedCard)
+                else pendingCard.takeIf { requested -> msg.cards.any { it.id == requested } },
+                pendingCard = null,
+            ) else this
             is Message.CardSelected -> copy(selectedCard = msg.id, returnProblem = null)
             is Message.ProjectArchived -> copy(projectArchived = msg.archived)
             Message.Returning -> copy(returning = true, returnProblem = null)

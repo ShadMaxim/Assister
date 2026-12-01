@@ -48,6 +48,7 @@ class DefaultInboxComponent(
                 is InboxIntent.SetDone -> InboxStore.Intent.SetDone(CardId(intent.cardId), intent.isDone)
                 InboxIntent.Retry -> InboxStore.Intent.Retry
                 is InboxIntent.MoveSelection -> InboxStore.Intent.MoveSelection(intent.offset)
+                is InboxIntent.SelectCard -> InboxStore.Intent.SelectCard(CardId(intent.cardId))
                 is InboxIntent.OpenTriage -> InboxStore.Intent.OpenTriage(intent.cardId?.let(::CardId))
                 InboxIntent.CancelTriage -> InboxStore.Intent.CancelTriage
                 is InboxIntent.ChooseProject -> InboxStore.Intent.ChooseProject(ProjectId(intent.projectId))

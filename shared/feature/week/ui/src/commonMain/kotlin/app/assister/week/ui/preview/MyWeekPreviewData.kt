@@ -1,0 +1,44 @@
+package app.assister.week.ui.preview
+
+import app.assister.board.api.ProjectColor
+import app.assister.week.api.MyWeekCardItem
+import app.assister.week.api.MyWeekComponent
+import app.assister.week.api.MyWeekForecastItem
+import app.assister.week.api.MyWeekGroupItem
+import app.assister.week.api.MyWeekIntent
+import app.assister.week.api.MyWeekProjectBar
+import app.assister.week.api.MyWeekStat
+import app.assister.week.api.MyWeekSummaryItem
+import app.assister.week.api.MyWeekUiState
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.flow.MutableStateFlow
+
+internal val previewWeekCard = MyWeekCardItem(
+    id = "release", projectId = "android", title = "Подготовить релиз Compose", isDone = false,
+    deadline = "04.12.2026", checklistDone = 2, checklistTotal = 3, commentCount = 1,
+)
+
+internal val previewWeekGroup = MyWeekGroupItem(
+    "android", "Android", ProjectColor.Green, "1/2", persistentListOf(previewWeekCard), hiddenDone = 1,
+)
+
+internal val previewWeekSummary = MyWeekSummaryItem(
+    weekTitle = "НЕДЕЛЯ 49",
+    dates = "30 ноября – 6 декабря",
+    stats = persistentListOf(MyWeekStat("2", "всего"), MyWeekStat("1", "выполнена")),
+    projects = persistentListOf(MyWeekProjectBar("Android", ProjectColor.Green, "1/2", .5f)),
+    forecast = MyWeekForecastItem("ЗАКРЫТИЕ · ПН 07.12 00:00", "Через 4 дня", persistentListOf("1 задача уйдёт в архив", "1 задача будет перенесена")),
+)
+
+internal val previewMyWeek = MyWeekUiState.Content(
+    header = "W49 · 30.11–06.12 · все проекты · 1 открыта",
+    hideCompleted = true,
+    groups = persistentListOf(previewWeekGroup),
+    selectedCardId = previewWeekCard.id,
+    summary = previewWeekSummary,
+)
+
+internal fun previewMyWeekComponent(state: MyWeekUiState) = object : MyWeekComponent {
+    override val uiState = MutableStateFlow(state)
+    override fun onIntent(intent: MyWeekIntent) = Unit
+}

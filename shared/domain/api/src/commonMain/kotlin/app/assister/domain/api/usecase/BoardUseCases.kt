@@ -5,6 +5,7 @@ import app.assister.domain.api.model.InboxColumn
 import app.assister.domain.api.model.InboxDeadlineChange
 import app.assister.domain.api.model.UndoAction
 import app.assister.domain.api.model.UndoResult
+import app.assister.domain.api.model.CardChange
 import app.assister.domain.api.model.CardId
 import app.assister.domain.api.model.CardLinkId
 import app.assister.domain.api.model.LabelId
@@ -77,7 +78,13 @@ interface AddColumnUseCase {
 }
 
 interface MoveCardUseCase {
-    suspend operator fun invoke(cardId: CardId, targetColumnId: ColumnId, beforeCardId: CardId?): Boolean
+    suspend operator fun invoke(
+        cardId: CardId, targetColumnId: ColumnId, beforeCardId: CardId?, requireNextColumn: Boolean = false,
+    ): Boolean
+
+    suspend fun withUndo(
+        cardId: CardId, targetColumnId: ColumnId, beforeCardId: CardId?, requireNextColumn: Boolean = false,
+    ): CardChange? = if (invoke(cardId, targetColumnId, beforeCardId, requireNextColumn)) CardChange() else null
 }
 
 interface AddCardUseCase {
@@ -114,6 +121,9 @@ interface DeleteCardUseCase { suspend operator fun invoke(cardId: CardId): Boole
 
 interface SetCardDoneUseCase {
     suspend operator fun invoke(cardId: CardId, isDone: Boolean): Boolean
+
+    suspend fun withUndo(cardId: CardId, isDone: Boolean): CardChange? =
+        if (invoke(cardId, isDone)) CardChange() else null
 }
 
 fun interface ObserveArchivedWeeksUseCase {
@@ -227,7 +237,7 @@ fun interface ObserveInboxArchivedWeekCardsUseCase {
     operator fun invoke(weekStart: LocalDate): Flow<List<app.assister.domain.api.model.week.ArchivedWeekCard>>
 }
 
-/** Поиск проектов и карточек по всему профилю (S02). */
+/** Поиск проектов и карточек: активное, архив по явному выбору и область одного проекта (S02, S03). */
 fun interface SearchUseCase {
-    suspend operator fun invoke(query: String): List<app.assister.domain.api.model.SearchHit>
+    suspend operator fun invoke(query: app.assister.domain.api.model.SearchQuery): app.assister.domain.api.model.SearchResult
 }

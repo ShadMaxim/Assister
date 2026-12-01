@@ -1,0 +1,72 @@
+package app.assister.week.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.tooling.preview.Preview
+import app.assister.core.ui.preview.AssisterPreview
+import app.assister.core.ui.theme.AssisterSizes
+import app.assister.core.ui.theme.AssisterSpacing
+import app.assister.core.ui.theme.AssisterTheme
+import app.assister.week.api.MyWeekGroupItem
+import app.assister.week.api.MyWeekIntent
+import app.assister.week.ui.preview.previewWeekCard
+import app.assister.week.ui.preview.previewWeekGroup
+import kotlinx.collections.immutable.persistentListOf
+
+private object MyWeekGroupDimens {
+    val spacingXs = AssisterSpacing.xs
+    val spacingS = AssisterSpacing.s
+    val projectDot = AssisterSizes.Desktop.projectDot
+}
+
+@Composable
+internal fun MyWeekGroup(group: MyWeekGroupItem, selectedCardId: String?, onIntent: (MyWeekIntent) -> Unit) {
+    val colors = AssisterTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(MyWeekGroupDimens.spacingXs)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MyWeekGroupDimens.spacingS),
+            modifier = Modifier.padding(bottom = MyWeekGroupDimens.spacingXs)) {
+            Box(Modifier.size(MyWeekGroupDimens.projectDot).background(projectColor(group.color), CircleShape))
+            Text(group.name, Modifier.weight(1f), style = AssisterTheme.typography.columnTitle, color = colors.textPrimary)
+            Text(group.progress, style = AssisterTheme.typography.meta, color = colors.textMuted)
+        }
+        group.cards.forEach { card -> androidx.compose.runtime.key(card.id) { MyWeekCardRow(card, card.id == selectedCardId, onIntent) } }
+        if (group.hiddenDone > 0) {
+            Text(if (group.expanded) "Свернуть выполненные" else "+ ${group.hiddenDone} выполнено",
+                Modifier.clickable(role = Role.Button) { onIntent(MyWeekIntent.ToggleDone(group.projectId)) }.padding(MyWeekGroupDimens.spacingS),
+                style = AssisterTheme.typography.caption, color = colors.textMuted)
+        }
+    }
+}
+
+@Composable
+@Preview(name = "Выполненные свёрнуты", widthDp = 640)
+private fun MyWeekGroup_CollapsedPreview() {
+    AssisterPreview {
+        MyWeekGroup(previewWeekGroup, previewWeekCard.id, {})
+    }
+}
+
+@Composable
+@Preview(name = "Выполненные раскрыты", widthDp = 640)
+private fun MyWeekGroup_ExpandedPreview() {
+    AssisterPreview {
+        MyWeekGroup(
+            previewWeekGroup.copy(expanded = true, cards = persistentListOf(previewWeekCard, previewWeekCard.copy(
+                id = "test", title = "Прогнать тесты", isDone = true,
+            ))),
+            selectedCardId = null, onIntent = {},
+        )
+    }
+}

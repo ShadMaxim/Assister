@@ -8,6 +8,8 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import app.assister.core.ui.preview.AssisterPreview
 import app.assister.core.ui.theme.AssisterTheme
 
 /** Элемент строки метаданных карточки: видимый текст, описание для диктора и вид. */
@@ -98,5 +100,41 @@ fun AssisterCardMeta(parts: List<CardMetaPart>, isDone: Boolean = false, modifie
                 item.placeRelative(slot.x, slot.y)
             }
         }
+    }
+}
+
+@Composable
+@Preview(name = "Срок и чек-лист", widthDp = 285)
+private fun AssisterCardMeta_UpcomingPreview() {
+    AssisterPreview {
+        AssisterCardMeta(
+            parts = cardMetaParts("04.12", isOverdue = false, isDone = false,
+                checklistDone = 2, checklistTotal = 3, commentCount = 1, carryCount = 2),
+            isDone = false,
+        )
+    }
+}
+
+@Composable
+@Preview(name = "Просрочка и перенос строки", widthDp = 192)
+private fun AssisterCardMeta_OverduePreview() {
+    AssisterPreview {
+        AssisterCardMeta(
+            parts = cardMetaParts("27.11", isOverdue = true, isDone = false,
+                checklistDone = 2, checklistTotal = 3, commentCount = 1, carryCount = 2),
+            isDone = false,
+        )
+    }
+}
+
+@Composable
+@Preview(name = "Выполненная карточка", widthDp = 260)
+private fun AssisterCardMeta_DonePreview() {
+    AssisterPreview {
+        AssisterCardMeta(
+            parts = cardMetaParts("27.11", isOverdue = true, isDone = true,
+                checklistDone = 2, checklistTotal = 3, commentCount = 1, carryCount = 2),
+            isDone = true,
+        )
     }
 }

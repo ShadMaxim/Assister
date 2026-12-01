@@ -154,8 +154,11 @@ class DefaultAddColumnUseCase(
 
 @ContributesBinding(AppScope::class)
 class DefaultMoveCardUseCase(private val repository: BoardRepository) : MoveCardUseCase {
-    override suspend fun invoke(cardId: CardId, targetColumnId: ColumnId, beforeCardId: CardId?): Boolean =
-        repository.moveCard(cardId, targetColumnId, beforeCardId)
+    override suspend fun invoke(cardId: CardId, targetColumnId: ColumnId, beforeCardId: CardId?, requireNextColumn: Boolean): Boolean =
+        repository.moveCard(cardId, targetColumnId, beforeCardId, requireNextColumn)
+
+    override suspend fun withUndo(cardId: CardId, targetColumnId: ColumnId, beforeCardId: CardId?, requireNextColumn: Boolean) =
+        repository.moveCardWithUndo(cardId, targetColumnId, beforeCardId, requireNextColumn)
 }
 
 @ContributesBinding(AppScope::class)
@@ -244,6 +247,8 @@ class DefaultSetCardDoneUseCase(
     private val repository: BoardRepository,
 ) : SetCardDoneUseCase {
     override suspend fun invoke(cardId: CardId, isDone: Boolean) = repository.setCardDone(cardId, isDone)
+
+    override suspend fun withUndo(cardId: CardId, isDone: Boolean) = repository.setCardDoneWithUndo(cardId, isDone)
 }
 
 @ContributesBinding(AppScope::class)

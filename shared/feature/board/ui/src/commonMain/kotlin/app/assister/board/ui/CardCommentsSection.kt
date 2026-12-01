@@ -26,11 +26,20 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import app.assister.board.api.BoardIntent
 import app.assister.board.api.CardDetailsItem
+import app.assister.board.ui.preview.previewCardDetails
 import app.assister.core.ui.components.AssisterTextField
+import app.assister.core.ui.preview.AssisterPreview
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
+import kotlinx.collections.immutable.persistentListOf
+
+private object CardCommentsSectionDimens {
+    val spacingS = AssisterSpacing.s
+    val spacingXs = AssisterSpacing.xs
+}
 
 @Composable
 internal fun CardCommentsSection(card: CardDetailsItem, onIntent: (BoardIntent) -> Unit, returnFocus: () -> Unit,
@@ -52,11 +61,11 @@ internal fun CardCommentsSection(card: CardDetailsItem, onIntent: (BoardIntent) 
             onIntent(BoardIntent.AddCardComment(card.id, draft.trim()))
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
+    Column(verticalArrangement = Arrangement.spacedBy(CardCommentsSectionDimens.spacingS)) {
         Text("ЖУРНАЛ", style = typography.meta, color = colors.textMuted)
         card.timeline.forEach { item ->
             androidx.compose.runtime.key(item.id) {
-                Column(verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) {
+                Column(verticalArrangement = Arrangement.spacedBy(CardCommentsSectionDimens.spacingXs)) {
                     Text("${item.source} · ${item.date}", style = typography.meta, color = colors.textMuted)
                     if (item.isComment) Text(item.text, style = typography.body, color = colors.textPrimary)
                     else Text(item.text, style = typography.caption, color = colors.textMuted)
@@ -69,7 +78,31 @@ internal fun CardCommentsSection(card: CardDetailsItem, onIntent: (BoardIntent) 
             })
         if (card.commentError && submittedVersion != null) Text("Не удалось отправить комментарий. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
         Text("Отправить", Modifier.semantics { contentDescription = "Отправить комментарий" }
-            .clickable(enabled = !card.commentAdding, role = Role.Button, onClick = ::send).padding(AssisterSpacing.xs),
+            .clickable(enabled = !card.commentAdding, role = Role.Button, onClick = ::send).padding(CardCommentsSectionDimens.spacingXs),
             style = typography.caption, color = colors.textPrimary)
+    }
+}
+
+@Composable
+@Preview(name = "Журнал и комментарии", widthDp = 355)
+private fun CardCommentsSection_TimelinePreview() {
+    AssisterPreview {
+        CardCommentsSection(previewCardDetails, {}, {}, autoFocus = false, focusRequest = 0)
+    }
+}
+
+@Composable
+@Preview(name = "Пустой журнал", widthDp = 355)
+private fun CardCommentsSection_EmptyPreview() {
+    AssisterPreview {
+        CardCommentsSection(previewCardDetails.copy(timeline = persistentListOf()), {}, {}, autoFocus = false, focusRequest = 0)
+    }
+}
+
+@Composable
+@Preview(name = "Ошибка отправки", widthDp = 355)
+private fun CardCommentsSection_ErrorPreview() {
+    AssisterPreview {
+        CardCommentsSection(previewCardDetails.copy(commentError = true), {}, {}, autoFocus = false, focusRequest = 0)
     }
 }

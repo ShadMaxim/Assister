@@ -31,11 +31,24 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.tooling.preview.Preview
+import app.assister.core.ui.preview.AssisterPreview
 import app.assister.core.ui.theme.AssisterShadows
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.core.ui.theme.assisterShadow
+
+private object AssisterUndoNoticeDimens {
+    val toastMaxWidth = AssisterSizes.Desktop.toastMaxWidth
+    val hairlineStroke = AssisterSizes.Stroke.hairline
+    val spacingL = AssisterSpacing.l
+    val spacingToast = AssisterSpacing.toast
+    val spacingM = AssisterSpacing.m
+    val toastIcon = AssisterSizes.Desktop.toastIcon
+    val spacingXs = AssisterSpacing.xs
+    val toastButton = AssisterSizes.Desktop.toastButton
+}
 
 const val UndoNoticeButtonTag = "undo-notice-button"
 
@@ -56,17 +69,17 @@ fun AssisterUndoNotice(
     val typography = AssisterTheme.typography
     val shape = AssisterTheme.shapes.panel
     Row(
-        modifier.widthIn(max = AssisterSizes.Desktop.toastMaxWidth)
+        modifier.widthIn(max = AssisterUndoNoticeDimens.toastMaxWidth)
             .assisterShadow(AssisterShadows.toast, shape)
             .background(colors.surfaceToast, shape)
-            .border(AssisterSizes.Stroke.hairline, colors.borderStrong, shape)
+            .border(AssisterUndoNoticeDimens.hairlineStroke, colors.borderStrong, shape)
             .semantics { liveRegion = LiveRegionMode.Polite }
-            .padding(start = AssisterSpacing.l, end = AssisterSpacing.toast, top = AssisterSpacing.m, bottom = AssisterSpacing.m),
+            .padding(start = AssisterUndoNoticeDimens.spacingL, end = AssisterUndoNoticeDimens.spacingToast, top = AssisterUndoNoticeDimens.spacingM, bottom = AssisterUndoNoticeDimens.spacingM),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.toast),
+        horizontalArrangement = Arrangement.spacedBy(AssisterUndoNoticeDimens.spacingToast),
     ) {
         val accent = colors.accent
-        Canvas(Modifier.size(AssisterSizes.Desktop.toastIcon)) {
+        Canvas(Modifier.size(AssisterUndoNoticeDimens.toastIcon)) {
             val check = Path().apply {
                 moveTo(size.width * 5 / 24, size.height * 12 / 24)
                 lineTo(size.width * 10 / 24, size.height * 17 / 24)
@@ -74,7 +87,7 @@ fun AssisterUndoNotice(
             }
             drawPath(check, accent, style = Stroke(width = size.width * 2.4f / 24, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
-        Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) {
+        Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(AssisterUndoNoticeDimens.spacingXs)) {
             // Сокращается только текст действия: место назначения остаётся видимым.
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(message, Modifier.weight(1f, fill = false), style = typography.body, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -95,15 +108,39 @@ fun AssisterUndoNotice(
         Text(
             label,
             Modifier.testTag(UndoNoticeButtonTag)
-                .height(AssisterSizes.Desktop.toastButton)
+                .height(AssisterUndoNoticeDimens.toastButton)
                 .background(colors.borderStrong, AssisterTheme.shapes.item)
                 .semantics { contentDescription = "Отменить действие" }
                 .clickable(enabled = !busy, role = Role.Button, onClick = onUndo)
-                .padding(horizontal = AssisterSpacing.m)
+                .padding(horizontal = AssisterUndoNoticeDimens.spacingM)
                 .wrapContentHeight(Alignment.CenterVertically),
             style = typography.body,
             color = colors.textPrimary,
             maxLines = 1,
         )
+    }
+}
+
+@Composable
+@Preview(name = "Перенос", widthDp = 620)
+private fun AssisterUndoNotice_DestinationPreview() {
+    AssisterPreview {
+        AssisterUndoNotice("Перемещено «Подготовить релиз»", {}, destination = "Android · Следующая неделя")
+    }
+}
+
+@Composable
+@Preview(name = "Отмена выполняется", widthDp = 450)
+private fun AssisterUndoNotice_BusyPreview() {
+    AssisterPreview {
+        AssisterUndoNotice("Выполнено «Прогнать тесты»", {}, busy = true)
+    }
+}
+
+@Composable
+@Preview(name = "Ошибка отмены", widthDp = 450)
+private fun AssisterUndoNotice_ErrorPreview() {
+    AssisterPreview {
+        AssisterUndoNotice("Выполнено «Прогнать тесты»", {}, error = "Не удалось отменить действие.")
     }
 }

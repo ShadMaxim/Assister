@@ -766,7 +766,7 @@ class BoardStoreTest {
         archiveProject = object : ArchiveProjectUseCase {
             override suspend fun invoke(projectId: ProjectId) { repository.boards.update { boards -> boards.filterNot { it.project.id == projectId } } }
         },
-        moveCard = object : MoveCardUseCase { override suspend fun invoke(cardId: CardId, targetColumnId: ColumnId, beforeCardId: CardId?) = moveCardHandler?.invoke(cardId, targetColumnId, beforeCardId) ?: true },
+        moveCard = object : MoveCardUseCase { override suspend fun invoke(cardId: CardId, targetColumnId: ColumnId, beforeCardId: CardId?, requireNextColumn: Boolean) = moveCardHandler?.invoke(cardId, targetColumnId, beforeCardId) ?: true },
         moveColumn = object : MoveCustomColumnUseCase { override suspend fun invoke(columnId: ColumnId, beforeColumnId: ColumnId?) = true },
         deleteColumn = object : DeleteCustomColumnUseCase { override suspend fun invoke(columnId: ColumnId) = deleteHandler?.invoke(columnId) ?: true },
         renameColumn = object : RenameColumnUseCase { override suspend fun invoke(columnId: ColumnId, title: String) = renameHandler?.invoke(columnId, title) ?: true },

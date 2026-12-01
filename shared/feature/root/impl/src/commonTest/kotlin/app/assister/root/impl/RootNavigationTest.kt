@@ -9,6 +9,16 @@ import app.assister.inbox.api.InboxComponent
 import app.assister.inbox.api.InboxIntent
 import app.assister.inbox.api.InboxUiState
 import app.assister.root.api.RootComponent
+import app.assister.root.api.SearchComponent
+import app.assister.root.api.SearchIntent
+import app.assister.root.api.SearchUiState
+import app.assister.root.impl.search.SearchComponentFactory
+import app.assister.domain.api.model.CardId
+import app.assister.domain.api.model.ProjectId
+import app.assister.domain.api.model.SearchTarget
+import kotlinx.datetime.LocalDate
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import kotlin.test.Test
@@ -17,6 +27,8 @@ import kotlin.test.assertSame
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class RootNavigationTest {
+    private val unusedSearch = SearchComponentFactory { _, _ -> error("Search is not used in this test") }
+
     private val inbox = object : InboxComponent {
         override val uiState = MutableStateFlow(InboxUiState())
         override fun onIntent(intent: InboxIntent) = Unit
@@ -46,12 +58,13 @@ class RootNavigationTest {
         val root = DefaultRootComponent(
             BoardComponent.Factory { board },
             ArchiveComponent.Factory { archive },
-            app.assister.root.api.WeekArchiveComponent.Factory { _, project, name, week ->
+            app.assister.root.api.WeekArchiveComponent.Factory { _, project, name, week, _ ->
                 args = listOf(project, name, week)
                 weekArchive
             },
             app.assister.week.api.MyWeekComponent.Factory { _, _ -> error("not used") },
             InboxComponent.Factory { inbox },
+            unusedSearch,
             DefaultComponentContext(LifecycleRegistry()),
         )
         root.showWeekArchive("p1", "Проект", "2026-11-23")
@@ -74,9 +87,10 @@ class RootNavigationTest {
             override fun confirmDelete() = Unit
         }
         val root = DefaultRootComponent(BoardComponent.Factory { board }, ArchiveComponent.Factory { archive },
-            app.assister.root.api.WeekArchiveComponent.Factory { _, _, _, _ -> error("not used") },
+            app.assister.root.api.WeekArchiveComponent.Factory { _, _, _, _, _ -> error("not used") },
             app.assister.week.api.MyWeekComponent.Factory { _, _ -> error("not used") },
             InboxComponent.Factory { inbox },
+            unusedSearch,
             DefaultComponentContext(LifecycleRegistry()))
         assertSame(board, assertIs<RootComponent.Child.Board>(root.stack.value.active.instance).component)
         root.showArchive()
@@ -119,9 +133,10 @@ class RootNavigationTest {
             override fun confirmDelete() = Unit
         }
         val root = DefaultRootComponent(BoardComponent.Factory { board }, ArchiveComponent.Factory { archive },
-            app.assister.root.api.WeekArchiveComponent.Factory { _, _, _, _ -> error("not used") },
+            app.assister.root.api.WeekArchiveComponent.Factory { _, _, _, _, _ -> error("not used") },
             app.assister.week.api.MyWeekComponent.Factory { _, onOpen -> open = onOpen; myWeek },
             InboxComponent.Factory { inbox },
+            unusedSearch,
             DefaultComponentContext(LifecycleRegistry()))
         root.showArchive()
         root.showMyWeek()
@@ -130,5 +145,70 @@ class RootNavigationTest {
         requireNotNull(open)("p2", "c7")
         assertSame(board, assertIs<RootComponent.Child.Board>(root.stack.value.active.instance).component)
         kotlin.test.assertEquals(listOf<BoardIntent>(BoardIntent.OpenProjectCard("p2", "c7")), intents)
+    }
+
+    @Test fun searchRoutesToTheMatchingScreenAndDismissesTheDialog() {
+        val boardIntents = mutableListOf<BoardIntent>()
+        val inboxIntents = mutableListOf<InboxIntent>()
+        val board = object : BoardComponent {
+            override val uiState = MutableStateFlow<BoardUiState>(BoardUiState.Loading)
+            override fun onIntent(intent: BoardIntent) { boardIntents += intent }
+        }
+        val inbox = object : InboxComponent {
+            override val uiState = MutableStateFlow(InboxUiState())
+            override fun onIntent(intent: InboxIntent) { inboxIntents += intent }
+        }
+        val archive = object : ArchiveComponent {
+            override val uiState = MutableStateFlow(ArchiveUiState())
+            override fun restore(projectId: String) = Unit
+            override fun requestDelete(projectId: String) = Unit
+            override fun cancelDelete() = Unit
+            override fun confirmDelete() = Unit
+        }
+        val search = object : SearchComponent {
+            override val uiState = MutableStateFlow(SearchUiState())
+            override fun onIntent(intent: SearchIntent) = Unit
+        }
+        var open: ((SearchTarget) -> Unit)? = null
+        var archiveArguments: List<String?>? = null
+        val root = DefaultRootComponent(
+            BoardComponent.Factory { board },
+            ArchiveComponent.Factory { archive },
+            app.assister.root.api.WeekArchiveComponent.Factory { _, project, name, week, card ->
+                archiveArguments = listOf(project, name, week, card)
+                object : app.assister.root.api.WeekArchiveComponent {
+                    override val uiState = MutableStateFlow(app.assister.root.api.WeekArchiveState(name))
+                    override fun selectWeek(start: String) = Unit
+                    override fun moveWeek(offset: Int) = Unit
+                    override fun selectCard(id: String) = Unit
+                    override fun moveCard(offset: Int) = Unit
+                    override fun returnCard() = Unit
+                }
+            },
+            app.assister.week.api.MyWeekComponent.Factory { _, _ -> error("not used") },
+            InboxComponent.Factory { inbox },
+            SearchComponentFactory { _, onOpen -> open = onOpen; search },
+            DefaultComponentContext(LifecycleRegistry()),
+        )
+        fun select(target: SearchTarget): RootComponent.Child {
+            root.showSearch()
+            assertSame(search, root.search.value.child?.instance)
+            requireNotNull(open)(target)
+            assertNull(root.search.value.child)
+            return root.stack.value.active.instance
+        }
+        val project = ProjectId("p")
+        val card = CardId("card")
+        val week = LocalDate(2026, 11, 23)
+        assertIs<RootComponent.Child.Board>(select(SearchTarget.Board(project)))
+        assertIs<RootComponent.Child.Board>(select(SearchTarget.Board(project, card)))
+        assertEquals(listOf(BoardIntent.SelectProject("p"), BoardIntent.OpenProjectCard("p", "card")), boardIntents)
+        assertIs<RootComponent.Child.Inbox>(select(SearchTarget.Inbox(card)))
+        assertEquals(listOf<InboxIntent>(InboxIntent.SelectCard("card")), inboxIntents)
+        assertIs<RootComponent.Child.WeekArchive>(select(SearchTarget.WeekArchive(project, "Проект", week, card)))
+        assertEquals(listOf("p", "Проект", "2026-11-23", "card"), archiveArguments)
+        assertIs<RootComponent.Child.WeekArchive>(select(SearchTarget.InboxArchive(week, card)))
+        assertEquals(listOf("", "Входящие", "2026-11-23", "card"), archiveArguments)
+        assertEquals("p", assertIs<RootComponent.Child.Archive>(select(SearchTarget.ArchivedProjects(project))).selectedProjectId)
     }
 }

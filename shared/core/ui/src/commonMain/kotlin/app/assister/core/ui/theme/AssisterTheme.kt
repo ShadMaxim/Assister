@@ -13,6 +13,10 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.tooling.preview.Preview
+import app.assister.core.ui.components.AssisterStateMessage
+import app.assister.core.ui.preview.AssisterPreview
+import app.assister.core.ui.theme.AssisterPlatform
 
 /** Платформа определяет размеры текста; цвета и формы общие. */
 enum class AssisterPlatform { Desktop, Android }
@@ -130,3 +134,19 @@ private fun materialShapes() = Shapes(
     large = RoundedCornerShape(AssisterRadius.dialog),
     extraLarge = RoundedCornerShape(AssisterRadius.sheet),
 )
+
+@Composable
+@Preview(name = "Desktop")
+private fun AssisterTheme_DesktopPreview() {
+    AssisterPreview(platform = AssisterPlatform.Desktop) {
+        AssisterStateMessage("Подготовить релиз Compose")
+    }
+}
+
+@Composable
+@Preview(name = "Android")
+private fun AssisterTheme_AndroidPreview() {
+    AssisterPreview(platform = AssisterPlatform.Android) {
+        AssisterStateMessage("Подготовить релиз Compose")
+    }
+}

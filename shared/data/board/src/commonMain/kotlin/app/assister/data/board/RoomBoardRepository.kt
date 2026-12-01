@@ -47,11 +47,16 @@ import app.assister.domain.api.model.UndoKind
 import app.assister.domain.api.model.UndoResult
 import app.assister.domain.api.model.BoardColumn
 import app.assister.domain.api.model.Card
+import app.assister.domain.api.model.CardChange
 import app.assister.domain.api.model.CardId
 import app.assister.domain.api.model.ColumnId
 import app.assister.domain.api.model.ColumnKind
 import app.assister.domain.api.model.Project
 import app.assister.domain.api.model.ProjectId
+import app.assister.core.database.search.SearchText
+import app.assister.domain.api.model.SearchHit
+import app.assister.domain.api.model.SearchMoveTarget
+import app.assister.domain.api.model.SearchTarget
 import app.assister.domain.api.model.ProjectColor
 import app.assister.domain.api.repository.BoardRepository
 import dev.zacsweers.metro.AppScope
@@ -292,44 +297,75 @@ class RoomBoardRepository(
         }
     }
 
-    override suspend fun search(query: String): List<app.assister.domain.api.model.SearchHit> {
-        val match = app.assister.core.database.search.SearchText.matchQuery(query) ?: return emptyList()
-        val queryTerms = app.assister.core.database.search.SearchText.terms(query)
-        val projects = dao.searchProjects(match).map { row ->
-            row.titleTerms to app.assister.domain.api.model.SearchHit.ProjectHit(
-                ProjectId(row.project.id), row.project.name, row.project.toProject().color, row.project.archivedAt != null)
-        }
-        val cards = dao.searchCards(match).map { row ->
-            row.titleTerms to app.assister.domain.api.model.SearchHit.CardHit(
-                cardId = CardId(row.card.id),
-                title = row.card.title,
-                projectId = row.projectId?.let(::ProjectId),
-                projectName = row.projectName,
-                isDone = row.card.isDone,
-                archivedWeekStart = row.card.archivedWeekStart?.let(LocalDate::parse),
-                isArchived = row.card.archivedWeekStart != null || row.projectArchivedAt != null,
-            )
-        }
+    override suspend fun search(query: String): List<SearchHit> {
+        val match = SearchText.matchQuery(query) ?: return emptyList()
+        val queryTerms = SearchText.terms(query)
+        val prefixes = queryTerms.split(' ')
         // Порядок S01: точное совпадение названия, затем начало названия, затем остальное; внутри — название и ID.
         fun rank(titleTerms: String) = when {
             titleTerms == queryTerms -> 0
             titleTerms.startsWith(queryTerms) -> 1
             else -> 2
         }
+        val projects = dao.searchProjects(match).map { row ->
+            val id = ProjectId(row.project.id)
+            val archived = row.project.archivedAt != null
+            row.titleTerms to SearchHit.ProjectHit(
+                projectId = id,
+                title = row.project.name,
+                color = row.project.color.toProjectColor(),
+                isArchived = archived,
+                matchRank = rank(row.titleTerms),
+                target = if (archived) SearchTarget.ArchivedProjects(id) else SearchTarget.Board(id),
+                titleMatches = SearchText.titleMatches(row.project.name, prefixes),
+            )
+        }
+        val cards = dao.searchCards(match).map { row ->
+            val id = CardId(row.card.id)
+            val week = row.card.archivedWeekStart?.let(LocalDate::parse)
+            val project = row.projectId?.let(::ProjectId)
+            val target = when {
+                project == null && week != null -> SearchTarget.InboxArchive(week, id)
+                project == null -> SearchTarget.Inbox(id)
+                row.projectArchivedAt != null -> SearchTarget.ArchivedProjects(project)
+                week != null -> SearchTarget.WeekArchive(project, row.projectName.orEmpty(), week, id)
+                else -> SearchTarget.Board(project, id)
+            }
+            row.titleTerms to SearchHit.CardHit(
+                cardId = id,
+                title = row.card.title,
+                projectId = project,
+                projectName = row.projectName,
+                isDone = row.card.isDone,
+                archivedWeekStart = week,
+                isArchived = week != null || row.projectArchivedAt != null,
+                matchRank = rank(row.titleTerms),
+                target = target,
+                titleMatches = SearchText.titleMatches(row.card.title, prefixes),
+                projectColor = row.projectColor?.toProjectColor(),
+                columnTitle = row.columnTitle,
+                deadline = row.card.deadline?.let(LocalDate::parse),
+                checklistTotal = row.checklistTotal,
+                checklistDone = row.checklistDone,
+                nextColumn = row.nextColumnId?.let { SearchMoveTarget(ColumnId(it), requireNotNull(row.nextColumnTitle)) },
+            )
+        }
         return (projects + cards).sortedWith(
-            compareBy<Pair<String, app.assister.domain.api.model.SearchHit>>({ rank(it.first) }, { it.first }, { it.second.title.lowercase() })
-                .thenBy { (it.second as? app.assister.domain.api.model.SearchHit.ProjectHit)?.projectId?.value
-                    ?: (it.second as app.assister.domain.api.model.SearchHit.CardHit).cardId.value },
+            compareBy<Pair<String, SearchHit>>({ it.second.matchRank }, { it.first }, { it.second.title.lowercase() })
+                .thenBy { (it.second as? SearchHit.ProjectHit)?.projectId?.value ?: (it.second as SearchHit.CardHit).cardId.value },
         ).map { it.second }
     }
 
     private fun ProjectEntity.toProject(): Project = Project(
         id = ProjectId(id),
         name = name,
-        color = ProjectColor.entries.firstOrNull { it.name.equals(color, ignoreCase = true) } ?: ProjectColor.Green,
+        color = color.toProjectColor(),
         isPinned = isPinned,
         archivedAt = archivedAt?.let(Instant::fromEpochMilliseconds),
     )
+
+    private fun String.toProjectColor(): ProjectColor =
+        ProjectColor.entries.firstOrNull { it.name.equals(this, ignoreCase = true) } ?: ProjectColor.Green
 
     private fun projectOperation(projectId: ProjectId, field: String, value: String?, now: Long) = OperationEntity(
         id = newId(), entityType = EntityType.PROJECT, entityId = projectId.value,
@@ -384,18 +420,20 @@ class RoomBoardRepository(
         dao.addColumn(column, createOperation(EntityType.COLUMN, column.id, title, now))
     }
 
-    override suspend fun moveCard(cardId: CardId, targetColumnId: ColumnId, beforeCardId: CardId?): Boolean {
+    override suspend fun moveCardWithUndo(
+        cardId: CardId, targetColumnId: ColumnId, beforeCardId: CardId?, requireNextColumn: Boolean,
+    ): CardChange? {
         val now = clock.now().toEpochMilliseconds()
         fun operation(field: String, value: String) = OperationEntity(
             id = newId(), entityType = EntityType.CARD, entityId = cardId.value,
             action = OperationAction.SET, field = field, value = value, createdAt = now, syncedAt = null,
         )
-        return dao.moveCard(cardId.value, targetColumnId.value, beforeCardId?.value, now, SortKeys::between) { card, target, key ->
+        return dao.moveCard(cardId.value, targetColumnId.value, beforeCardId?.value, now, SortKeys::between, requireNextColumn) { card, target, key ->
             buildList {
                 if (card.columnId != target) add(operation("column_id", target))
                 add(operation("sort_key", key))
             }
-        }
+        }?.let { CardChange(it.undoId) }
     }
 
     override suspend fun addCard(columnId: ColumnId, title: String) {
@@ -482,7 +520,7 @@ class RoomBoardRepository(
         return dao.deleteCard(cardId.value, now, operation)
     }
 
-    override suspend fun setCardDone(cardId: CardId, isDone: Boolean): Boolean {
+    override suspend fun setCardDoneWithUndo(cardId: CardId, isDone: Boolean): CardChange? {
         val now = clock.now().toEpochMilliseconds()
         val operation = OperationEntity(
             id = newId(),
@@ -495,6 +533,7 @@ class RoomBoardRepository(
             syncedAt = null,
         )
         return dao.setCardDone(cardId.value, isDone, doneAt = if (isDone) now else null, updatedAt = now, operation = operation)
+            ?.let { CardChange(it.undoId) }
     }
 
     override fun observeActiveWeekStart(): Flow<LocalDate?> =

@@ -4,6 +4,7 @@ import app.assister.board.api.BoardComponent
 import app.assister.board.api.ArchiveComponent
 import app.assister.inbox.api.InboxComponent
 import com.arkivanov.decompose.ComponentContext
+import com.arkivanov.decompose.router.slot.ChildSlot
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.value.Value
 
@@ -14,6 +15,10 @@ import com.arkivanov.decompose.value.Value
 interface RootComponent {
     val stack: Value<ChildStack<*, Child>>
     val inbox: InboxComponent
+    val search: Value<ChildSlot<*, SearchComponent>>
+
+    fun showSearch()
+    fun dismissSearch()
 
     fun showArchive()
     fun showBoard()
@@ -24,7 +29,7 @@ interface RootComponent {
 
     sealed interface Child {
         class Board(val component: BoardComponent) : Child
-        class Archive(val component: ArchiveComponent) : Child
+        class Archive(val component: ArchiveComponent, val selectedProjectId: String? = null) : Child
         class WeekArchive(val component: WeekArchiveComponent) : Child
         class MyWeek(val component: app.assister.week.api.MyWeekComponent) : Child
         class Inbox(val component: InboxComponent) : Child

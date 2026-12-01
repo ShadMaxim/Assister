@@ -16,6 +16,7 @@ interface InboxStore : Store<InboxStore.Intent, InboxStore.State, Nothing> {
         data class SetDone(val cardId: CardId, val isDone: Boolean) : Intent
         data object Retry : Intent
         data class MoveSelection(val offset: Int) : Intent
+        data class SelectCard(val cardId: CardId) : Intent
         data class OpenTriage(val cardId: CardId?) : Intent
         data object CancelTriage : Intent
         data class ChooseProject(val id: ProjectId) : Intent
@@ -39,6 +40,7 @@ interface InboxStore : Store<InboxStore.Intent, InboxStore.State, Nothing> {
         val savingStatuses: Set<CardId> = emptySet(),
         val failedStatuses: Set<CardId> = emptySet(),
         val selectedCardId: CardId? = null,
+        val pendingSelectedCardId: CardId? = null,
         val triage: Triage? = null,
         val undoNotice: UndoAction? = null,
         val undoBusy: Boolean = false,

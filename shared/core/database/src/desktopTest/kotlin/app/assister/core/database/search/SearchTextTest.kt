@@ -23,6 +23,13 @@ class SearchTextTest {
         assertEquals("ios", SearchText.terms("iOS"))
     }
 
+    @Test fun highlightsPrefixesInTheOriginalTitle() {
+        val title = "Задачи — Ёлка и Android"
+        val prefixes = SearchText.terms("задача елки andr зад").split(' ')
+        assertEquals(listOf("Задач", "Ёлк", "Andr"), SearchText.titleMatches(title, prefixes).map(title::substring))
+        assertEquals(emptyList(), SearchText.titleMatches("Авторизация", listOf("ризац")))
+    }
+
     @Test fun matchQueryUsesPrefixesAndDropsSyntax() {
         assertEquals("задач* android*", SearchText.matchQuery("задачи \"Android\""))
         assertEquals("or* near*", SearchText.matchQuery("OR NEAR*"))

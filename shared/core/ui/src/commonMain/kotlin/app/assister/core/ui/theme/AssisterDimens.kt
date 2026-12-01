@@ -32,6 +32,13 @@ object AssisterSizes {
         val cardPanel = 360.dp
         val column = 236.dp
         val commandBar = 44.dp
+        val searchWidth = 720.dp
+        val searchHeight = 560.dp
+        val searchHeader = 56.dp
+        val searchFooter = 36.dp
+        val searchResult = 44.dp
+        val searchToggle = 26.dp
+        val searchIcon = 18.dp
         val statusBar = 30.dp
         val navItem = 28.dp
         val inboxRow = 52.dp

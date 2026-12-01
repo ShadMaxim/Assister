@@ -10,7 +10,6 @@ import app.assister.domain.api.model.Board
 import app.assister.domain.api.model.CardSource
 import app.assister.domain.api.model.ProjectId
 import app.assister.domain.api.model.SearchHit
-import app.assister.domain.impl.usecase.DefaultSearchUseCase
 import java.nio.file.Files
 import java.sql.DriverManager
 import kotlin.test.Test
@@ -39,7 +38,7 @@ class SearchIndexTest {
     private fun repo(db: AssisterDatabase) =
         RoomBoardRepository(db.boardDao(), clock, db.checklistDao(), db.labelDao(), db.cardLinkDao(), db.commentDao())
     private suspend fun RoomBoardRepository.board(id: ProjectId): Board = assertNotNull(observeBoard(id).first())
-    private suspend fun RoomBoardRepository.titles(query: String) = DefaultSearchUseCase(this)(query).map { it.title }
+    private suspend fun RoomBoardRepository.titles(query: String) = search(query).map { it.title }
 
     private fun withDatabase(block: suspend (String) -> Unit) = runTest {
         val dir = Files.createTempDirectory("assister-search")
@@ -75,7 +74,7 @@ class SearchIndexTest {
             // Архивный проект и его карточки помечены, удалённый проект исключён вместе с карточками.
             repo.addCard(column, "Задача в архиве")
             repo.archiveProject(project)
-            val hits = DefaultSearchUseCase(repo)("задача")
+            val hits = repo.search("задача")
             assertEquals(listOf(true, true), hits.map { it.isArchived })
             assertTrue(repo.deleteArchivedProject(project))
             assertEquals(emptyList(), repo.titles("задача"))
@@ -89,7 +88,7 @@ class SearchIndexTest {
             val project = repo.createProject("Личное")
             val column = repo.board(project).columns.first().id
             listOf("Старая задача", "Задачи на неделю", "Задача", "задачи").forEach { repo.addCard(column, it) }
-            val hits = DefaultSearchUseCase(repo)("Задачи")
+            val hits = repo.search("Задачи")
             assertEquals(listOf("Задача", "задачи", "Задачи на неделю", "Старая задача"), hits.map { it.title })
             val first = hits.first() as SearchHit.CardHit
             assertEquals(project, first.projectId); assertEquals("Личное", first.projectName); assertFalse(first.isArchived)

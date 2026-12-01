@@ -12,6 +12,7 @@ class KmpComposeConventionPlugin : Plugin<Project> {
             implementation(library("compose-foundation"))
             implementation(library("compose-material3"))
             implementation(library("compose-ui"))
+            implementation(library("compose-ui-tooling-preview"))
         }
         desktopTestDependencies {
             implementation(composeDesktopForCurrentOs())

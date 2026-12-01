@@ -13,21 +13,30 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import app.assister.core.ui.preview.AssisterPreview
+import app.assister.core.ui.theme.AssisterPlatform
 import app.assister.core.ui.theme.AssisterRadius
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterTheme
 
+private object AssisterCheckboxDimens {
+    val checkbox = AssisterSizes.Desktop.checkbox
+    val tag = AssisterRadius.tag
+    val controlStroke = AssisterSizes.Stroke.control
+}
+
 /**
  * Квадратный чекбокс из дизайна: пустая рамка `control.border` или заливка акцентом с галочкой.
- * На desktop размер [AssisterSizes.Desktop.checkbox]; на Android его кладут в цель касания 48.
+ * На desktop размер [AssisterCheckboxDimens.checkbox]; на Android его кладут в цель касания 48.
  */
 @Composable
 fun AssisterCheckbox(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = AssisterSizes.Desktop.checkbox,
+    size: Dp = AssisterCheckboxDimens.checkbox,
     enabled: Boolean = true,
 ) {
     val colors = AssisterTheme.colors
@@ -36,7 +45,7 @@ fun AssisterCheckbox(
             .size(size)
             .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onCheckedChange),
     ) {
-        val cornerRadius = CornerRadius(AssisterRadius.tag.toPx())
+        val cornerRadius = CornerRadius(AssisterCheckboxDimens.tag.toPx())
         if (checked) {
             drawRoundRect(color = colors.accent, cornerRadius = cornerRadius)
             val check = Path().apply {
@@ -50,7 +59,7 @@ fun AssisterCheckbox(
                 style = Stroke(width = this.size.width * 0.14f, cap = StrokeCap.Round, join = StrokeJoin.Round),
             )
         } else {
-            val stroke = AssisterSizes.Stroke.control.toPx()
+            val stroke = AssisterCheckboxDimens.controlStroke.toPx()
             drawRoundRect(
                 color = colors.controlBorder,
                 topLeft = Offset(stroke / 2, stroke / 2),
@@ -59,5 +68,37 @@ fun AssisterCheckbox(
                 style = Stroke(width = stroke),
             )
         }
+    }
+}
+
+@Composable
+@Preview(name = "Пустой")
+private fun AssisterCheckbox_UncheckedPreview() {
+    AssisterPreview {
+        AssisterCheckbox(checked = false, onCheckedChange = {})
+    }
+}
+
+@Composable
+@Preview(name = "Отмеченный")
+private fun AssisterCheckbox_CheckedPreview() {
+    AssisterPreview {
+        AssisterCheckbox(checked = true, onCheckedChange = {})
+    }
+}
+
+@Composable
+@Preview(name = "Недоступный")
+private fun AssisterCheckbox_DisabledPreview() {
+    AssisterPreview {
+        AssisterCheckbox(checked = false, onCheckedChange = {}, enabled = false)
+    }
+}
+
+@Composable
+@Preview(name = "Android")
+private fun AssisterCheckbox_AndroidPreview() {
+    AssisterPreview(platform = AssisterPlatform.Android) {
+        AssisterCheckbox(checked = true, onCheckedChange = {}, size = AssisterSizes.Android.checkbox)
     }
 }

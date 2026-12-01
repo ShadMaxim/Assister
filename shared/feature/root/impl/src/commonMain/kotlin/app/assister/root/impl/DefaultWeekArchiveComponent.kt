@@ -25,7 +25,13 @@ import kotlinx.datetime.toLocalDateTime
 @ContributesBinding(AppScope::class)
 @AssistedFactory
 interface DefaultWeekArchiveComponentFactory : WeekArchiveComponent.Factory {
-    override fun create(componentContext: ComponentContext, projectId: String, projectName: String, initialWeek: String?): DefaultWeekArchiveComponent
+    override fun create(
+        componentContext: ComponentContext,
+        projectId: String,
+        projectName: String,
+        initialWeek: String?,
+        initialCardId: String?,
+    ): DefaultWeekArchiveComponent
 }
 
 @AssistedInject
@@ -37,8 +43,11 @@ class DefaultWeekArchiveComponent(
     @Assisted projectId: String,
     @Assisted projectName: String,
     @Assisted initialWeek: String?,
+    @Assisted initialCardId: String?,
 ) : WeekArchiveComponent, ComponentContext by componentContext {
-    private val store = instanceKeeper.getStore { factory.create(ProjectId(projectId), initialWeek?.let(LocalDate::parse)) }
+    private val store = instanceKeeper.getStore {
+        factory.create(ProjectId(projectId), initialWeek?.let(LocalDate::parse), initialCardId?.let(::CardId))
+    }
     override val uiState: StateFlow<WeekArchiveState> = store.mapStateIn(componentScope(dispatchers)) { state ->
         WeekArchiveState(
             projectName = projectName,

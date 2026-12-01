@@ -24,6 +24,7 @@ sealed interface InboxIntent {
     data class SetDone(val cardId: String, val isDone: Boolean) : InboxIntent
     data object Retry : InboxIntent
     data class MoveSelection(val offset: Int) : InboxIntent
+    data class SelectCard(val cardId: String) : InboxIntent
     data class OpenTriage(val cardId: String? = null) : InboxIntent
     data object CancelTriage : InboxIntent
     data class ChooseProject(val projectId: String) : InboxIntent

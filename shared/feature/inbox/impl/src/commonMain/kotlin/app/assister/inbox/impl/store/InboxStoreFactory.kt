@@ -70,6 +70,7 @@ class InboxStoreFactory(
         data class StatusSaving(val cardId: CardId) : Message
         data class StatusSaved(val cardId: CardId, val success: Boolean) : Message
         data class CardSelected(val id: CardId) : Message
+        data class CardSelectionRequested(val id: CardId) : Message
         data class TriageOpened(val id: CardId) : Message
         data class TriageClosed(val id: CardId) : Message
         data class ProjectsLoaded(val projects: List<Project>) : Message
@@ -111,6 +112,7 @@ class InboxStoreFactory(
                 is Intent.SetDone -> setDone(intent.cardId, intent.isDone)
                 Intent.Retry -> subscribeCards()
                 is Intent.MoveSelection -> moveSelection(intent.offset)
+                is Intent.SelectCard -> dispatch(Message.CardSelectionRequested(intent.cardId))
                 is Intent.OpenTriage -> openTriage(intent.cardId)
                 Intent.CancelTriage -> state().triage?.takeUnless { it.saving }?.let { closeTriage(it.cardId) }
                 is Intent.ChooseProject -> chooseProject(intent.id)
@@ -353,7 +355,12 @@ class InboxStoreFactory(
                     failedStatuses
                 },
             )
-            is Message.CardSelected -> copy(selectedCardId = msg.id)
+            is Message.CardSelected -> copy(selectedCardId = msg.id, pendingSelectedCardId = null)
+            is Message.CardSelectionRequested -> if (cards.orEmpty().any { it.id == msg.id }) {
+                copy(selectedCardId = msg.id, pendingSelectedCardId = null)
+            } else {
+                copy(selectedCardId = null, pendingSelectedCardId = msg.id)
+            }
             is Message.TriageOpened -> copy(selectedCardId = msg.id, triage = Triage(msg.id))
             is Message.TriageClosed -> if (triage?.cardId == msg.id) copy(triage = null) else this
             Message.ProjectsLoading -> editTriage { copy(projectsFailed = false) }
@@ -397,7 +404,8 @@ class InboxStoreFactory(
                 cards = cards,
                 loading = false,
                 loadFailed = false,
-                selectedCardId = selectedCardId?.takeIf { it in ids },
+                selectedCardId = pendingSelectedCardId?.takeIf { it in ids } ?: selectedCardId?.takeIf { it in ids },
+                pendingSelectedCardId = null,
                 triage = triage?.takeIf { it.cardId in ids },
                 failedStatuses = failedStatuses.intersect(ids),
             )

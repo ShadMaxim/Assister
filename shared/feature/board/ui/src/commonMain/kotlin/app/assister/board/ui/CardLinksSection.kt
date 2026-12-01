@@ -26,12 +26,22 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import app.assister.board.api.BoardIntent
 import app.assister.board.api.CardDetailsItem
+import app.assister.board.ui.preview.previewCardDetails
 import app.assister.core.ui.components.AssisterTextField
+import app.assister.core.ui.preview.AssisterPreview
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.domain.api.link.isValidWebAddress
+import kotlinx.collections.immutable.persistentListOf
+
+private object CardLinksSectionDimens {
+    val spacingS = AssisterSpacing.s
+    val spacingXs = AssisterSpacing.xs
+    val spacingM = AssisterSpacing.m
+}
 
 @Composable
 internal fun CardLinksSection(card: CardDetailsItem, onIntent: (BoardIntent) -> Unit, returnFocus: () -> Unit) {
@@ -73,22 +83,22 @@ internal fun CardLinksSection(card: CardDetailsItem, onIntent: (BoardIntent) -> 
         if (editing == NEW_LINK) { submittedVersion = card.linkAddVersion; onIntent(BoardIntent.AddCardLink(card.id, cleanTitle, cleanUrl)) }
         else editing?.let { id -> submittedTitle = cleanTitle; submittedUrl = cleanUrl; onIntent(BoardIntent.EditCardLink(id, cleanTitle, cleanUrl)) }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
+    Column(verticalArrangement = Arrangement.spacedBy(CardLinksSectionDimens.spacingS)) {
         Text("ССЫЛКИ", style = typography.meta, color = colors.textMuted)
         card.links.forEach { link ->
             androidx.compose.runtime.key(link.id) {
                 Column {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CardLinksSectionDimens.spacingS)) {
                         Text(link.title, Modifier.weight(1f).semantics { contentDescription = "Открыть ссылку ${link.title}" }
                             .clickable(role = Role.Button) {
                                 openError = try {
                                     if (!isValidWebAddress(link.url)) "Некорректный адрес ссылки." else { uriHandler.openUri(link.url); null }
                                 } catch (_: Exception) { "Не удалось открыть ссылку." }
-                            }.padding(vertical = AssisterSpacing.xs), style = typography.body, color = colors.accent)
+                            }.padding(vertical = CardLinksSectionDimens.spacingXs), style = typography.body, color = colors.accent)
                         Text("Изменить", Modifier.semantics { contentDescription = "Изменить ссылку ${link.title}" }
-                            .clickable(enabled = !link.busy, role = Role.Button) { start(link.id, link.title, link.url) }.padding(AssisterSpacing.xs), style = typography.caption, color = colors.textMuted)
+                            .clickable(enabled = !link.busy, role = Role.Button) { start(link.id, link.title, link.url) }.padding(CardLinksSectionDimens.spacingXs), style = typography.caption, color = colors.textMuted)
                         Text("×", Modifier.semantics { contentDescription = "Удалить ссылку ${link.title}" }
-                            .clickable(enabled = !link.busy, role = Role.Button) { onIntent(BoardIntent.DeleteCardLink(link.id)) }.padding(AssisterSpacing.xs), style = typography.body, color = colors.textMuted)
+                            .clickable(enabled = !link.busy, role = Role.Button) { onIntent(BoardIntent.DeleteCardLink(link.id)) }.padding(CardLinksSectionDimens.spacingXs), style = typography.body, color = colors.textMuted)
                     }
                     if (link.error && editing != link.id) Text("Не удалось изменить ссылку. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
                 }
@@ -96,7 +106,7 @@ internal fun CardLinksSection(card: CardDetailsItem, onIntent: (BoardIntent) -> 
         }
         openError?.let { Text(it, style = typography.caption, color = colors.danger) }
         if (editing == null) {
-            Text("+ ссылка", Modifier.clickable(role = Role.Button) { start(NEW_LINK, "", "") }.padding(AssisterSpacing.xs), style = typography.caption, color = colors.textMuted)
+            Text("+ ссылка", Modifier.clickable(role = Role.Button) { start(NEW_LINK, "", "") }.padding(CardLinksSectionDimens.spacingXs), style = typography.caption, color = colors.textMuted)
         } else {
             AssisterTextField(title, { if (!busy) { title = it; invalidTitle = false; submittedTitle = null; submittedVersion = null } }, "Название ссылки", ::save,
                 Modifier.fillMaxWidth().focusRequester(titleFocus).semantics { contentDescription = "Название ссылки" }.onPreviewKeyEvent { event ->
@@ -109,12 +119,36 @@ internal fun CardLinksSection(card: CardDetailsItem, onIntent: (BoardIntent) -> 
                 })
             if (invalidUrl) Text("Введите полный адрес HTTP или HTTPS.", style = typography.caption, color = colors.danger)
             if (saveError && (submittedTitle != null || submittedVersion != null)) Text("Не удалось сохранить ссылку. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
-            Row(horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.m)) {
-                Text("Сохранить", Modifier.semantics { contentDescription = "Сохранить ссылку" }.clickable(enabled = !busy, role = Role.Button, onClick = ::save).padding(AssisterSpacing.xs), style = typography.caption, color = colors.textPrimary)
-                Text("Отмена", Modifier.clickable(enabled = !busy, role = Role.Button, onClick = ::cancel).padding(AssisterSpacing.xs), style = typography.caption, color = colors.textMuted)
+            Row(horizontalArrangement = Arrangement.spacedBy(CardLinksSectionDimens.spacingM)) {
+                Text("Сохранить", Modifier.semantics { contentDescription = "Сохранить ссылку" }.clickable(enabled = !busy, role = Role.Button, onClick = ::save).padding(CardLinksSectionDimens.spacingXs), style = typography.caption, color = colors.textPrimary)
+                Text("Отмена", Modifier.clickable(enabled = !busy, role = Role.Button, onClick = ::cancel).padding(CardLinksSectionDimens.spacingXs), style = typography.caption, color = colors.textMuted)
             }
         }
     }
 }
 
 private const val NEW_LINK = "__new_link__"
+
+@Composable
+@Preview(name = "Ссылки", widthDp = 355)
+private fun CardLinksSection_LinksPreview() {
+    AssisterPreview {
+        CardLinksSection(previewCardDetails, {}, {})
+    }
+}
+
+@Composable
+@Preview(name = "Без ссылок", widthDp = 355)
+private fun CardLinksSection_EmptyPreview() {
+    AssisterPreview {
+        CardLinksSection(previewCardDetails.copy(links = persistentListOf()), {}, {})
+    }
+}
+
+@Composable
+@Preview(name = "Ошибка", widthDp = 355)
+private fun CardLinksSection_ErrorPreview() {
+    AssisterPreview {
+        CardLinksSection(previewCardDetails.copy(links = persistentListOf(previewCardDetails.links.first().copy(error = true))), {}, {})
+    }
+}

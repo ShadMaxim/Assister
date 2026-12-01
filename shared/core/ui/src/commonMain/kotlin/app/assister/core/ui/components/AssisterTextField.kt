@@ -3,6 +3,7 @@ package app.assister.core.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -18,9 +19,17 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.tooling.preview.Preview
+import app.assister.core.ui.preview.AssisterPreview
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
+
+private object AssisterTextFieldDimens {
+    val hairlineStroke = AssisterSizes.Stroke.hairline
+    val spacingM = AssisterSpacing.m
+    val spacingS = AssisterSpacing.s
+}
 
 /**
  * Однострочное поле ввода в стиле «Командного центра». Enter на клавиатуре и «Готово»
@@ -70,10 +79,34 @@ fun AssisterTextField(
             } else {
                 content(
                     Modifier.background(colors.surfaceRaised, shape)
-                        .border(AssisterSizes.Stroke.hairline, colors.borderStrong, shape)
-                        .padding(horizontal = AssisterSpacing.m, vertical = AssisterSpacing.s),
+                        .border(AssisterTextFieldDimens.hairlineStroke, colors.borderStrong, shape)
+                        .padding(horizontal = AssisterTextFieldDimens.spacingM, vertical = AssisterTextFieldDimens.spacingS),
                 )
             }
         },
     )
+}
+
+@Composable
+@Preview(name = "Пустое", widthDp = 300)
+private fun AssisterTextField_EmptyPreview() {
+    AssisterPreview {
+        AssisterTextField("", {}, "Название карточки", {}, Modifier.fillMaxWidth(), readOnly = false)
+    }
+}
+
+@Composable
+@Preview(name = "Заполненное", widthDp = 300)
+private fun AssisterTextField_FilledPreview() {
+    AssisterPreview {
+        AssisterTextField("Подготовить релиз", {}, "Название карточки", {}, Modifier.fillMaxWidth(), readOnly = false)
+    }
+}
+
+@Composable
+@Preview(name = "Только чтение", widthDp = 300)
+private fun AssisterTextField_ReadOnlyPreview() {
+    AssisterPreview {
+        AssisterTextField("Подготовить релиз", {}, "Название карточки", {}, Modifier.fillMaxWidth(), readOnly = true)
+    }
 }

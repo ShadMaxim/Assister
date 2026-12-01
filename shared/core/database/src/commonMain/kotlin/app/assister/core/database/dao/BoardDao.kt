@@ -24,6 +24,13 @@ import app.assister.core.database.entity.SearchKindValue
 import app.assister.core.database.search.SearchText
 import kotlinx.coroutines.flow.Flow
 
+private const val NEXT_COLUMN_ID = """
+    SELECT candidate.id FROM board_columns AS candidate
+    WHERE candidate.project_id = board_columns.project_id AND candidate.deleted_at IS NULL
+        AND (candidate.sort_key, candidate.id) > (board_columns.sort_key, board_columns.id)
+    ORDER BY candidate.sort_key, candidate.id LIMIT 1
+"""
+
 @Dao
 abstract class BoardDao {
 
@@ -298,42 +305,47 @@ abstract class BoardDao {
     @Query("SELECT board_columns.* FROM board_columns JOIN projects ON projects.id = board_columns.project_id WHERE board_columns.id = :columnId AND board_columns.deleted_at IS NULL AND projects.deleted_at IS NULL AND projects.archived_at IS NULL")
     protected abstract suspend fun activeColumn(columnId: String): ColumnEntity?
 
+    @Query("SELECT ($NEXT_COLUMN_ID) FROM board_columns WHERE id = :sourceId")
+    protected abstract suspend fun nextColumnId(sourceId: String): String?
+
     /** Проверка позиции, изменение полей карточки и журнал — под одной транзакцией. */
     @Transaction
     open suspend fun moveCard(
         cardId: String, targetColumnId: String, beforeCardId: String?, now: Long,
         between: (String?, String?) -> String,
+        requireNextColumn: Boolean = false,
         operations: (CardEntity, String, String) -> List<OperationEntity>,
-    ): Boolean {
-        val card = activeBoardCard(cardId) ?: return false
-        val source = card.columnId?.let { activeColumn(it) } ?: return false
-        val target = activeColumn(targetColumnId) ?: return false
-        if (source.projectId != target.projectId) return false
-        if (beforeCardId == cardId) return source.id == target.id
+    ): BoardCardWrite? {
+        val card = activeBoardCard(cardId) ?: return null
+        val source = card.columnId?.let { activeColumn(it) } ?: return null
+        val target = activeColumn(targetColumnId) ?: return null
+        if (source.projectId != target.projectId) return null
+        if (requireNextColumn && nextColumnId(source.id) != target.id) return null
+        if (beforeCardId == cardId) return if (source.id == target.id) BoardCardWrite() else null
         val targetCards = allLiveCards(target.id)
         val visible = targetCards.filter { it.archivedWeekStart == null }
-        if (beforeCardId != null && visible.none { it.id == beforeCardId }) return false
+        if (beforeCardId != null && visible.none { it.id == beforeCardId }) return null
         if (source.id == target.id) {
             val previous = visible.map { it.id }
             val reordered = previous.filterNot { it == cardId }.toMutableList()
             val position = if (beforeCardId == null) reordered.size else reordered.indexOf(beforeCardId)
-            if (position < 0) return false
+            if (position < 0) return null
             reordered.add(position, cardId)
-            if (reordered == previous) return true
+            if (reordered == previous) return BoardCardWrite()
         }
         // Архивные карточки остаются на своих ключах и учитываются при выборе промежутка.
         val without = targetCards.filterNot { it.id == cardId }
         val position = if (beforeCardId == null) without.size else without.indexOfFirst { it.id == beforeCardId }
-        if (position < 0) return false
+        if (position < 0) return null
         val left = without.getOrNull(position - 1)?.sortKey
         val right = without.getOrNull(position)?.sortKey
-        if (left != null && right != null && left >= right) return false
+        if (left != null && right != null && left >= right) return null
         val key = between(left, right)
         invalidateUndo(cardId, "move", now)
         updateCardPosition(cardId, target.id, key, now)
         insertOperations(operations(card, target.id, key))
-        insertUndo(undoSnapshot("move", card, card.copy(columnId = target.id, sortKey = key), now))
-        return true
+        val undoId = insertUndo(undoSnapshot("move", card, card.copy(columnId = target.id, sortKey = key), now))
+        return BoardCardWrite(undoId)
     }
 
     @Query("UPDATE cards SET column_id = :targetId, sort_key = :sortKey, updated_at = :now WHERE id = :cardId AND deleted_at IS NULL")
@@ -472,15 +484,17 @@ abstract class BoardDao {
     }
 
     @Transaction
-    open suspend fun setCardDone(cardId: String, isDone: Boolean, doneAt: Long?, updatedAt: Long, operation: OperationEntity): Boolean {
-        val card = activeBoardCard(cardId) ?: activeInboxCard(cardId) ?: return false
-        if (card.isDone == isDone) return true
+    open suspend fun setCardDone(cardId: String, isDone: Boolean, doneAt: Long?, updatedAt: Long, operation: OperationEntity): BoardCardWrite? {
+        val card = activeBoardCard(cardId) ?: activeInboxCard(cardId) ?: return null
+        if (card.isDone == isDone) return BoardCardWrite()
         invalidateUndo(cardId, "status", updatedAt)
         updateCardDone(cardId, isDone, doneAt, updatedAt)
         insertOperations(listOf(operation))
         // Отмена через уведомление пока есть только у карточек доски.
-        if (card.columnId != null) insertUndo(undoSnapshot("status", card, card.copy(isDone = isDone, doneAt = doneAt), updatedAt))
-        return true
+        val undoId = if (card.columnId != null) {
+            insertUndo(undoSnapshot("status", card, card.copy(isDone = isDone, doneAt = doneAt), updatedAt))
+        } else null
+        return BoardCardWrite(undoId)
     }
 
     @Query("SELECT * FROM cards WHERE id = :cardId AND column_id IS NULL AND deleted_at IS NULL AND archived_week_start IS NULL")
@@ -616,10 +630,16 @@ abstract class BoardDao {
 
     @Query("""
         SELECT cards.*, search_index.title_terms AS title_terms, projects.id AS project_id, projects.name AS project_name,
-            projects.archived_at AS project_archived_at FROM search_index
+            projects.archived_at AS project_archived_at, projects.color AS project_color, board_columns.title AS column_title,
+            next_column.id AS next_column_id, next_column.title AS next_column_title,
+            (SELECT COUNT(*) FROM checklist_items WHERE checklist_items.card_id = cards.id AND checklist_items.deleted_at IS NULL) AS checklist_total,
+            (SELECT COUNT(*) FROM checklist_items WHERE checklist_items.card_id = cards.id AND checklist_items.deleted_at IS NULL AND checklist_items.is_done = 1) AS checklist_done
+        FROM search_index
         JOIN cards ON cards.id = search_index.entity_id
         LEFT JOIN board_columns ON board_columns.id = cards.column_id
         LEFT JOIN projects ON projects.id = board_columns.project_id
+        LEFT JOIN board_columns AS next_column ON next_column.id = ($NEXT_COLUMN_ID)
+            AND cards.archived_week_start IS NULL AND projects.archived_at IS NULL
         WHERE search_index MATCH :match AND search_index.kind = 'card' AND cards.deleted_at IS NULL
             AND (cards.column_id IS NULL OR (board_columns.deleted_at IS NULL AND projects.deleted_at IS NULL))
     """)
@@ -847,6 +867,8 @@ data class MyWeekRow(
     val commentCount: Int,
 )
 
+data class BoardCardWrite(val undoId: Long? = null)
+
 const val SEARCH_INDEX_VERSION_KEY = "search_index_version"
 
 data class SearchProjectRow(
@@ -860,4 +882,10 @@ data class SearchCardRow(
     @androidx.room3.ColumnInfo(name = "project_id") val projectId: String?,
     @androidx.room3.ColumnInfo(name = "project_name") val projectName: String?,
     @androidx.room3.ColumnInfo(name = "project_archived_at") val projectArchivedAt: Long?,
+    @androidx.room3.ColumnInfo(name = "project_color") val projectColor: String?,
+    @androidx.room3.ColumnInfo(name = "column_title") val columnTitle: String?,
+    @androidx.room3.ColumnInfo(name = "next_column_id") val nextColumnId: String?,
+    @androidx.room3.ColumnInfo(name = "next_column_title") val nextColumnTitle: String?,
+    @androidx.room3.ColumnInfo(name = "checklist_total") val checklistTotal: Int,
+    @androidx.room3.ColumnInfo(name = "checklist_done") val checklistDone: Int,
 )

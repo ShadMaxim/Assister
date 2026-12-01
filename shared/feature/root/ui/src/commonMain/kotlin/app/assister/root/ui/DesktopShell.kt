@@ -1,0 +1,124 @@
+package app.assister.root.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import app.assister.board.api.BoardIntent
+import app.assister.board.api.BoardUiState
+import app.assister.core.ui.components.AssisterStateMessage
+import app.assister.core.ui.preview.AssisterPreview
+import app.assister.core.ui.theme.AssisterSpacing
+import app.assister.core.ui.theme.AssisterTheme
+import app.assister.root.ui.preview.previewRootBoard
+import app.assister.week.api.MyWeekIntent
+
+private object DesktopShellDimens {
+    val spacingXl = AssisterSpacing.xl
+    val spacingL = AssisterSpacing.l
+}
+
+@Composable
+internal fun DesktopShell(
+    state: BoardUiState,
+    onIntent: (BoardIntent) -> Unit,
+    modifier: Modifier = Modifier,
+    archiveSelected: Boolean = false,
+    onShowArchive: () -> Unit = {},
+    onSearch: (() -> Unit)? = null,
+    onVoice: (() -> Unit)? = null,
+    onShowWeekArchive: ((String?) -> Unit)? = null,
+    onMoveWeek: ((Int) -> Unit)? = null,
+    onMoveArchiveCard: ((Int) -> Unit)? = null,
+    onReturnArchiveCard: (() -> Unit)? = null,
+    onShowBoard: () -> Unit = {},
+    myWeekSelected: Boolean = false,
+    onShowMyWeek: () -> Unit = {},
+    onMyWeekIntent: ((MyWeekIntent) -> Unit)? = null,
+    inboxSelected: Boolean = false,
+    inboxOpenCount: Int? = null,
+    onShowInbox: () -> Unit = {},
+    content: @Composable () -> Unit,
+) {
+    val colors = AssisterTheme.colors
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    Column(modifier.background(colors.bgBase).onPreviewKeyEvent { event ->
+        val contentState = state as? BoardUiState.Content
+        if (contentState?.projectDialogOpen == true) false
+        else myWeekShortcut(event, onMyWeekIntent) || weekArchiveShortcut(event, onMoveWeek, onMoveArchiveCard, onReturnArchiveCard) || commandShortcut(event, onSearch, onVoice) || (contentState != null && projectShortcut(event, contentState, onIntent))
+    }.focusRequester(focusRequester).focusable()) {
+        Row(Modifier.weight(1f).fillMaxWidth()) {
+            DesktopSidebar(
+                state, onIntent, archiveSelected, onShowArchive, myWeekSelected, onShowMyWeek,
+                inboxSelected, inboxOpenCount, onShowInbox,
+            )
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                if (!inboxSelected) {
+                    val projectName = (state as? BoardUiState.Content)?.projects?.firstOrNull { it.isSelected }?.name
+                    val hint = if (projectName != null && !archiveSelected) {
+                        "Найти или скомандовать: «добавь … в проект $projectName на следующую неделю»"
+                    } else "Найти или скомандовать…"
+                    DeskCommandBar(hint, onSearch, onVoice, Modifier.fillMaxWidth().padding(start = DesktopShellDimens.spacingXl, end = DesktopShellDimens.spacingXl, top = DesktopShellDimens.spacingL))
+                }
+                Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+            }
+        }
+        val hints = when {
+            inboxSelected -> "↓ — к списку · J/K — выбрать · M — разобрать · X — выполнить"
+            myWeekSelected -> "↑↓ — выбрать · ↵ — открыть в проекте"
+            else -> statusHints(state, archiveSelected)
+        }
+        DeskStatus(hints, Modifier.fillMaxWidth())
+    }
+    if (state is BoardUiState.Content && state.projectDialogOpen) {
+        NewProjectDialog(state, onIntent)
+    } else if (state is BoardUiState.Content) {
+        state.weekSummary?.let { summary ->
+            WeekSummaryDialog(
+                summary,
+                onOpenArchive = onShowWeekArchive?.let { open -> {
+                    onIntent(BoardIntent.DismissWeekSummary(summary.weekStart))
+                    open(summary.weekStart)
+                } },
+            ) {
+                onIntent(BoardIntent.DismissWeekSummary(summary.weekStart))
+                onShowBoard()
+            }
+        }
+    }
+}
+
+@Composable
+@Preview(name = "Панели навигации и поиска", widthDp = 1100, heightDp = 700)
+private fun DesktopShell_BoardPreview() {
+    AssisterPreview(padding = 0.dp) {
+        DesktopShell(previewRootBoard, {}, Modifier.fillMaxSize(), onSearch = {}) {
+            AssisterStateMessage("Рабочая область", Modifier.fillMaxSize())
+        }
+    }
+}
+
+@Composable
+@Preview(name = "Раздел Входящие", widthDp = 1100, heightDp = 700)
+private fun DesktopShell_InboxPreview() {
+    AssisterPreview(padding = 0.dp) {
+        DesktopShell(previewRootBoard, {}, Modifier.fillMaxSize(), inboxSelected = true, inboxOpenCount = 2) {
+            AssisterStateMessage("Рабочая область", Modifier.fillMaxSize())
+        }
+    }
+}

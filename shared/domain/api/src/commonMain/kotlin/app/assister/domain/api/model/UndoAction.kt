@@ -14,6 +14,9 @@ data class UndoAction(
     val done: Boolean? = null,
 )
 
+/** Успешная запись карточки. ID есть только у транзакции, которая создала действие с отменой. */
+data class CardChange(val undoId: Long? = null)
+
 enum class UndoKind { Move, Status, Delete, VoiceCreate }
 
 sealed interface UndoResult {

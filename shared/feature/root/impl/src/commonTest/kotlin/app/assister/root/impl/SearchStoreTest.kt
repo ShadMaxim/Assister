@@ -1,0 +1,239 @@
+package app.assister.root.impl
+
+import app.assister.core.coroutines.AppDispatchers
+import app.assister.domain.api.model.CardChange
+import app.assister.domain.api.model.CardId
+import app.assister.domain.api.model.ColumnId
+import app.assister.domain.api.model.ProjectColor
+import app.assister.domain.api.model.ProjectId
+import app.assister.domain.api.model.SearchHit
+import app.assister.domain.api.model.SearchMoveTarget
+import app.assister.domain.api.model.SearchQuery
+import app.assister.domain.api.model.SearchResult
+import app.assister.domain.api.model.SearchTarget
+import app.assister.domain.api.model.UndoResult
+import app.assister.domain.api.usecase.MoveCardUseCase
+import app.assister.domain.api.usecase.SearchUseCase
+import app.assister.domain.api.usecase.SetCardDeadlineUseCase
+import app.assister.domain.api.usecase.SetCardDoneUseCase
+import app.assister.domain.api.usecase.UndoActionUseCase
+import app.assister.root.api.SearchCommand
+import app.assister.root.api.SearchIntent
+import app.assister.root.impl.search.SearchStoreFactory
+import com.arkivanov.mvikotlin.core.utils.isAssertOnMainThreadEnabled
+import com.arkivanov.mvikotlin.extensions.coroutines.labels
+import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SearchStoreTest {
+    @Test fun staleRepliesCannotReplaceNewResultsAndBothInputModesOpenTheSameTarget() = runTest {
+        val previous = isAssertOnMainThreadEnabled
+        isAssertOnMainThreadEnabled = false
+        val oldReply = CompletableDeferred<SearchResult>()
+        val queries = mutableListOf<SearchQuery>()
+        val opened = mutableListOf<SearchTarget>()
+        fun hit(id: String): SearchHit {
+            val project = ProjectId(id)
+            return SearchHit.ProjectHit(project, id, ProjectColor.Green, false, 0, SearchTarget.Board(project))
+        }
+        val first = hit("first")
+        val second = hit("second")
+        val store = factory(StandardTestDispatcher(testScheduler), search = { query ->
+            queries += query
+            when {
+                query.text == "старый" -> withContext(NonCancellable) { oldReply.await() }
+                query.includeArchive -> SearchResult(listOf(first, second))
+                else -> SearchResult(listOf(first), hiddenArchived = 1, firstHidden = second)
+            }
+        }).create()
+        val labels = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { store.labels.collect { opened += it } }
+        try {
+            store.accept(SearchIntent.EditQuery("старый"))
+            advanceUntilIdle()
+            assertEquals(listOf(SearchQuery("старый")), queries)
+
+            store.accept(SearchIntent.EditQuery("новый"))
+            assertTrue(store.state.loading)
+            store.accept(SearchIntent.OpenSelection)
+            assertTrue(opened.isEmpty())
+            advanceUntilIdle()
+            assertEquals(1, store.state.result.hiddenArchived)
+
+            store.accept(SearchIntent.ToggleArchive)
+            advanceUntilIdle()
+            oldReply.complete(SearchResult(listOf(hit("obsolete"))))
+            advanceUntilIdle()
+            assertFalse(store.state.loading)
+            assertEquals(listOf(first, second), store.state.result.hits)
+            assertEquals(listOf(SearchQuery("старый"), SearchQuery("новый"), SearchQuery("новый", true)), queries)
+
+            store.accept(SearchIntent.MoveSelection(1))
+            store.accept(SearchIntent.OpenSelection)
+            store.accept(SearchIntent.OpenItem("project:second"))
+            assertEquals(listOf(second.target, second.target), opened)
+
+            store.accept(SearchIntent.EditQuery(""))
+            assertTrue(store.state.result.hits.isEmpty())
+            assertFalse(store.state.loading)
+        } finally {
+            oldReply.complete(SearchResult(emptyList()))
+            labels.cancel()
+            store.dispose()
+            isAssertOnMainThreadEnabled = previous
+        }
+    }
+
+    @Test fun actionsRefreshBySelectedIdAndRejectUnavailableCommands() = runTest {
+        val previous = isAssertOnMainThreadEnabled
+        isAssertOnMainThreadEnabled = false
+        val project = ProjectId("p")
+        val first = CardId("first")
+        val second = CardId("second")
+        val archived = CardId("archived")
+        val next = SearchMoveTarget(ColumnId("next"), "Следующая неделя")
+        fun card(id: CardId, isArchived: Boolean = false, target: SearchMoveTarget? = null) =
+            SearchHit.CardHit(id, id.value, project, "Проект", false, null, isArchived, 0,
+                if (isArchived) SearchTarget.ArchivedProjects(project) else SearchTarget.Board(project, id),
+                nextColumn = target)
+        var cards = listOf(card(first, target = next), card(second), card(archived, isArchived = true))
+        val operations = mutableListOf<String>()
+        val gate = CompletableDeferred<Unit>()
+        val store = factory(
+            StandardTestDispatcher(testScheduler),
+            search = { SearchResult(cards) },
+            done = { id, done ->
+                operations += "status:${id.value}:$done"
+                gate.await()
+                cards = cards.map { if (it.cardId == id) it.copy(isDone = done) else it }.reversed()
+                CardChange(4)
+            },
+            move = { id, column, requireNext ->
+                operations += "move:${id.value}:${column.value}:$requireNext"
+                cards = cards.map { if (it.cardId == id) it.copy(nextColumn = null) else it }
+                CardChange(5)
+            },
+            deadline = { id, date ->
+                operations += "deadline:${id.value}:$date"
+                cards = cards.map { if (it.cardId == id) it.copy(deadline = date) else it }
+                true
+            },
+            undoAction = { id ->
+                operations += "undo:$id"
+                cards = cards.map { if (it.cardId == first) it.copy(nextColumn = next) else it }
+                UndoResult.Applied
+            },
+        ).create()
+        try {
+            store.accept(SearchIntent.EditQuery("карточка"))
+            advanceUntilIdle()
+            store.accept(SearchIntent.RunCommand("card:second", SearchCommand.ToggleDone))
+            assertTrue(operations.isEmpty())
+
+            store.accept(SearchIntent.RunCommand("card:first", SearchCommand.ToggleDone))
+            runCurrent()
+            assertTrue(store.state.saving)
+            store.accept(SearchIntent.RunCommand("card:first", SearchCommand.ToggleDone))
+            gate.complete(Unit)
+            runCurrent()
+            assertEquals(listOf("status:first:true"), operations)
+            assertEquals(first, assertIs<SearchHit.CardHit>(store.state.selected).cardId)
+            assertTrue(assertIs<SearchHit.CardHit>(store.state.selected).isDone)
+
+            store.accept(SearchIntent.RunCommand("card:first", SearchCommand.MoveNext))
+            runCurrent()
+            assertNull(assertIs<SearchHit.CardHit>(store.state.selected).nextColumn)
+            store.accept(SearchIntent.RunCommand("card:first", SearchCommand.MoveNext))
+            assertEquals(2, operations.size)
+            assertEquals(5L, store.state.undo?.id)
+            store.accept(SearchIntent.Undo(4))
+            assertEquals(2, operations.size)
+            store.accept(SearchIntent.Undo(5))
+            runCurrent()
+            assertNull(store.state.undo)
+            assertEquals(next, assertIs<SearchHit.CardHit>(store.state.selected).nextColumn)
+
+            store.accept(SearchIntent.RunCommand("card:first", SearchCommand.EditDeadline))
+            store.accept(SearchIntent.EditDeadline("31.02.2027"))
+            store.accept(SearchIntent.SaveDeadline())
+            assertTrue(assertIs<app.assister.root.impl.search.SearchStore.Deadline>(store.state.deadline).invalid)
+            store.accept(SearchIntent.EditDeadline("27.11.2026"))
+            store.accept(SearchIntent.SaveDeadline())
+            runCurrent()
+            assertNull(store.state.deadline)
+            assertEquals(LocalDate(2026, 11, 27), assertIs<SearchHit.CardHit>(store.state.selected).deadline)
+
+            store.accept(SearchIntent.RunCommand("card:first", SearchCommand.EditDeadline))
+            store.accept(SearchIntent.SaveDeadline(clear = true))
+            runCurrent()
+            assertNull(assertIs<SearchHit.CardHit>(store.state.selected).deadline)
+            store.accept(SearchIntent.MoveSelection(-2))
+            assertEquals(archived, assertIs<SearchHit.CardHit>(store.state.selected).cardId)
+            store.accept(SearchIntent.RunCommand("card:archived", SearchCommand.ToggleDone))
+            store.accept(SearchIntent.RunCommand("card:archived", SearchCommand.EditDeadline))
+            assertNull(store.state.deadline)
+            assertEquals(listOf(
+                "status:first:true", "move:first:next:true", "undo:5", "deadline:first:2026-11-27", "deadline:first:null",
+            ), operations)
+        } finally {
+            gate.complete(Unit)
+            store.dispose()
+            isAssertOnMainThreadEnabled = previous
+        }
+    }
+
+    private fun factory(
+        dispatcher: CoroutineDispatcher,
+        search: SearchUseCase,
+        done: suspend (CardId, Boolean) -> CardChange? = { _, _ -> error("unexpected status change") },
+        move: suspend (CardId, ColumnId, Boolean) -> CardChange? = { _, _, _ -> error("unexpected move") },
+        deadline: suspend (CardId, LocalDate?) -> Boolean = { _, _ -> error("unexpected deadline change") },
+        undoAction: suspend (Long) -> UndoResult = { error("unexpected undo") },
+    ): SearchStoreFactory {
+        val setDeadline = deadline
+        return SearchStoreFactory(
+            DefaultStoreFactory(),
+            object : AppDispatchers {
+                override val main = dispatcher
+                override val mainImmediate = dispatcher
+                override val default = dispatcher
+                override val io = dispatcher
+            },
+            search,
+            object : MoveCardUseCase {
+                override suspend fun invoke(cardId: CardId, targetColumnId: ColumnId, beforeCardId: CardId?, requireNextColumn: Boolean): Boolean =
+                    withUndo(cardId, targetColumnId, beforeCardId, requireNextColumn) != null
+
+                override suspend fun withUndo(cardId: CardId, targetColumnId: ColumnId, beforeCardId: CardId?, requireNextColumn: Boolean): CardChange? =
+                    move(cardId, targetColumnId, requireNextColumn)
+            },
+            object : SetCardDeadlineUseCase {
+                override suspend fun invoke(cardId: CardId, deadline: LocalDate?): Boolean = setDeadline(cardId, deadline)
+            },
+            object : SetCardDoneUseCase {
+                override suspend fun invoke(cardId: CardId, isDone: Boolean): Boolean = withUndo(cardId, isDone) != null
+                override suspend fun withUndo(cardId: CardId, isDone: Boolean): CardChange? = done(cardId, isDone)
+            },
+            object : UndoActionUseCase {
+                override suspend fun invoke(id: Long) = undoAction(id)
+            },
+        )
+    }
+}

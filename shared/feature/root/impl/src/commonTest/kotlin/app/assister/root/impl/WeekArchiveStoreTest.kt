@@ -91,8 +91,10 @@ class WeekArchiveStoreTest {
             object : ObserveArchivedProjectsUseCase { override fun invoke() = archivedProjects },
             ReturnArchivedCardUseCase { id -> calls += id; gate.await() },
             { flowOf(emptyList()) }, { flowOf(emptyList()) },
-        ).create(ProjectId("p"), null)
+        ).create(ProjectId("p"), week, CardId("c"))
         try {
+            assertEquals(CardId("c"), store.state.selectedCard)
+            store.accept(WeekArchiveStore.Intent.SelectCard(CardId("a")))
             assertEquals(CardId("a"), store.state.selectedCard)
             store.accept(WeekArchiveStore.Intent.MoveCard(-1)); assertEquals(CardId("a"), store.state.selectedCard)
             store.accept(WeekArchiveStore.Intent.MoveCard(1)); assertEquals(CardId("b"), store.state.selectedCard)

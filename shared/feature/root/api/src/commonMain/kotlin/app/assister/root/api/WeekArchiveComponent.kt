@@ -12,7 +12,13 @@ interface WeekArchiveComponent {
     /** Вернуть выбранную карточку в работу (кнопка и ⇧R). */
     fun returnCard()
     fun interface Factory {
-        fun create(componentContext: ComponentContext, projectId: String, projectName: String, initialWeek: String?): WeekArchiveComponent
+        fun create(
+            componentContext: ComponentContext,
+            projectId: String,
+            projectName: String,
+            initialWeek: String?,
+            initialCardId: String?,
+        ): WeekArchiveComponent
     }
 }
 

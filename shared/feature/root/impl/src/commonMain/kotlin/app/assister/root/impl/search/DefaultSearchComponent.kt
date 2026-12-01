@@ -1,0 +1,132 @@
+package app.assister.root.impl.search
+
+import app.assister.board.api.ProjectColor
+import app.assister.board.api.UndoNoticeItem
+import app.assister.core.coroutines.AppDispatchers
+import app.assister.core.decompose.componentScope
+import app.assister.core.decompose.consumeLabels
+import app.assister.core.decompose.mapStateIn
+import app.assister.core.time.formatCardDeadline
+import app.assister.domain.api.model.SearchHit
+import app.assister.domain.api.model.SearchTarget
+import app.assister.domain.api.model.UndoKind
+import app.assister.root.api.SearchCommand
+import app.assister.root.api.SearchCommandItem
+import app.assister.root.api.SearchComponent
+import app.assister.root.api.SearchDeadlineEditor
+import app.assister.root.api.SearchIntent
+import app.assister.root.api.SearchItem
+import app.assister.root.api.SearchUiState
+import com.arkivanov.decompose.ComponentContext
+import com.arkivanov.mvikotlin.core.instancekeeper.getStore
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.ContributesBinding
+import kotlinx.collections.immutable.toImmutableList
+
+fun interface SearchComponentFactory {
+    fun create(context: ComponentContext, onOpen: (SearchTarget) -> Unit): SearchComponent
+}
+
+@AssistedFactory
+@ContributesBinding(AppScope::class)
+interface DefaultSearchComponentFactory : SearchComponentFactory {
+    override fun create(context: ComponentContext, onOpen: (SearchTarget) -> Unit): DefaultSearchComponent
+}
+
+@AssistedInject
+class DefaultSearchComponent(
+    factory: SearchStoreFactory,
+    dispatchers: AppDispatchers,
+    @Assisted context: ComponentContext,
+    @Assisted onOpen: (SearchTarget) -> Unit,
+) : SearchComponent, ComponentContext by context {
+    private val store = instanceKeeper.getStore(factory::create)
+    private val scope = componentScope(dispatchers)
+
+    override val uiState = store.mapStateIn(scope, SearchStore.State::toUiState)
+
+    init { store.consumeLabels(scope, onOpen) }
+
+    override fun onIntent(intent: SearchIntent) = store.accept(intent)
+}
+
+private fun SearchStore.State.toUiState() = SearchUiState(
+    query = query.text,
+    includeArchive = query.includeArchive,
+    loading = loading,
+    failed = failed,
+    items = result.hits.map(SearchHit::toItem).toImmutableList(),
+    selectedId = selected?.key,
+    commands = selected?.commands().orEmpty().toImmutableList(),
+    deadlineEditor = deadline?.let {
+        SearchDeadlineEditor(it.card.title, it.draft, it.card.deadline != null, it.invalid)
+    },
+    saving = saving,
+    actionError = actionError,
+    undoNotice = undo?.let {
+        val verb = when {
+            it.kind == UndoKind.Move -> "Перемещено"
+            it.done == false -> "Снова в работе"
+            else -> "Выполнено"
+        }
+        val destination = if (it.kind == UndoKind.Move) "${it.projectName} · ${it.columnName}" else null
+        UndoNoticeItem(it.id, "$verb «${it.cardTitle}»", destination, busy = saving || loading || deadline != null)
+    },
+    archiveHint = result.firstHidden?.let { hit ->
+        val count = result.hiddenArchived
+        val word = when {
+            count % 100 in 11..14 -> "совпадений"
+            count % 10 == 1 -> "совпадение"
+            count % 10 in 2..4 -> "совпадения"
+            else -> "совпадений"
+        }
+        val week = (hit as? SearchHit.CardHit)?.archivedWeekNumber?.let { ", W${it.toString().padStart(2, '0')}" }.orEmpty()
+        "В архиве ещё $count $word — «${hit.title}»$week. Нажмите ⌥A, чтобы показать."
+    },
+)
+
+private fun SearchHit.toItem(): SearchItem = when (this) {
+    is SearchHit.ProjectHit -> SearchItem(
+        key, title, titleMatches.toImmutableList(),
+        if (isArchived) "Проект · Архив" else "Проект",
+        ProjectColor.valueOf(color.name),
+        isProject = true,
+        isDone = false,
+    )
+    is SearchHit.CardHit -> SearchItem(
+        key, title, titleMatches.toImmutableList(),
+        metadata = buildList {
+            add(projectName ?: "Входящие")
+            val week = archivedWeekNumber
+            when {
+                week != null -> add("Архив · W${week.toString().padStart(2, '0')}")
+                isArchived -> add("Архив")
+                else -> columnTitle?.let(::add)
+            }
+            deadline?.let { add("до ${formatCardDeadline(it).substringBeforeLast('.')}") }
+            if (checklistTotal > 0) add("[$checklistDone/$checklistTotal]")
+        }.joinToString(" · "),
+        projectColor = projectColor?.let { ProjectColor.valueOf(it.name) },
+        isProject = false,
+        isDone = isDone,
+    )
+}
+
+private fun SearchHit.commands(): List<SearchCommandItem> = buildList {
+    if (this@commands is SearchHit.CardHit && !isArchived) {
+        add(SearchCommandItem(SearchCommand.ToggleDone, if (isDone) "Вернуть в работу" else "Отметить выполненной"))
+        if (canEditDeadline) {
+            nextColumn?.let { add(SearchCommandItem(SearchCommand.MoveNext, "Перенести в «${it.title}»")) }
+            add(SearchCommandItem(SearchCommand.EditDeadline, "Задать дедлайн"))
+        }
+    }
+    val open = when (target) {
+        is SearchTarget.Board -> if (this@commands is SearchHit.CardHit) "Открыть в проекте" else "Открыть проект"
+        is SearchTarget.Inbox -> "Открыть во «Входящих»"
+        else -> "Открыть в архиве"
+    }
+    add(SearchCommandItem(SearchCommand.Open, open))
+}

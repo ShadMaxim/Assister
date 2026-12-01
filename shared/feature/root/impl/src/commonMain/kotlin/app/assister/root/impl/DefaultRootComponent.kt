@@ -1,12 +1,23 @@
 package app.assister.root.impl
 
 import app.assister.board.api.BoardComponent
+import app.assister.board.api.BoardIntent
+import app.assister.domain.api.model.SearchTarget
+import app.assister.inbox.api.InboxIntent
+import app.assister.root.api.SearchComponent
+import app.assister.root.api.WeekArchiveComponent
+import app.assister.root.impl.search.SearchComponentFactory
 import app.assister.board.api.ArchiveComponent
 import app.assister.inbox.api.InboxComponent
 import app.assister.root.api.RootComponent
 import app.assister.root.api.RootComponent.Child
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.childContext
+import com.arkivanov.decompose.router.slot.ChildSlot
+import com.arkivanov.decompose.router.slot.SlotNavigation
+import com.arkivanov.decompose.router.slot.activate
+import com.arkivanov.decompose.router.slot.childSlot
+import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.childStack
@@ -29,14 +40,28 @@ interface DefaultRootComponentFactory : RootComponent.Factory {
 class DefaultRootComponent(
     private val boardComponentFactory: BoardComponent.Factory,
     private val archiveComponentFactory: ArchiveComponent.Factory,
-    private val weekArchiveFactory: app.assister.root.api.WeekArchiveComponent.Factory,
+    private val weekArchiveFactory: WeekArchiveComponent.Factory,
     private val myWeekFactory: app.assister.week.api.MyWeekComponent.Factory,
     inboxFactory: InboxComponent.Factory,
+    searchFactory: SearchComponentFactory,
     @Assisted componentContext: ComponentContext,
 ) : RootComponent,
     ComponentContext by componentContext {
 
     private val navigation = StackNavigation<Config>()
+    private val searchNavigation = SlotNavigation<SearchConfig>()
+
+    override val search: Value<ChildSlot<*, SearchComponent>> = childSlot(
+        source = searchNavigation,
+        serializer = null,
+        key = "search",
+        handleBackButton = true,
+        childFactory = { _, context -> searchFactory.create(context, ::openSearchResult) },
+    )
+
+    override fun showSearch() = searchNavigation.activate(SearchConfig)
+
+    override fun dismissSearch() = searchNavigation.dismiss()
 
     // Состояние «Входящих» нужно боковой панели на любом экране.
     override val inbox = inboxFactory(childContext(key = "inbox"))
@@ -50,7 +75,7 @@ class DefaultRootComponent(
         childFactory = ::child,
     )
 
-    override fun showArchive() { navigation.pushNew(Config.Archive) }
+    override fun showArchive() { navigation.pushNew(Config.Archive()) }
 
     override fun showBoard() { navigation.navigate { listOf(Config.Board) } }
 
@@ -64,27 +89,61 @@ class DefaultRootComponent(
     private fun openCard(projectId: String, cardId: String) {
         showBoard()
         val board = stack.value.items.first().instance as Child.Board
-        board.component.onIntent(app.assister.board.api.BoardIntent.OpenProjectCard(projectId, cardId))
+        board.component.onIntent(BoardIntent.OpenProjectCard(projectId, cardId))
     }
 
     override fun showWeekArchive(projectId: String, projectName: String, weekStart: String?) {
         navigation.pushNew(Config.WeekArchive(projectId, projectName, weekStart))
     }
 
+    private fun openSearchResult(target: SearchTarget) {
+        when (target) {
+            is SearchTarget.Board -> {
+                val projectId = target.projectId.value
+                val cardId = target.cardId
+                if (cardId != null) {
+                    openCard(projectId, cardId.value)
+                } else {
+                    showBoard()
+                    val board = stack.value.active.instance as Child.Board
+                    board.component.onIntent(BoardIntent.SelectProject(projectId))
+                }
+            }
+            is SearchTarget.WeekArchive -> navigation.navigate {
+                listOf(Config.Board, Config.WeekArchive(
+                    target.projectId.value, target.projectName, target.weekStart.toString(), target.cardId.value,
+                ))
+            }
+            is SearchTarget.Inbox -> {
+                showInbox()
+                inbox.onIntent(InboxIntent.SelectCard(target.cardId.value))
+            }
+            is SearchTarget.InboxArchive -> navigation.navigate {
+                listOf(Config.Board, Config.Inbox, Config.WeekArchive("", "Входящие", target.weekStart.toString(), target.cardId.value))
+            }
+            is SearchTarget.ArchivedProjects -> navigation.navigate {
+                listOf(Config.Board, Config.Archive(target.projectId.value))
+            }
+        }
+        dismissSearch()
+    }
+
     private fun child(config: Config, componentContext: ComponentContext): Child =
         when (config) {
             Config.Board -> Child.Board(boardComponentFactory(componentContext))
-            Config.Archive -> Child.Archive(archiveComponentFactory(componentContext))
+            is Config.Archive -> Child.Archive(archiveComponentFactory(componentContext), config.selectedProjectId)
             Config.MyWeek -> Child.MyWeek(myWeekFactory(componentContext, ::openCard))
             Config.Inbox -> Child.Inbox(inbox)
-            is Config.WeekArchive -> Child.WeekArchive(weekArchiveFactory.create(componentContext, config.projectId, config.projectName, config.weekStart))
+            is Config.WeekArchive -> Child.WeekArchive(weekArchiveFactory.create(componentContext, config.projectId, config.projectName, config.weekStart, config.cardId))
         }
+
+    private data object SearchConfig
 
     private sealed interface Config {
         data object Board : Config
-        data object Archive : Config
+        data class Archive(val selectedProjectId: String? = null) : Config
         data object MyWeek : Config
         data object Inbox : Config
-        data class WeekArchive(val projectId: String, val projectName: String, val weekStart: String?) : Config
+        data class WeekArchive(val projectId: String, val projectName: String, val weekStart: String?, val cardId: String? = null) : Config
     }
 }

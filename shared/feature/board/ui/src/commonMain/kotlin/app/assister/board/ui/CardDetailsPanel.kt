@@ -4,57 +4,70 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import app.assister.board.api.CardDetailsItem
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import app.assister.board.api.BoardIntent
+import app.assister.board.api.CardDetailsItem
 import app.assister.board.api.UndoNoticeItem
-import app.assister.core.ui.components.AssisterTextField
-import app.assister.core.ui.components.AssisterCheckbox
+import app.assister.board.ui.preview.previewCardDetails
 import app.assister.core.time.parseCardDeadline
+import app.assister.core.ui.components.AssisterCheckbox
+import app.assister.core.ui.components.AssisterTextField
+import app.assister.core.ui.preview.AssisterPreview
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
+
+private object CardDetailsPanelDimens {
+    val hairlineStroke = AssisterSizes.Stroke.hairline
+    val spacingXl = AssisterSpacing.xl
+    val spacingS = AssisterSpacing.s
+    val navItem = AssisterSizes.Desktop.navItem
+    val spacingXs = AssisterSpacing.xs
+    val spacingM = AssisterSpacing.m
+}
 
 @Composable
 internal fun CardDetailsPanel(card: CardDetailsItem, onClose: () -> Unit, onDeadline: (String?) -> Unit, onTitle: (String) -> Unit, onDescription: (String) -> Unit, onChecklistIntent: (BoardIntent) -> Unit, undoNotice: UndoNoticeItem? = null, autoEditDeadline: Boolean = false, autoComment: Boolean = false, modifier: Modifier = Modifier) {
@@ -92,13 +105,13 @@ internal fun CardDetailsPanel(card: CardDetailsItem, onClose: () -> Unit, onDead
             }
         } else false
     }.focusRequester(focus).onFocusChanged { panelFocused = it.isFocused }.focusable()) {
-        Box(Modifier.width(AssisterSizes.Stroke.hairline).fillMaxHeight().background(colors.borderDefault))
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(AssisterSpacing.xl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xl)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
+        Box(Modifier.width(CardDetailsPanelDimens.hairlineStroke).fillMaxHeight().background(colors.borderDefault))
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(CardDetailsPanelDimens.spacingXl), verticalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingXl)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingS)) {
                 Text("${card.projectName} / ${card.columnName}".uppercase(), Modifier.weight(1f),
                     style = typography.meta, color = colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("Esc", style = typography.meta, color = colors.textMuted)
-                Box(Modifier.width(AssisterSizes.Desktop.navItem).height(AssisterSizes.Desktop.navItem)
+                Box(Modifier.width(CardDetailsPanelDimens.navItem).height(CardDetailsPanelDimens.navItem)
                     .background(colors.surfaceMuted, AssisterTheme.shapes.item)
                     .semantics { contentDescription = "Закрыть карточку" }
                     .clickable(enabled = !card.titleSaving && !card.descriptionSaving, role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
@@ -107,13 +120,13 @@ internal fun CardDetailsPanel(card: CardDetailsItem, onClose: () -> Unit, onDead
             }
             CardEditableField(card.id, "заголовок", card.title, multiline = false, saving = card.titleSaving,
                 error = card.titleError, onSave = onTitle, onReturnFocus = { focus.requestFocus() })
-            Column(verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.m), verticalAlignment = Alignment.CenterVertically) {
+            Column(verticalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingXs)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingM), verticalAlignment = Alignment.CenterVertically) {
                     Text("статус", style = typography.caption, color = colors.textMuted)
                     AssisterCheckbox(card.isDone, { onChecklistIntent(BoardIntent.SetCardDone(card.id, it)); focus.requestFocus() }, enabled = !card.statusSaving)
                     Text(if (card.isDone) "выполнена" else "открыта", Modifier.semantics { contentDescription = "Изменить статус карточки" }
                         .toggleable(value = card.isDone, enabled = !card.statusSaving, role = Role.Checkbox) { onChecklistIntent(BoardIntent.SetCardDone(card.id, it)); focus.requestFocus() }
-                        .padding(AssisterSpacing.xs), style = typography.caption, color = colors.textPrimary)
+                        .padding(CardDetailsPanelDimens.spacingXs), style = typography.caption, color = colors.textPrimary)
                 }
                 if (card.statusError) Text("Не удалось изменить статус. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
             }
@@ -124,9 +137,9 @@ internal fun CardDetailsPanel(card: CardDetailsItem, onClose: () -> Unit, onDead
             CardLinksSection(card, onChecklistIntent, returnFocus = { focus.requestFocus() })
             CardCommentsSection(card, onChecklistIntent, returnFocus = { focus.requestFocus() }, autoFocus = autoComment, focusRequest = commentFocusRequest)
             Text("Удалить карточку", Modifier.clickable(enabled = !card.deleting, role = Role.Button) { attemptedDelete = false; confirmDelete = true }
-                .padding(AssisterSpacing.xs), style = typography.caption, color = colors.danger)
-            Column(verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.xl), verticalAlignment = Alignment.CenterVertically) {
+                .padding(CardDetailsPanelDimens.spacingXs), style = typography.caption, color = colors.danger)
+            Column(verticalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingS)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingXl), verticalAlignment = Alignment.CenterVertically) {
                     Text("дедлайн", style = typography.caption, color = colors.textMuted)
                     Text(card.deadline?.let(::displayDeadline) ?: "не задан", style = typography.caption,
                         color = if (card.isOverdue) colors.danger else colors.textPrimary)
@@ -134,7 +147,7 @@ internal fun CardDetailsPanel(card: CardDetailsItem, onClose: () -> Unit, onDead
                 }
                 if (!editing) {
                     Text("Изменить дату", Modifier.clickable { draft = card.deadline?.let(::displayDeadline) ?: ""; invalid = false; pending = false; editing = true }
-                        .padding(AssisterSpacing.xs), style = typography.caption, color = colors.textPrimary)
+                        .padding(CardDetailsPanelDimens.spacingXs), style = typography.caption, color = colors.textPrimary)
                 } else {
                     fun save() {
                         val parsed = parseDeadline(draft)
@@ -146,12 +159,12 @@ internal fun CardDetailsPanel(card: CardDetailsItem, onClose: () -> Unit, onDead
                     })
                     if (invalid) Text("Введите дату в формате ДД.ММ.ГГГГ.", style = typography.caption, color = colors.danger)
                     if (card.deadlineError && pending) Text("Не удалось сохранить дату. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
-                    Row(horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.m)) {
-                        Text("Сохранить", Modifier.clickable(enabled = !card.deadlineSaving, onClick = ::save).padding(AssisterSpacing.xs), style = typography.caption, color = colors.textPrimary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingM)) {
+                        Text("Сохранить", Modifier.clickable(enabled = !card.deadlineSaving, onClick = ::save).padding(CardDetailsPanelDimens.spacingXs), style = typography.caption, color = colors.textPrimary)
                         if (card.deadline != null) Text("Снять дату", Modifier.clickable(enabled = !card.deadlineSaving) {
                             invalid = false; submitted = null; pending = true; onDeadline(null)
-                        }.padding(AssisterSpacing.xs), style = typography.caption, color = colors.textPrimary)
-                        Text("Отмена", Modifier.clickable(enabled = !card.deadlineSaving) { editing = false; pending = false }.padding(AssisterSpacing.xs), style = typography.caption, color = colors.textMuted)
+                        }.padding(CardDetailsPanelDimens.spacingXs), style = typography.caption, color = colors.textPrimary)
+                        Text("Отмена", Modifier.clickable(enabled = !card.deadlineSaving) { editing = false; pending = false }.padding(CardDetailsPanelDimens.spacingXs), style = typography.caption, color = colors.textMuted)
                     }
                 }
             }
@@ -160,22 +173,15 @@ internal fun CardDetailsPanel(card: CardDetailsItem, onClose: () -> Unit, onDead
     if (confirmDelete) {
         Dialog(onDismissRequest = { if (!card.deleting) { confirmDelete = false; focus.requestFocus() } },
             properties = DialogProperties(dismissOnBackPress = !card.deleting, dismissOnClickOutside = !card.deleting)) {
-            Column(Modifier.width(AssisterSizes.Desktop.cardPanel).background(colors.surfaceRaised, AssisterTheme.shapes.dialog)
-                .border(AssisterSizes.Stroke.hairline, colors.borderStrong, AssisterTheme.shapes.dialog)
-                .padding(AssisterSpacing.xxl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xl)) {
-                Text("Удалить карточку?", style = typography.screenTitle, color = colors.textPrimary)
-                Text("Карточка «${card.title}» исчезнет с доски.", style = typography.body, color = colors.textSecondary)
-                if (attemptedDelete && card.deleteError && !card.deleting) Text("Не удалось удалить карточку. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Отмена", Modifier.clickable(enabled = !card.deleting, role = Role.Button) { confirmDelete = false; focus.requestFocus() }
-                        .padding(AssisterSpacing.s), style = typography.body, color = colors.textPrimary)
-                    Spacer(Modifier.width(AssisterSpacing.s))
-                    Text("Удалить", Modifier.background(colors.danger, AssisterTheme.shapes.control)
-                        .semantics { contentDescription = "Подтвердить удаление карточки" }
-                        .clickable(enabled = !card.deleting, role = Role.Button) { attemptedDelete = true; onChecklistIntent(BoardIntent.DeleteCard(card.id)) }
-                        .padding(AssisterSpacing.s), style = typography.bodyStrong, color = colors.onAccent)
-                }
-            }
+            BoardDeleteConfirmation(
+                title = "Удалить карточку?",
+                description = "Карточка «${card.title}» исчезнет с доски.",
+                error = "Не удалось удалить карточку. Попробуйте ещё раз.".takeIf { attemptedDelete && card.deleteError && !card.deleting },
+                deleting = card.deleting,
+                onCancel = { confirmDelete = false; focus.requestFocus() },
+                onConfirm = { attemptedDelete = true; onChecklistIntent(BoardIntent.DeleteCard(card.id)) },
+                confirmDescription = "Подтвердить удаление карточки",
+            )
         }
     }
 }
@@ -185,3 +191,35 @@ internal fun displayDeadline(iso: String): String = iso.split("-").let { parts -
 }
 
 internal fun parseDeadline(text: String): String? = parseCardDeadline(text)?.toString()
+
+@Composable
+@Preview(name = "Карточка с деталями", widthDp = 360, heightDp = 800)
+private fun CardDetailsPanel_CardPreview() {
+    AssisterPreview(padding = 0.dp) {
+        CardDetailsPanel(previewCardDetails, {}, {}, {}, {}, {}, modifier = Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+@Preview(name = "Выполненная", widthDp = 360, heightDp = 800)
+private fun CardDetailsPanel_DonePreview() {
+    AssisterPreview(padding = 0.dp) {
+        CardDetailsPanel(previewCardDetails.copy(isDone = true), {}, {}, {}, {}, {}, modifier = Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+@Preview(name = "Просроченная", widthDp = 360, heightDp = 800)
+private fun CardDetailsPanel_OverduePreview() {
+    AssisterPreview(padding = 0.dp) {
+        CardDetailsPanel(previewCardDetails.copy(isOverdue = true), {}, {}, {}, {}, {}, modifier = Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+@Preview(name = "Редактирование дедлайна", widthDp = 360, heightDp = 800)
+private fun CardDetailsPanel_DeadlinePreview() {
+    AssisterPreview(padding = 0.dp) {
+        CardDetailsPanel(previewCardDetails, {}, {}, {}, {}, {}, autoEditDeadline = true, modifier = Modifier.fillMaxSize())
+    }
+}

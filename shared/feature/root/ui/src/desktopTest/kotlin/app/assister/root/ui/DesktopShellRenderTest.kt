@@ -2,6 +2,7 @@ package app.assister.root.ui
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -29,6 +30,11 @@ import app.assister.inbox.api.InboxComponent
 import app.assister.inbox.api.InboxIntent
 import app.assister.inbox.api.InboxUiState
 import app.assister.root.api.RootComponent
+import app.assister.root.api.SearchComponent
+import com.arkivanov.decompose.router.slot.ChildSlot
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
 import com.arkivanov.decompose.Child
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.value.MutableValue
@@ -42,7 +48,7 @@ import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.skia.EncodedImageFormat
 
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class DesktopShellRenderTest {
     @Test
     fun rendersDesktopShell() = render("desktop-shell", 3)
@@ -68,8 +74,12 @@ class DesktopShellRenderTest {
             override fun onIntent(intent: InboxIntent) = Unit
         }
         val boardChild = Child.Created<String, RootComponent.Child>("board", RootComponent.Child.Board(board))
+        var searches = 0
         val root = object : RootComponent {
             override val inbox = inboxComponent
+            override val search = MutableValue(ChildSlot<String, SearchComponent>())
+            override fun showSearch() { searches++ }
+            override fun dismissSearch() = Unit
             override val stack = MutableValue(ChildStack(active = boardChild))
             override fun showInbox() {
                 stack.value = ChildStack(
@@ -95,6 +105,10 @@ class DesktopShellRenderTest {
             fun labels() = inboxItem().config[SemanticsProperties.Text].map { it.text }
             scene.render()
             assertEquals(listOf("Входящие", "1"), labels())
+            val searchButton = all().first { it.config.getOrNull(SemanticsProperties.ContentDescription) == listOf("Поиск и команды") }
+            requireNotNull(searchButton.config[SemanticsActions.OnClick].action)()
+            assertTrue(scene.sendKeyEvent(KeyEvent(Key.K, KeyEventType.KeyDown, isMetaPressed = true)))
+            assertEquals(2, searches)
             assertEquals(false, inboxItem().config[SemanticsProperties.Selected])
 
             inboxComponent.uiState.value = InboxUiState(
