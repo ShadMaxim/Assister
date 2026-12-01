@@ -60,7 +60,3 @@ sealed interface CommandParseResult {
     data class Incomplete(val draft: CommandDraft) : CommandParseResult
     data class Invalid(val reason: CommandSyntaxError, val argument: CommandArgument? = null) : CommandParseResult
 }
-
-fun interface ParseCommandUseCase {
-    operator fun invoke(text: String, mode: CommandInputMode): CommandParseResult
-}

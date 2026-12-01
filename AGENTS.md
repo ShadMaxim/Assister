@@ -66,6 +66,7 @@ shared/feature/week/{api,impl,ui}   «Моя неделя»
 
 - `api` и `ui` не зависят от `impl`: convention plugins роняют сборку при такой зависимости.
 - Репозиторий внедряется только в use case. Компоненты и сторы получают use case.
+- Каждый контракт use case размещается в отдельном Kotlin-файле с тем же именем: один файл — один интерфейс use case.
 - В интерфейсе только токены `AssisterTheme`, `AssisterSpacing`, `AssisterSizes`, `AssisterRadius`. Нет нужного значения — добавь токен в `design/tokens.json` и в `shared/core/ui`; `TokensSyncTest` проверит, что они совпадают.
 - Время и часовой пояс — только через `Clock` и `AccountTimeZoneProvider`. Граница недели — понедельник 00:00 по поясу аккаунта (`WeekCalendar`).
 - Данные экрана хранятся в Store. Текст в поле ввода до отправки может жить в локальном состоянии Compose.
