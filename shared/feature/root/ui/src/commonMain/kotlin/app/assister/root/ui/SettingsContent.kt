@@ -28,6 +28,7 @@ internal fun SettingsContent(component: SettingsComponent) {
     var query by remember(state.zone, state.pending) { mutableStateOf(state.pending ?: state.zone) }
     var choosing by remember { mutableStateOf(false) }
     var voiceSelected by remember { mutableStateOf(false) }
+    var appSelected by remember { mutableStateOf(false) }
     val colors = AssisterTheme.colors
     val type = AssisterTheme.typography
     Row(Modifier.fillMaxSize().background(colors.bgBase)) {
@@ -35,10 +36,23 @@ internal fun SettingsContent(component: SettingsComponent) {
             Text("Настройки", style = type.bodyStrong, color = colors.textPrimary)
             Spacer(Modifier.height(AssisterSpacing.l))
             Text("Неделя и время", Modifier.fillMaxWidth().background(if (!voiceSelected) colors.surfaceSelected else colors.bgBase, AssisterTheme.shapes.item).clickable { voiceSelected = false }.padding(AssisterSpacing.s), color = colors.textPrimary, style = type.body)
-            Text("Голос", Modifier.fillMaxWidth().background(if (voiceSelected) colors.surfaceSelected else colors.bgBase, AssisterTheme.shapes.item).clickable { voiceSelected = true }.padding(AssisterSpacing.s), color = colors.textPrimary, style = type.body)
+            Text("Голос", Modifier.fillMaxWidth().background(if (voiceSelected) colors.surfaceSelected else colors.bgBase, AssisterTheme.shapes.item).clickable { voiceSelected = true; appSelected = false }.padding(AssisterSpacing.s), color = colors.textPrimary, style = type.body)
+            Text("Приложение", Modifier.fillMaxWidth().background(if (appSelected) colors.surfaceSelected else colors.bgBase, AssisterTheme.shapes.item).clickable { appSelected = true; voiceSelected = false }.padding(AssisterSpacing.s), color = colors.textPrimary, style = type.body)
         }
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(AssisterSpacing.xxl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.toast)) {
-            if (voiceSelected) {
+            if (appSelected) {
+                Text("ПРИЛОЖЕНИЕ", style = type.label, color = colors.textMuted)
+                Column(Modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.popover).border(AssisterSizes.Stroke.hairline, colors.borderDefault, AssisterTheme.shapes.popover)) {
+                    AppToggleRow("Работать в строке меню после закрытия окна", state.backgroundMode, "Фоновый режим скрывает окно и оставляет значок Assister.", component::setBackgroundMode, colors, type)
+                    Spacer(Modifier.fillMaxWidth().height(AssisterSizes.Stroke.hairline).background(colors.borderDefault))
+                    AppToggleRow("Запускать при входе в систему", state.launchAtLogin, state.launchStatus, component::setLaunchAtLogin, colors, type)
+                    Spacer(Modifier.fillMaxWidth().height(AssisterSizes.Stroke.hairline).background(colors.borderDefault))
+                    Row(Modifier.fillMaxWidth().padding(AssisterSpacing.xl), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) { Text("Быстро добавить поверх приложений", style = type.bodyStrong, color = colors.textPrimary); Text("Глобальное сочетание", style = type.caption, color = colors.textMuted) }
+                        Text("⌥⌘N · ${state.hotKeyStatus}", style = type.meta, color = colors.textPrimary)
+                    }
+                }
+            } else if (voiceSelected) {
                 Text("ГОЛОС", style = type.label, color = colors.textMuted)
                 Column(Modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.popover).border(AssisterSizes.Stroke.hairline, colors.borderDefault, AssisterTheme.shapes.popover)) {
                     Row(Modifier.fillMaxWidth().padding(AssisterSpacing.xl), horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.toast), verticalAlignment = Alignment.CenterVertically) {
@@ -104,5 +118,13 @@ internal fun SettingsContent(component: SettingsComponent) {
             state.error?.let { Text(it, color = colors.textPrimary); Text("Обновить", Modifier.clickable { component.retry() }, color = colors.textPrimary) }
             }
         }
+    }
+}
+
+@Composable
+private fun AppToggleRow(title: String, checked: Boolean, detail: String, onChange: (Boolean) -> Unit, colors: app.assister.core.ui.theme.AssisterColors, type: app.assister.core.ui.theme.AssisterTypography) {
+    Row(Modifier.fillMaxWidth().padding(AssisterSpacing.xl), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) { Text(title, style = type.bodyStrong, color = colors.textPrimary); Text(detail, style = type.caption, color = colors.textMuted) }
+        Box(Modifier.width(AssisterSizes.Desktop.projectSwitchWidth).height(AssisterSizes.Desktop.projectSwitchHeight).semantics { contentDescription = title }.toggleable(checked, role = Role.Switch, onValueChange = onChange).background(if (checked) colors.accent else colors.controlOff, CircleShape).padding(AssisterSizes.Stroke.progress)) { Box(Modifier.size(AssisterSizes.Desktop.projectSwitchThumb).align(if (checked) Alignment.CenterEnd else Alignment.CenterStart).background(colors.textSecondary, CircleShape)) }
     }
 }

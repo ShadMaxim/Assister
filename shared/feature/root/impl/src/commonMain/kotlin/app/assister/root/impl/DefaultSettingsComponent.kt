@@ -6,6 +6,7 @@ import app.assister.core.decompose.componentScope
 import app.assister.core.decompose.mapStateIn
 import app.assister.root.api.SettingsComponent
 import app.assister.root.api.SettingsState
+import app.assister.root.api.DesktopSettingsRuntime
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.mvikotlin.core.instancekeeper.getStore
 import dev.zacsweers.metro.*
@@ -27,7 +28,9 @@ class DefaultSettingsComponent internal constructor(factory: SettingsStoreFactor
         val pending = zone?.pending?.takeIf { zone.pendingFrom?.let { from -> clock.now() < from } == true }
         val caps = state.speechCapabilities
         val (speechStatus, speechDetail) = speechStatus(caps, state.speechChecking)
-        SettingsState(speechStatus = speechStatus, speechDetail = speechDetail, speechContextEnabled = state.speechContext,
+        SettingsState(backgroundMode = DesktopSettingsRuntime.backgroundMode, launchAtLogin = DesktopSettingsRuntime.launchAtLogin,
+            launchStatus = DesktopSettingsRuntime.launchStatus, hotKeyStatus = DesktopSettingsRuntime.hotKeyStatus,
+            speechStatus = speechStatus, speechDetail = speechDetail, speechContextEnabled = state.speechContext,
             speechError = state.speechPreferenceError ?: state.speechError, zone = effective?.id.orEmpty(), pending = pending?.id,
             boundary = if (zone != null && state.week != null) state.week.period.closesAt.toLocalDateTime(effective ?: zone.current).toString().replace('T', ' ') else "",
             appliesFrom = if (pending != null) zone.pendingFrom?.toLocalDateTime(zone.current)?.date?.toString() else null,
@@ -37,6 +40,8 @@ class DefaultSettingsComponent internal constructor(factory: SettingsStoreFactor
     override fun setZone(value: String) = store.accept(SettingsStore.Intent.Zone(value))
     override fun setHideCompleted(value: Boolean) = store.accept(SettingsStore.Intent.Filter(value))
     override fun setSpeechContextEnabled(value: Boolean) = store.accept(SettingsStore.Intent.SpeechContext(value))
+    override fun setBackgroundMode(value: Boolean) { DesktopSettingsRuntime.onBackgroundModeChanged(value) }
+    override fun setLaunchAtLogin(value: Boolean) { DesktopSettingsRuntime.onLaunchAtLoginChanged(value) }
     override fun retry() = store.accept(SettingsStore.Intent.Retry)
 }
 

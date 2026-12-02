@@ -14,6 +14,7 @@ import app.assister.core.ui.theme.AssisterPlatform
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.root.ui.RootContent
 import app.assister.root.ui.QuickAddWindow
+import app.assister.root.api.DesktopSettingsRuntime
 import app.assister.board.api.BoardUiState
 import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.decompose.extensions.compose.lifecycle.LifecycleController
@@ -59,6 +60,11 @@ internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {})
     val onboardingBusy = MutableStateFlow(false)
     val onboardingError = MutableStateFlow<String?>(null)
     val preferences: DesktopAppPreferences = MacDesktopAppPreferences()
+    val loginItem = LoginItemPreferenceController(preferences, MacLoginItemService())
+    DesktopSettingsRuntime.backgroundMode = preferences.backgroundModeEnabled()
+    DesktopSettingsRuntime.launchAtLogin = preferences.launchAtLoginEnabled()
+    DesktopSettingsRuntime.onBackgroundModeChanged = { value -> preferences.setBackgroundModeEnabled(value); DesktopSettingsRuntime.backgroundMode = value }
+    DesktopSettingsRuntime.onLaunchAtLoginChanged = { value -> DesktopSettingsRuntime.launchStatus = loginItem.setEnabled(value).asSettingsLabel(); DesktopSettingsRuntime.launchAtLogin = preferences.launchAtLoginEnabled() }
     val globalHotKey = MacGlobalHotKey(onQuickAdd = { processId ->
         previousApplicationId = processId
         quickAddFocusRequest.value += 1
@@ -104,6 +110,8 @@ internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {})
             globalHotKey.start()
             onDispose(globalHotKey::close)
         }
+        LaunchedEffect(globalHotKey) { globalHotKey.state.collect { DesktopSettingsRuntime.hotKeyStatus = it.asSettingsLabel() } }
+        LaunchedEffect(loginItem) { DesktopSettingsRuntime.launchStatus = loginItem.status().asSettingsLabel() }
         Window(
             visible = windowVisible,
             onCloseRequest = {

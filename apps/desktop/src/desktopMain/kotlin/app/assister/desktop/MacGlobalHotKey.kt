@@ -17,6 +17,14 @@ internal sealed interface GlobalHotKeyState {
     data object Stopped : GlobalHotKeyState
 }
 
+internal fun GlobalHotKeyState.asSettingsLabel(): String = when (this) {
+    GlobalHotKeyState.Starting -> "проверяется"
+    GlobalHotKeyState.Registered -> "зарегистрировано"
+    GlobalHotKeyState.Conflict -> "занято другим приложением"
+    is GlobalHotKeyState.Failed -> "ошибка: $message"
+    GlobalHotKeyState.Stopped -> "не зарегистрировано"
+}
+
 /**
  * Изолирует Carbon в небольшом native-помощнике: Compose не зависит от JNA и не загружает
  * устаревшие Carbon-заголовки в JVM. Помощник завершается вместе с приложением и тем самым

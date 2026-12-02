@@ -11,6 +11,14 @@ internal sealed interface LoginItemState {
     data class Failed(val message: String) : LoginItemState
 }
 
+internal fun LoginItemState.asSettingsLabel(): String = when (this) {
+    LoginItemState.Enabled -> "включён"
+    LoginItemState.Disabled -> "выключен"
+    LoginItemState.RequiresApproval -> "требует подтверждения системы"
+    LoginItemState.Unavailable -> "недоступен в этом пакете"
+    is LoginItemState.Failed -> "ошибка: $message"
+}
+
 /** Управляет запуском Assister при входе через SMAppService внутри установленного .app. */
 internal interface LoginItemService {
     fun status(): LoginItemState

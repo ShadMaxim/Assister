@@ -27,6 +27,8 @@ class SettingsRenderTest {
             override fun setZone(value: String) = Unit
             override fun setHideCompleted(value: Boolean) = Unit
             override fun setSpeechContextEnabled(value: Boolean) = Unit
+            override fun setBackgroundMode(value: Boolean) = Unit
+            override fun setLaunchAtLogin(value: Boolean) = Unit
             override fun retry() = Unit
         }
         val scene = ImageComposeScene(width = 1100, height = 700, density = Density(1f)) { AssisterTheme(platform = AssisterPlatform.Desktop) { SettingsContent(component) } }
@@ -42,6 +44,8 @@ class SettingsRenderTest {
             override fun setZone(value: String) = Unit
             override fun setHideCompleted(value: Boolean) = Unit
             override fun setSpeechContextEnabled(value: Boolean) { selected = value }
+            override fun setBackgroundMode(value: Boolean) = Unit
+            override fun setLaunchAtLogin(value: Boolean) = Unit
             override fun retry() = Unit
         }
         val scene = ImageComposeScene(width = 1100, height = 700, density = Density(1f)) { AssisterTheme(platform = AssisterPlatform.Desktop) { SettingsContent(component) } }
