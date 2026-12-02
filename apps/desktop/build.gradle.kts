@@ -56,7 +56,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg)
             packageName = "Assister"
-            packageVersion = "1.0.0"
+    packageVersion = "1.0.0"
 
             macOS {
                 bundleID = "app.assister.desktop"
@@ -150,4 +150,7 @@ tasks.matching { it.name == "createDistributable" }.configureEach {
 
 tasks.matching { it.name in setOf("packageDmg", "packageDistributionForCurrentOS") }.configureEach {
     dependsOn("createDistributable")
+    // packageDmg reads the app-image after the login-item bridge is copied and signed.
+    // Keep that ordering explicit for Gradle's task validation.
+    dependsOn(signLoginItemBridge)
 }

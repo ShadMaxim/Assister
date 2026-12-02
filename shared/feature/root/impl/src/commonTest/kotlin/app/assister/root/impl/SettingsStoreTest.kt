@@ -8,6 +8,8 @@ import app.assister.core.time.AccountTimeZoneSettings
 import app.assister.domain.api.model.CurrentWeekState
 import app.assister.domain.api.model.WeekPeriod
 import app.assister.domain.api.usecase.*
+import app.assister.domain.api.export.ExportProfileResult
+import app.assister.domain.api.export.ExportFilePicker
 import com.arkivanov.mvikotlin.core.utils.isAssertOnMainThreadEnabled
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import kotlin.test.*
@@ -47,6 +49,9 @@ class SettingsStoreTest {
                 override suspend fun requestPermissions(): SpeechPermissions = error("settings must not request permissions")
                 override fun start(scope: CoroutineScope, locale: String, mode: SpeechMode): SpeechSession = error("settings must not start recording")
             }),
+            object : ExportFilePicker { override suspend fun pick(suggestedName: String) = "/tmp/settings-export.json" },
+            object : ExportProfileUseCase { override suspend fun invoke(destinationPath: String) = ExportProfileResult.Success(destinationPath) },
+            kotlin.time.Clock.System,
         ).create()
         try {
             assertEquals(true, store.state.speechContext)

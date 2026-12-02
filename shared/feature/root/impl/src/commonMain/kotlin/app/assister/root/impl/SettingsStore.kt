@@ -12,6 +12,10 @@ import app.assister.domain.api.usecase.ObserveCurrentWeekUseCase
 import app.assister.domain.api.usecase.ObserveHideCompletedUseCase
 import app.assister.domain.api.usecase.ScheduleAccountTimeZoneChangeUseCase
 import app.assister.domain.api.usecase.SetHideCompletedUseCase
+import app.assister.domain.api.export.ExportFilePicker
+import app.assister.domain.api.export.ExportProfileResult
+import app.assister.domain.api.export.profileExportFileName
+import app.assister.domain.api.usecase.ExportProfileUseCase
 import com.arkivanov.mvikotlin.core.store.*
 import com.arkivanov.mvikotlin.extensions.coroutines.CoroutineExecutor
 import dev.zacsweers.metro.Inject
@@ -19,10 +23,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 internal interface SettingsStore : Store<SettingsStore.Intent, SettingsStore.State, Nothing> {
-    sealed interface Intent { data class Zone(val value: String) : Intent; data class Filter(val value: Boolean) : Intent; data class SpeechContext(val value: Boolean) : Intent; data object Retry : Intent }
-    data class State(val zone: AccountTimeZoneSettings? = null, val week: CurrentWeekState? = null, val filter: Boolean? = null, val busy: Boolean = false, val error: String? = null, val speechContext: Boolean? = null, val speechCapabilities: SpeechCapabilities? = null, val speechChecking: Boolean = true, val speechError: String? = null, val speechPreferenceError: String? = null)
+    sealed interface Intent { data class Zone(val value: String) : Intent; data class Filter(val value: Boolean) : Intent; data class SpeechContext(val value: Boolean) : Intent; data object Export : Intent; data object Retry : Intent }
+    data class State(val zone: AccountTimeZoneSettings? = null, val week: CurrentWeekState? = null, val filter: Boolean? = null, val busy: Boolean = false, val error: String? = null, val speechContext: Boolean? = null, val speechCapabilities: SpeechCapabilities? = null, val speechChecking: Boolean = true, val speechError: String? = null, val speechPreferenceError: String? = null, val exportBusy: Boolean = false, val exportPath: String? = null, val exportError: String? = null)
 }
 
 @Inject
@@ -32,7 +37,10 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
     private val setFilter: SetHideCompletedUseCase,
     private val observeSpeechContext: ObserveSpeechContextEnabledUseCase,
     private val setSpeechContext: SetSpeechContextEnabledUseCase,
-    private val voice: VoiceInputUseCase) {
+    private val voice: VoiceInputUseCase,
+    private val exportPicker: ExportFilePicker,
+    private val exportProfile: ExportProfileUseCase,
+    private val clock: kotlin.time.Clock) {
     fun create(): SettingsStore = object : SettingsStore, Store<SettingsStore.Intent, SettingsStore.State, Nothing> by factory.create(
         name = "SettingsStore", initialState = SettingsStore.State(), bootstrapper = SimpleBootstrapper(Unit), executorFactory = { Executor() }, reducer = ReducerImpl) {}
     private sealed interface Msg {
@@ -45,6 +53,8 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
         data class SpeechError(val value: String?) : Msg
         data class Busy(val value: Boolean) : Msg
         data class Error(val value: String?) : Msg
+        data class ExportBusy(val value: Boolean) : Msg
+        data class ExportResult(val path: String?, val error: String?) : Msg
     }
     private inner class Executor : CoroutineExecutor<SettingsStore.Intent, Unit, SettingsStore.State, Msg, Nothing>(dispatchers.main) {
         private var jobs = emptyList<Job>()
@@ -67,6 +77,24 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
                 is SettingsStore.Intent.Zone -> save { schedule(TimeZone.of(intent.value)) }
                 is SettingsStore.Intent.Filter -> save { setFilter(intent.value) }
                 is SettingsStore.Intent.SpeechContext -> saveSpeechContext(intent.value)
+                SettingsStore.Intent.Export -> export()
+            }
+        }
+        private fun export() {
+            if (state().exportBusy) return
+            dispatch(Msg.ExportBusy(true)); dispatch(Msg.ExportResult(null, null))
+            scope.launch {
+                try {
+                    val date = clock.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+                    val path = exportPicker.pick(profileExportFileName(date))
+                    if (path == null) dispatch(Msg.ExportResult(null, null))
+                    else when (val result = exportProfile(path)) {
+                        is ExportProfileResult.Success -> dispatch(Msg.ExportResult(result.path, null))
+                        is ExportProfileResult.Failure -> dispatch(Msg.ExportResult(null, result.message ?: "Не удалось выгрузить профиль. Попробуйте ещё раз."))
+                    }
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { dispatch(Msg.ExportResult(null, "Не удалось выгрузить профиль. Попробуйте ещё раз.")) }
+                finally { dispatch(Msg.ExportBusy(false)) }
             }
         }
         private fun saveSpeechContext(value: Boolean) {
@@ -93,6 +121,8 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
             is Msg.SpeechCapabilitiesResult -> copy(speechCapabilities = msg.value, speechChecking = false, speechError = msg.error)
             is Msg.SpeechError -> copy(speechPreferenceError = msg.value)
             is Msg.Busy -> copy(busy = msg.value); is Msg.Error -> copy(error = msg.value)
+            is Msg.ExportBusy -> copy(exportBusy = msg.value)
+            is Msg.ExportResult -> copy(exportPath = msg.path, exportError = msg.error)
         }
     }
 }

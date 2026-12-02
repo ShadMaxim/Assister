@@ -36,12 +36,14 @@ class DefaultSettingsComponent internal constructor(factory: SettingsStoreFactor
             appliesFrom = if (pending != null) zone.pendingFrom?.toLocalDateTime(zone.current)?.date?.toString() else null,
             zones = zones, hideCompleted = state.filter ?: false, loading = zone == null || state.week == null || state.filter == null,
             busy = state.busy, error = state.error)
+            .copy(exportBusy = state.exportBusy, exportPath = state.exportPath, exportError = state.exportError)
     }
     override fun setZone(value: String) = store.accept(SettingsStore.Intent.Zone(value))
     override fun setHideCompleted(value: Boolean) = store.accept(SettingsStore.Intent.Filter(value))
     override fun setSpeechContextEnabled(value: Boolean) = store.accept(SettingsStore.Intent.SpeechContext(value))
     override fun setBackgroundMode(value: Boolean) { DesktopSettingsRuntime.onBackgroundModeChanged(value) }
     override fun setLaunchAtLogin(value: Boolean) { DesktopSettingsRuntime.onLaunchAtLoginChanged(value) }
+    override fun exportProfile() = store.accept(SettingsStore.Intent.Export)
     override fun retry() = store.accept(SettingsStore.Intent.Retry)
 }
 

@@ -42,6 +42,8 @@
 - **Системный Apple.** На macOS 26 — `SpeechAnalyzer`, если он поддерживает ru-RU, иначе `SFSpeechRecognizer`. Названия проектов и карточек передаются в запрос как `contextualStrings`.
 - **Локальный Whisper (whisper.cpp).** Один движок для всех трёх платформ, хорошо держит смесь русского и английского и не зависит от Windows Speech API. Цена — модель на 75–500 МБ и нагрузка на процессор.
 
+**Временное решение T14 (02.12.2026):** для macOS выбран системный `SFSpeechRecognizer` с `ru-RU` и локальным режимом при доступности `supportsOnDeviceRecognition`; иначе пользователь может ввести команду текстом. Отдельная модель не устанавливается, её доступностью управляет Apple. В сравнении на восьми WAV WER составил 17,2% у Apple Speech и 39,1% у whisper.cpp. Решение предварительное: T12 остаётся открытой до проверки SpeechAnalyzer на macOS 26, реальной работы без сети и поведения при отсутствии локали на подписанной сборке. Для Android и Windows движок будет определён отдельно после платформенных проверок. Общий контракт обработки команд сохраняется.
+
 Приложение проверяет доступность нужной локали и локального распознавания на устройстве. При необходимости сетевого режима интерфейс сообщает об этом до записи. При недоступности речи те же команды можно набрать текстом. [Apple Speech](https://developer.apple.com/documentation/speech/sfspeechrecognizer), [распознавание на устройстве](https://developer.apple.com/documentation/Speech/SFSpeechRecognizer/supportsOnDeviceRecognition?changes=_8), [SpeechAnalyzer](https://developer.apple.com/documentation/speech/speechanalyzer), [whisper.cpp](https://github.com/ggml-org/whisper.cpp).
 
 | Команда | Что показывает приложение |

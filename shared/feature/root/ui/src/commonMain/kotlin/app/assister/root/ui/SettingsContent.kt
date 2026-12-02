@@ -116,6 +116,18 @@ internal fun SettingsContent(component: SettingsComponent) {
                 }
             }
             state.error?.let { Text(it, color = colors.textPrimary); Text("Обновить", Modifier.clickable { component.retry() }, color = colors.textPrimary) }
+            Text("ДАННЫЕ", style = type.label, color = colors.textMuted)
+            Column(Modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.popover).border(AssisterSizes.Stroke.hairline, colors.borderDefault, AssisterTheme.shapes.popover)) {
+                Row(Modifier.fillMaxWidth().padding(AssisterSpacing.xl), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) {
+                        Text("Выгрузить профиль", style = type.bodyStrong, color = colors.textPrimary)
+                        Text("Сохранить проекты, карточки и историю в JSON-файл.", style = type.caption, color = colors.textMuted)
+                    }
+                    Text(if (state.exportBusy) "Выгружаем…" else "Выгрузить", Modifier.clickable(enabled = !state.exportBusy) { component.exportProfile() }.padding(AssisterSpacing.s), color = colors.accent, style = type.bodyStrong)
+                }
+                state.exportPath?.let { path -> Text("Сохранено: $path", Modifier.padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.s), color = colors.textSecondary, style = type.caption) }
+                state.exportError?.let { error -> Text(error, Modifier.padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.s), color = colors.danger, style = type.caption) }
+            }
             }
         }
     }

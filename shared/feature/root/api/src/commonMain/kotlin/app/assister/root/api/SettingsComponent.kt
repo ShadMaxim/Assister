@@ -12,6 +12,7 @@ data class SettingsState(
     val loading: Boolean = true, val busy: Boolean = false, val error: String? = null,
     val backgroundMode: Boolean = true, val launchAtLogin: Boolean = false,
     val launchStatus: String = "Проверяем…", val hotKeyStatus: String = "Проверяем…",
+    val exportBusy: Boolean = false, val exportPath: String? = null, val exportError: String? = null,
 )
 
 /** Desktop hooks are supplied by the macOS entry point; common UI remains platform-neutral. */
@@ -31,6 +32,7 @@ interface SettingsComponent {
     fun setSpeechContextEnabled(value: Boolean)
     fun setBackgroundMode(value: Boolean)
     fun setLaunchAtLogin(value: Boolean)
+    fun exportProfile() = Unit
     fun retry()
     fun interface Factory { operator fun invoke(context: ComponentContext): SettingsComponent }
 }
