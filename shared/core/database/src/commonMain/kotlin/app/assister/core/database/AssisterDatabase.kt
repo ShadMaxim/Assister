@@ -56,6 +56,7 @@ abstract class AssisterDatabase : RoomDatabase() {
     abstract fun labelDao(): LabelDao
     abstract fun cardLinkDao(): CardLinkDao
     abstract fun commentDao(): CommentDao
+    abstract fun profileExportDao(): app.assister.core.database.dao.ProfileExportDao
 }
 
 @Suppress("KotlinNoActualForExpect")

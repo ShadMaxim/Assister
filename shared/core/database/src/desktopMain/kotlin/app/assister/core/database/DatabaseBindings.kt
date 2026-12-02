@@ -54,5 +54,8 @@ object DatabaseBindings {
     fun checklistDao(database: AssisterDatabase): ChecklistDao = database.checklistDao()
 
     @Provides
+    fun profileExportDao(database: AssisterDatabase): app.assister.core.database.dao.ProfileExportDao = database.profileExportDao()
+
+    @Provides
     fun boardDao(database: AssisterDatabase): BoardDao = database.boardDao()
 }

@@ -12,6 +12,7 @@ kotlin {
 
         named("desktopTest") {
             dependencies {
+                implementation(libs.coroutines.test)
                 implementation(libs.kotlinx.serialization.json)
             }
         }
