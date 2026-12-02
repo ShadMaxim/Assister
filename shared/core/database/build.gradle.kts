@@ -21,6 +21,7 @@ kotlin {
 
 dependencies {
     add("kspDesktop", libs.room3.compiler)
+    add("kspAndroid", libs.room3.compiler)
 }
 
 room3 {

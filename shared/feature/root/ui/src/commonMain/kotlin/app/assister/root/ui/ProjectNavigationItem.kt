@@ -23,7 +23,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -62,8 +62,14 @@ internal fun ProjectNavigationItem(project: ProjectItem, onIntent: (BoardIntent)
             modifier = Modifier.fillMaxWidth().height(ProjectNavigationItemDimens.navItem)
                 .background(if (project.isSelected) colors.surfaceSelected else colors.surfaceSidebar, AssisterTheme.shapes.item)
                 .semantics { selected = project.isSelected }
-                .onPointerEvent(PointerEventType.Press) { event ->
-                    if (event.buttons.isSecondaryPressed) menuExpanded = true
+                // onPointerEvent есть только в desktop; pointerInput даёт то же правое нажатие на всех платформах.
+                .pointerInput(project.id) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) menuExpanded = true
+                        }
+                    }
                 }
                 .clickable { onIntent(BoardIntent.SelectProject(project.id)) }
                 .padding(start = ProjectNavigationItemDimens.spacingS),

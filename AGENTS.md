@@ -1,6 +1,6 @@
 # Assister — инструкции для агентов
 
-Приложение для недельного планирования на Kotlin Multiplatform и Compose Multiplatform. Сейчас собирается для macOS (desktop JVM); Android и Windows — следующие этапы.
+Приложение для недельного планирования на Kotlin Multiplatform и Compose Multiplatform. Собирается для macOS (desktop JVM) и Android; Windows — следующий этап.
 
 Источники правды:
 
@@ -18,6 +18,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
 ./gradlew desktopTest                            # все тесты
 ./gradlew compileKotlinDesktop                   # собрать все модули
 ./gradlew :apps:desktop:createDistributable      # собрать .app
+./gradlew :apps:android:assembleDebug            # собрать APK
 ```
 
 Об успехе сборки суди по строке `BUILD SUCCESSFUL` или `BUILD FAILED`, а не по коду выхода конвейера с `| tail`.
@@ -27,6 +28,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
 ```text
 build-logic/                    convention plugins (included build)
 apps/desktop/                   точка входа macOS: окно, граф Metro, жизненный цикл Decompose
+apps/android/                   точка входа Android: Application с графом Metro, Activity с корнем Decompose
 shared/core/coroutines/         AppDispatchers
 shared/core/database/           Room: AssisterDatabase, сущности, DAO, схемы в schemas/
 shared/core/decompose/          componentScope, Store → StateFlow UI-состояния, labels
@@ -45,7 +47,7 @@ shared/feature/week/{api,impl,ui}   «Моя неделя»
 
 | Плагин | Для чего |
 | --- | --- |
-| `assister.kmp.library` | общий KMP-модуль без Compose |
+| `assister.kmp.library` | общий KMP-модуль без Compose; цели desktop и Android |
 | `assister.kmp.compose` | KMP-модуль с Compose |
 | `assister.metro` | добавить к модулю с аннотациями Metro |
 | `assister.feature.api` | `feature/<name>/api` |
@@ -74,7 +76,7 @@ shared/feature/week/{api,impl,ui}   «Моя неделя»
 - Данные пользователя лежат в `~/Library/Application Support/Assister/`: `assister-room.db` — рабочая база Room, `assister.db` — база первого прототипа. Её данные один раз переносятся в Room при запуске (`PrototypeImport`), а сам файл остаётся нетронутым как резервная копия. Тесты работают с базой в памяти и временными файлами; в проверках файлы пользователя не меняй.
 - Схема базы под синхронизацию: UUID с устройства, ключи сортировки `SortKeys` вместо номеров позиций, время изменения и отметка удаления, назначение колонки в `kind`. Каждая запись идёт одной транзакцией DAO вместе с операцией в журнале `operations`.
 - Изменение схемы — новая `version` в `AssisterDatabase`, экспортированный JSON в `shared/core/database/schemas/`, миграция и тест на неё. Данные при миграции не удаляются.
-- Синхронизация, речь и Android-цель ещё не подключены: открытые решения этапа 0 перечислены в `PRODUCT_SPEC.md`, без решения пользователя их не выбирай.
+- Платформенный код — в `desktopMain` и `androidMain`; `commonMain` не использует API только одной платформы (например, `onPointerEvent`). Синхронизация и речь на Android ещё не подключены: открытые решения этапа 0 перечислены в `PRODUCT_SPEC.md`, без решения пользователя их не выбирай.
 
 ## Проверка
 

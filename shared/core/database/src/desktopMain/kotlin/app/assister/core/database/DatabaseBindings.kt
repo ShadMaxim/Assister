@@ -16,7 +16,7 @@ import dev.zacsweers.metro.SingleIn
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** Каталог данных приложения на macOS. Пути Windows и Android появятся вместе с их адаптерами. */
+/** Каталог данных desktop приложения на macOS. */
 object DesktopDataDirectory {
     fun path(): Path = Path.of(System.getProperty("user.home"), "Library", "Application Support", "Assister")
 

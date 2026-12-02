@@ -7,6 +7,7 @@ dependencies {
     compileOnly(libs.compose.gradle.plugin)
     compileOnly(libs.compose.compiler.gradle.plugin)
     compileOnly(libs.metro.gradle.plugin)
+    compileOnly(libs.android.gradle.plugin)
 }
 
 gradlePlugin {

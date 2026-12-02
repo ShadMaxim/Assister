@@ -18,6 +18,7 @@ dependencyResolutionManagement {
 rootProject.name = "Assister"
 
 include(":apps:desktop")
+include(":apps:android")
 
 include(":shared:core:coroutines")
 include(":shared:core:database")

@@ -1,0 +1,17 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application
+        android:name="app.assister.android.AssisterApplication"
+        android:allowBackup="false"
+        android:label="Assister"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity
+            android:name="app.assister.android.MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

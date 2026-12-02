@@ -55,3 +55,6 @@ internal fun Project.forbidImplDependencies() {
         }
     }
 }
+
+internal fun Project.version(alias: String): String =
+    libs.findVersion(alias).orElseThrow { IllegalStateException("В libs.versions.toml нет версии $alias") }.requiredVersion
