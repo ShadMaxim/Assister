@@ -9,6 +9,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -25,7 +26,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import app.assister.board.api.BoardIntent
 import app.assister.board.api.BoardUiState
-import app.assister.board.ui.BoardContent
+import app.assister.board.ui.AndroidBoardContent
 import app.assister.board.ui.ArchiveContent
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
@@ -43,6 +44,8 @@ import com.arkivanov.decompose.extensions.compose.subscribeAsState
 fun AndroidRootContent(component: RootComponent, modifier: Modifier = Modifier) {
     val stack by component.stack.subscribeAsState()
     val voice by component.voice.subscribeAsState()
+    val search by component.search.subscribeAsState()
+    val boardStates = rememberSaveableStateHolder()
     val quickAdd by component.quickAdd.subscribeAsState()
     val inbox by component.inbox.uiState.collectAsState()
     val archiveState = component.archive?.uiState?.collectAsState()?.value
@@ -56,24 +59,28 @@ fun AndroidRootContent(component: RootComponent, modifier: Modifier = Modifier) 
     val projectId = (boardState as? BoardUiState.Content)?.projects?.firstOrNull { it.isSelected }?.id
     Column(modifier.background(AssisterTheme.colors.bgBase)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (active is RootComponent.Child.Board) {
-                RootContent(component, Modifier.fillMaxSize())
-            } else {
                 Children(stack, Modifier.fillMaxSize()) { child ->
                     when (val instance = child.instance) {
                         RootComponent.Child.Projects -> AndroidProjectsScreen(boardState, archiveState?.projects?.size, board::onIntent, component::showAndroidProject, component::showArchive, component::showSettings)
-                        is RootComponent.Child.AndroidBoard -> BoardContent(board, Modifier.fillMaxSize())
+                        is RootComponent.Child.AndroidBoard -> boardStates.SaveableStateProvider(instance.projectId) {
+                            AndroidBoardContent(board, component::showProjects, component::showSearch, { component.showQuickAdd(instance.projectId) }, Modifier.fillMaxSize())
+                        }
                         is RootComponent.Child.MyWeek -> MyWeekContent(instance.component, Modifier.fillMaxSize())
                         is RootComponent.Child.Inbox -> InboxContent(instance.component, Modifier.fillMaxSize())
                         is RootComponent.Child.Archive -> ArchiveContent(instance.component, component::showProjects, Modifier.fillMaxSize(), instance.selectedProjectId)
                         is RootComponent.Child.WeekArchive -> WeekArchiveContent(instance.component, component::showBoard, Modifier.fillMaxSize())
                         is RootComponent.Child.Settings -> SettingsContent(instance.component)
-                        is RootComponent.Child.Board -> Unit
+                        is RootComponent.Child.Board -> {
+                            val id = projectId
+                            if (id == null) AndroidProjectsScreen(boardState, archiveState?.projects?.size, board::onIntent, component::showAndroidProject, component::showArchive, component::showSettings)
+                            else boardStates.SaveableStateProvider(id) {
+                                AndroidBoardContent(board, component::showProjects, component::showSearch, { component.showQuickAdd(id) }, Modifier.fillMaxSize())
+                            }
+                        }
                     }
                 }
-            }
         }
-        DroidNav(
+        if ((boardState as? BoardUiState.Content)?.selectedCard == null || (active !is RootComponent.Child.AndroidBoard && active !is RootComponent.Child.Board)) DroidNav(
             selected = when (active) {
                 is RootComponent.Child.MyWeek -> DroidTab.Week
                 is RootComponent.Child.Board, RootComponent.Child.Projects, is RootComponent.Child.AndroidBoard -> DroidTab.Projects
@@ -92,11 +99,17 @@ fun AndroidRootContent(component: RootComponent, modifier: Modifier = Modifier) 
             onVoice = { component.showVoice(projectId) },
         )
     }
-    if (active is RootComponent.Child.Projects && boardState is BoardUiState.Content && (boardState as BoardUiState.Content).projectDialogOpen) {
+    if ((active is RootComponent.Child.Projects || active is RootComponent.Child.Board && projectId == null) && boardState is BoardUiState.Content && (boardState as BoardUiState.Content).projectDialogOpen) {
         NewProjectDialog(boardState as BoardUiState.Content, board::onIntent)
     }
-    // На доске диалог уже показывает RootContent.
-    if (active !is RootComponent.Child.Board) voice.child?.instance?.let { VoiceDialog(it) }
+    search.child?.instance?.let { searchComponent ->
+        SearchDialog(searchComponent, component::dismissSearch) { text ->
+            component.dismissSearch()
+            component.showQuickAdd(projectId)
+            component.quickAdd.value.child?.instance?.onIntent(app.assister.quickadd.api.QuickAddIntent.EditText(text))
+        }
+    }
+    voice.child?.instance?.let { VoiceDialog(it) }
     quickAdd.child?.instance?.let { quick ->
         val state by quick.uiState.collectAsState()
         Dialog(onDismissRequest = component::dismissQuickAdd) { QuickAddScreen(state, quick::onIntent) }

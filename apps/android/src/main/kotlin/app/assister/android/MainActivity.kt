@@ -23,7 +23,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             AssisterTheme(platform = AssisterPlatform.Android) {
                 // Системные отступы до нижней навигации Android (A02) применяются ко всему корню.
-                AndroidRootContent(component = root, modifier = Modifier.fillMaxSize().safeDrawingPadding())
+                AndroidRootContent(
+                    component = root,
+                    modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                )
             }
         }
     }

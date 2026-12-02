@@ -161,6 +161,7 @@ data class ColumnItem(
     val progress: Float?,
     val cards: ImmutableList<CardItem>,
     val isCustom: Boolean = false,
+    val allCards: ImmutableList<CardItem> = cards,
 )
 
 @Immutable

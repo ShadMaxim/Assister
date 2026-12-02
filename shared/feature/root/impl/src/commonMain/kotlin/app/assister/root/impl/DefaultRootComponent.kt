@@ -149,7 +149,10 @@ class DefaultRootComponent(
             is SearchTarget.Board -> {
                 val projectId = target.projectId.value
                 val cardId = target.cardId
-                if (cardId != null) {
+                if (stack.value.active.instance is Child.AndroidBoard || stack.value.active.instance is Child.Projects) {
+                    showAndroidProject(projectId)
+                    if (cardId != null) (stack.value.items.first().instance as Child.Board).component.onIntent(BoardIntent.OpenProjectCard(projectId, cardId.value))
+                } else if (cardId != null) {
                     openCard(projectId, cardId.value)
                 } else {
                     showBoard()

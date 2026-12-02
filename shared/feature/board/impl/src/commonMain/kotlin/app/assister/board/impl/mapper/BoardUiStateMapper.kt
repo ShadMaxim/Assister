@@ -176,6 +176,7 @@ class BoardUiStateMapper(private val timeZoneProvider: AccountTimeZoneProvider) 
                 null
             },
             cards = column.cards.filter { !hideCompleted || !it.isDone }.map { CardItem(id = it.id.value, title = it.title, isDone = it.isDone, deadline = it.deadline?.toString(), isOverdue = it.deadline?.let { date -> today?.let { now -> date < now && !it.isDone } } == true, checklistDone = it.checklist.count { item -> item.isDone }, checklistTotal = it.checklist.size, commentCount = it.comments.size, carryCount = it.carryCount, statusSaving = it.id in savingStatuses, statusError = it.id in statusFailures) }.toImmutableList(),
+            allCards = column.cards.map { CardItem(id = it.id.value, title = it.title, isDone = it.isDone, deadline = it.deadline?.toString(), isOverdue = it.deadline?.let { date -> today?.let { now -> date < now && !it.isDone } } == true, checklistDone = it.checklist.count { item -> item.isDone }, checklistTotal = it.checklist.size, commentCount = it.comments.size, carryCount = it.carryCount, statusSaving = it.id in savingStatuses, statusError = it.id in statusFailures) }.toImmutableList(),
             isCustom = column.kind == ColumnKind.Custom,
         )
     }

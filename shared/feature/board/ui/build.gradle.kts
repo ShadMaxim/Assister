@@ -10,6 +10,7 @@ kotlin {
             implementation(project(":shared:domain:api"))
             implementation(libs.kotlinx.datetime)
         }
+        androidMain.dependencies { implementation(libs.androidx.activity.compose) }
         named("desktopTest") {
             dependencies {
                 implementation(libs.coroutines.test)

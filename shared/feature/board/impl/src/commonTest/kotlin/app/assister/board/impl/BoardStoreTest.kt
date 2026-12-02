@@ -642,6 +642,7 @@ class BoardStoreTest {
         assertEquals("1/2", filtered.board!!.columns.first().counter)
         assertEquals(0.5f, filtered.board!!.columns.first().progress)
         assertEquals(listOf("c2"), filtered.board!!.columns.first().cards.map { it.id })
+        assertEquals(listOf("c1", "c2"), filtered.board!!.columns.first().allCards.map { it.id })
         assertEquals(2, repository.boards.value.first().columns.first().cards.size)
         store.accept(BoardStore.Intent.SelectProject(ProjectId("assister")))
         assertEquals(true, assertIs<BoardUiState.Content>(mapper.map(store.state)).hideCompleted)
