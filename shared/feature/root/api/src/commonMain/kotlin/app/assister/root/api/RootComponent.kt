@@ -16,6 +16,7 @@ import com.arkivanov.decompose.value.Value
 interface RootComponent {
     val stack: Value<ChildStack<*, Child>>
     val inbox: InboxComponent
+    val archive: ArchiveComponent? get() = null
     val search: Value<ChildSlot<*, SearchComponent>>
     val quickAdd: Value<ChildSlot<*, QuickAddComponent>>
     val voice: Value<ChildSlot<*, VoiceComponent>>
@@ -33,6 +34,8 @@ interface RootComponent {
 
     fun showArchive()
     fun showSettings()
+    fun showProjects()
+    fun showAndroidProject(projectId: String)
     fun showBoard()
     fun showMyWeek()
     fun showInbox()
@@ -40,6 +43,8 @@ interface RootComponent {
     fun showWeekArchive(projectId: String, projectName: String, weekStart: String? = null)
 
     sealed interface Child {
+        data object Projects : Child
+        data class AndroidBoard(val projectId: String) : Child
         class Settings(val component: SettingsComponent) : Child
         class Board(val component: BoardComponent) : Child
         class Archive(val component: ArchiveComponent, val selectedProjectId: String? = null) : Child

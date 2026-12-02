@@ -36,6 +36,8 @@ sealed interface BoardIntent {
 
     data class SelectProject(val projectId: String) : BoardIntent
 
+    data object ObserveProjectProgress : BoardIntent
+
     data object OpenProjectDialog : BoardIntent
 
     data object CloseProjectDialog : BoardIntent

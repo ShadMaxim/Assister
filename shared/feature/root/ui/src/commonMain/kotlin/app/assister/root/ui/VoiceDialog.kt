@@ -47,7 +47,7 @@ import app.assister.root.api.*
 @Composable
 internal fun VoiceDialog(component: VoiceComponent) {
     val state by component.uiState.collectAsState()
-    Dialog(onDismissRequest = { component.onIntent(VoiceIntent.Dismiss) }, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false)) {
+    Dialog(onDismissRequest = { component.onIntent(VoiceIntent.Dismiss) }, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = true)) {
         VoiceScreen(state, component::onIntent)
     }
 }

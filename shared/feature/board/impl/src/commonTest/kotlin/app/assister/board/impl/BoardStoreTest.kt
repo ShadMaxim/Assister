@@ -715,6 +715,26 @@ class BoardStoreTest {
         }
     }
 
+    @Test
+    fun projectProgressObservesAllProjectsAndUpdates() {
+        val store = createStore()
+        try {
+            store.accept(BoardStore.Intent.ObserveProjectProgress)
+            fun projects() = assertIs<BoardUiState.Content>(mapper.map(store.state)).projects
+            assertEquals(1, projects().first { it.id == "android" }.progressDone)
+            assertEquals(2, projects().first { it.id == "android" }.progressTotal)
+            repository.setDone(CardId("c2"), true)
+            assertEquals(2, projects().first { it.id == "android" }.progressDone)
+            store.accept(BoardStore.Intent.CreateProject("New", ProjectColor.Blue, false))
+            assertEquals(0, projects().first { it.name == "New" }.progressTotal)
+            val archived = repository.boards.value.first { it.project.id == ProjectId("android") }
+            store.accept(BoardStore.Intent.ArchiveProject(ProjectId("android")))
+            assertEquals(false, projects().any { it.id == "android" })
+            repository.boards.update { it + archived }
+            assertEquals(2, projects().first { it.id == "android" }.progressDone)
+        } finally { store.dispose() }
+    }
+
     private fun createStore(): BoardStore = BoardStoreFactory(
         clock = object : kotlin.time.Clock { override fun now() = this@BoardStoreTest.now },
         timeZoneProvider = app.assister.core.time.AccountTimeZoneProvider { zone },

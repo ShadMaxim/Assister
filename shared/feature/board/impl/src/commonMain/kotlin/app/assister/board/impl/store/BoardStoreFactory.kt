@@ -177,6 +177,10 @@ class BoardStoreFactory(
 
         data class ProjectsLoaded(val projects: List<Project>) : Message
 
+        data object ProjectProgressStarted : Message
+
+        data class ProjectBoardLoaded(val id: ProjectId, val board: Board?) : Message
+
         data class ProjectSelected(val projectId: ProjectId?) : Message
 
         data class BoardLoaded(val board: Board?) : Message
@@ -195,6 +199,7 @@ class BoardStoreFactory(
         /** Подписка на доску выбранного проекта; заменяется при смене проекта. */
         private var boardSubscription: Job? = null
         private var projectsSubscription: Job? = null
+        private val projectBoardSubscriptions = mutableMapOf<ProjectId, Job>()
         private var filterSubscription: Job? = null
 
         override fun executeAction(action: Action) {
@@ -241,6 +246,7 @@ class BoardStoreFactory(
                 Intent.RetryProjects -> if (state().projectsError) subscribeProjects()
                 Intent.RetryBoard -> if (state().boardError) state().selectedProjectId?.let(::subscribeBoard)
                 is Intent.SelectProject -> if (intent.projectId != state().selectedProjectId) select(intent.projectId)
+                Intent.ObserveProjectProgress -> if (!state().observingProjectProgress) { dispatch(Message.ProjectProgressStarted); subscribeProjectBoards(state().projects.orEmpty()) }
                 Intent.OpenProjectDialog -> dispatch(Message.ProjectDialogChanged(true))
                 Intent.CloseProjectDialog -> if (!state().isCreatingProject) dispatch(Message.ProjectDialogChanged(false))
                 is Intent.CreateProject -> if (!state().isCreatingProject && intent.name.isNotBlank()) {
@@ -471,11 +477,26 @@ class BoardStoreFactory(
                 try {
                     observeProjects().collect { projects ->
                         dispatch(Message.ProjectsLoaded(projects))
+                        if (state().observingProjectProgress) subscribeProjectBoards(projects)
                         val selected = state().selectedProjectId
                         if (selected == null || projects.none { it.id == selected }) select(projects.firstOrNull()?.id)
                     }
                 } catch (error: CancellationException) { throw error }
                 catch (error: Exception) { dispatch(Message.ProjectsFailed) }
+            }
+        }
+
+        private fun subscribeProjectBoards(projects: List<Project>) {
+            val ids = projects.map { it.id }.toSet()
+            (projectBoardSubscriptions.keys - ids).forEach { id -> projectBoardSubscriptions.remove(id)?.cancel() }
+            projects.forEach { project ->
+                if (project.id !in projectBoardSubscriptions) {
+                    projectBoardSubscriptions[project.id] = scope.launch {
+                        try { observeBoard(project.id).collect { dispatch(Message.ProjectBoardLoaded(project.id, it)) } }
+                        catch (error: CancellationException) { throw error }
+                        catch (_: Exception) { dispatch(Message.ProjectBoardLoaded(project.id, null)) }
+                    }
+                }
             }
         }
 
@@ -574,7 +595,9 @@ class BoardStoreFactory(
                 is Message.RenameStarted -> copy(renamingColumns = renamingColumns + msg.id, renameFailures = renameFailures - msg.id)
                 is Message.RenameFinished -> copy(renamingColumns = renamingColumns - msg.id,
                     renameFailures = if (msg.success) renameFailures - msg.id else renameFailures + msg.id)
-                is Message.ProjectsLoaded -> copy(projects = msg.projects, projectsLoading = false, projectsError = false)
+                is Message.ProjectsLoaded -> copy(projects = msg.projects, projectBoards = projectBoards.filterKeys { id -> msg.projects.any { it.id == id } }, projectsLoading = false, projectsError = false)
+                Message.ProjectProgressStarted -> copy(observingProjectProgress = true)
+                is Message.ProjectBoardLoaded -> copy(projectBoards = if (msg.board == null) projectBoards - msg.id else projectBoards + (msg.id to msg.board))
                 is Message.ProjectSelected -> copy(selectedProjectId = msg.projectId, selectedCardId = null, board = null, boardLoading = msg.projectId != null, boardError = false)
                 is Message.BoardLoaded -> copy(board = msg.board, boardLoading = false, boardError = false,
                     selectedCardId = selectedCardId?.takeIf { id -> msg.board?.columns?.any { column -> column.cards.any { it.id == id } } == true })

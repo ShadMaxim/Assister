@@ -75,6 +75,7 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
     ) {
         Children(stack = stack, modifier = Modifier.fillMaxSize()) { child ->
             when (val instance = child.instance) {
+                RootComponent.Child.Projects, is RootComponent.Child.AndroidBoard -> Unit
                 is RootComponent.Child.Settings -> SettingsContent(instance.component)
                 is RootComponent.Child.Board -> Column(Modifier.fillMaxSize()) {
                     if (selectedProject != null) {

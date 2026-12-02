@@ -63,6 +63,7 @@ class DefaultBoardComponent(
             BoardIntent.RetryProjects -> BoardStore.Intent.RetryProjects
             BoardIntent.RetryBoard -> BoardStore.Intent.RetryBoard
             is BoardIntent.SelectProject -> BoardStore.Intent.SelectProject(ProjectId(projectId))
+            BoardIntent.ObserveProjectProgress -> BoardStore.Intent.ObserveProjectProgress
             BoardIntent.OpenProjectDialog -> BoardStore.Intent.OpenProjectDialog
             BoardIntent.CloseProjectDialog -> BoardStore.Intent.CloseProjectDialog
             is BoardIntent.CreateProject -> BoardStore.Intent.CreateProject(name, ProjectColor.valueOf(color.name), isPinned)

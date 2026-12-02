@@ -70,6 +70,9 @@ object AssisterSizes {
     object Android {
         val touchTarget = 48.dp
         val listRow = 56.dp
+        val projectRow = 60.dp
+        val projectProgressWidth = 120.dp
+        val projectProgressHeight = 3.dp
         val bottomNav = 80.dp
         val micButton = 64.dp
         val chip = 36.dp

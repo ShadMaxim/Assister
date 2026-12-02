@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
 import app.assister.core.ui.theme.AssisterPlatform
 import app.assister.core.ui.theme.AssisterTheme
-import app.assister.root.ui.RootContent
+import app.assister.root.ui.AndroidRootContent
 import com.arkivanov.decompose.defaultComponentContext
 
 /** Точка входа: общий корень Decompose на контексте, привязанном к жизненному циклу Activity. */
@@ -19,10 +19,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val graph = (application as AssisterApplication).graph
         val root = graph.rootComponentFactory(defaultComponentContext())
+        if (savedInstanceState == null) root.showProjects()
         setContent {
             AssisterTheme(platform = AssisterPlatform.Android) {
                 // Системные отступы до нижней навигации Android (A02) применяются ко всему корню.
-                RootContent(component = root, modifier = Modifier.fillMaxSize().safeDrawingPadding())
+                AndroidRootContent(component = root, modifier = Modifier.fillMaxSize().safeDrawingPadding())
             }
         }
     }

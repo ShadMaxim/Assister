@@ -41,6 +41,8 @@ interface BoardStore : Store<Intent, State, Nothing> {
 
         data class SelectProject(val projectId: ProjectId) : Intent
 
+        data object ObserveProjectProgress : Intent
+
         data object OpenProjectDialog : Intent
 
         data object CloseProjectDialog : Intent
@@ -91,6 +93,8 @@ interface BoardStore : Store<Intent, State, Nothing> {
         val projects: List<Project>?,
         val selectedProjectId: ProjectId?,
         val board: Board?,
+        val observingProjectProgress: Boolean = false,
+        val projectBoards: Map<ProjectId, Board> = emptyMap(),
         val projectDialogOpen: Boolean = false,
         val isCreatingProject: Boolean = false,
         val projectCreationError: Boolean = false,

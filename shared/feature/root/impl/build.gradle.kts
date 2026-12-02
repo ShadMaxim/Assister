@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.assister.feature.impl)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -8,6 +9,7 @@ kotlin {
             implementation(project(":shared:domain:impl"))
         }
         commonMain.dependencies {
+            implementation(libs.kotlinx.serialization.json)
             implementation(project(":shared:core:time"))
             implementation(project(":shared:core:speech"))
             implementation(project(":shared:feature:root:api"))

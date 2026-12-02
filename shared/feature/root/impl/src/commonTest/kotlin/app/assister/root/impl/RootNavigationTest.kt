@@ -99,6 +99,13 @@ class RootNavigationTest {
             unusedVoice,
             DefaultComponentContext(LifecycleRegistry()))
         assertSame(board, assertIs<RootComponent.Child.Board>(root.stack.value.active.instance).component)
+        root.showProjects()
+        assertIs<RootComponent.Child.Projects>(root.stack.value.active.instance)
+        root.showAndroidProject("project")
+        assertIs<RootComponent.Child.AndroidBoard>(root.stack.value.active.instance)
+        root.showProjects()
+        assertIs<RootComponent.Child.Projects>(root.stack.value.active.instance)
+        root.showBoard()
         root.showArchive()
         assertSame(archive, assertIs<RootComponent.Child.Archive>(root.stack.value.active.instance).component)
         assertSame(board, assertIs<RootComponent.Child.Board>(root.stack.value.backStack.single().instance).component)

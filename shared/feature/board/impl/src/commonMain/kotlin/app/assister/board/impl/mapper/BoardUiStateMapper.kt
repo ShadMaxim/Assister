@@ -77,6 +77,8 @@ class BoardUiStateMapper(private val timeZoneProvider: AccountTimeZoneProvider) 
                     isSelected = project.id == state.selectedProjectId,
                     color = ProjectColor.valueOf(project.color.name),
                     isPinned = project.isPinned,
+                    progressDone = state.projectBoards[project.id]?.columns?.filter { it.kind == ColumnKind.CurrentWeek }?.flatMap { it.cards }?.count { it.isDone },
+                    progressTotal = state.projectBoards[project.id]?.columns?.filter { it.kind == ColumnKind.CurrentWeek }?.sumOf { it.cards.size },
                 )
             }.toImmutableList(),
             board = state.board?.let { boardItem(it, state.hideCompleted, state.today, state.savingStatuses, state.statusFailures) },

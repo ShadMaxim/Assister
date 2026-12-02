@@ -16,6 +16,7 @@ import app.assister.board.api.ArchiveComponent
 import app.assister.inbox.api.InboxComponent
 import app.assister.root.api.RootComponent
 import app.assister.root.api.RootComponent.Child
+import kotlinx.serialization.Serializable
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.childContext
 import com.arkivanov.decompose.router.slot.ChildSlot
@@ -102,17 +103,25 @@ class DefaultRootComponent(
 
     // Состояние «Входящих» нужно боковой панели на любом экране.
     override val inbox = inboxFactory(childContext(key = "inbox"))
+    override val archive by lazy { archiveComponentFactory(childContext(key = "archive")) }
 
-    // Конфигурации не сериализуются: на desktop состояние навигации не восстанавливается после перезапуска.
+    // Сохраняем стек при пересоздании Activity.
     override val stack: Value<ChildStack<*, Child>> = childStack(
         source = navigation,
-        serializer = null,
+        serializer = Config.serializer(),
         initialConfiguration = Config.Board,
         handleBackButton = true,
         childFactory = ::child,
     )
 
-    override fun showSettings() { navigation.navigate { listOf(Config.Board, Config.Settings) } }
+    override fun showProjects() { navigation.navigate { listOf(Config.Board, Config.Projects) } }
+
+    override fun showAndroidProject(projectId: String) {
+        (stack.value.items.first().instance as Child.Board).component.onIntent(BoardIntent.SelectProject(projectId))
+        navigation.navigate { listOf(Config.Board, Config.Projects, Config.AndroidBoard(projectId)) }
+    }
+
+    override fun showSettings() { navigation.navigate { if (it.lastOrNull() == Config.Projects) listOf(Config.Board, Config.Projects, Config.Settings) else listOf(Config.Board, Config.Settings) } }
 
     override fun showArchive() { navigation.pushNew(Config.Archive()) }
 
@@ -169,9 +178,11 @@ class DefaultRootComponent(
 
     private fun child(config: Config, componentContext: ComponentContext): Child =
         when (config) {
+            Config.Projects -> Child.Projects
+            is Config.AndroidBoard -> Child.AndroidBoard(config.projectId)
             Config.Settings -> Child.Settings(settingsFactory(componentContext))
             Config.Board -> Child.Board(boardComponentFactory(componentContext))
-            is Config.Archive -> Child.Archive(archiveComponentFactory(componentContext), config.selectedProjectId)
+            is Config.Archive -> Child.Archive(archive, config.selectedProjectId)
             Config.MyWeek -> Child.MyWeek(myWeekFactory(componentContext, ::openCard))
             Config.Inbox -> Child.Inbox(inbox)
             is Config.WeekArchive -> Child.WeekArchive(weekArchiveFactory.create(componentContext, config.projectId, config.projectName, config.weekStart, config.cardId))
@@ -188,12 +199,15 @@ class DefaultRootComponent(
         val commentCallback: ((String) -> Unit)? = null,
     )
 
+    @Serializable
     private sealed interface Config {
-        data object Settings : Config
-        data object Board : Config
-        data class Archive(val selectedProjectId: String? = null) : Config
-        data object MyWeek : Config
-        data object Inbox : Config
-        data class WeekArchive(val projectId: String, val projectName: String, val weekStart: String?, val cardId: String? = null) : Config
+        @Serializable data object Projects : Config
+        @Serializable data class AndroidBoard(val projectId: String) : Config
+        @Serializable data object Settings : Config
+        @Serializable data object Board : Config
+        @Serializable data class Archive(val selectedProjectId: String? = null) : Config
+        @Serializable data object MyWeek : Config
+        @Serializable data object Inbox : Config
+        @Serializable data class WeekArchive(val projectId: String, val projectName: String, val weekStart: String?, val cardId: String? = null) : Config
     }
 }

@@ -82,6 +82,8 @@ data class ProjectItem(
     val isSelected: Boolean,
     val color: ProjectColor = ProjectColor.Green,
     val isPinned: Boolean = false,
+    val progressDone: Int? = null,
+    val progressTotal: Int? = null,
 )
 
 @Immutable
