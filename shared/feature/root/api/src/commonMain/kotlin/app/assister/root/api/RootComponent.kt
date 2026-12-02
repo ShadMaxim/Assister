@@ -32,6 +32,7 @@ interface RootComponent {
     fun dismissQuickAdd()
 
     fun showArchive()
+    fun showSettings()
     fun showBoard()
     fun showMyWeek()
     fun showInbox()
@@ -39,6 +40,7 @@ interface RootComponent {
     fun showWeekArchive(projectId: String, projectName: String, weekStart: String? = null)
 
     sealed interface Child {
+        class Settings(val component: SettingsComponent) : Child
         class Board(val component: BoardComponent) : Child
         class Archive(val component: ArchiveComponent, val selectedProjectId: String? = null) : Child
         class WeekArchive(val component: WeekArchiveComponent) : Child

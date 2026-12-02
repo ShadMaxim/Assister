@@ -25,17 +25,17 @@ import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 
 @Composable
-internal fun DesktopMenuBarWindow(position: MenuBarClick, state: BoardUiState, onQuickAdd: () -> Unit, onVoice: () -> Unit, onOpen: () -> Unit, onQuit: () -> Unit, onDismiss: () -> Unit) {
+internal fun DesktopMenuBarWindow(position: MenuBarClick, state: BoardUiState, onQuickAdd: () -> Unit, onVoice: () -> Unit, onOpen: () -> Unit, onSettings: () -> Unit, onQuit: () -> Unit, onDismiss: () -> Unit) {
     val windowState = rememberWindowState(
         width = AssisterSizes.Desktop.menuBarWidth, height = AssisterSizes.Desktop.menuBarHeight,
         position = WindowPosition.Absolute(position.x.dp, position.y.dp),
     )
     Window(onCloseRequest = onDismiss, state = windowState, undecorated = true, transparent = true, alwaysOnTop = true, resizable = false) {
-        AssisterTheme(platform = AssisterPlatform.Desktop) { MenuContent(state, onQuickAdd, onVoice, onOpen, onQuit) }
+        AssisterTheme(platform = AssisterPlatform.Desktop) { MenuContent(state, onQuickAdd, onVoice, onOpen, onSettings, onQuit) }
     }
 }
 
-@Composable private fun MenuContent(state: BoardUiState, onQuickAdd: () -> Unit, onVoice: () -> Unit, onOpen: () -> Unit, onQuit: () -> Unit) {
+@Composable private fun MenuContent(state: BoardUiState, onQuickAdd: () -> Unit, onVoice: () -> Unit, onOpen: () -> Unit, onSettings: () -> Unit, onQuit: () -> Unit) {
     val colors = AssisterTheme.colors
     val type = AssisterTheme.typography
     val board = state as? BoardUiState.Content
@@ -59,7 +59,7 @@ internal fun DesktopMenuBarWindow(position: MenuBarClick, state: BoardUiState, o
         Spacer(Modifier.weight(1f))
         HorizontalDivider(color = colors.borderDefault)
         MenuItem("Открыть Assister", "⌘O", onOpen)
-        MenuItem("Настройки…", "⌘,", null)
+        MenuItem("Настройки…", "⌘,", onSettings)
         MenuItem("Завершить", "⌘Q", onQuit)
     }
 }

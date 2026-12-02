@@ -57,7 +57,7 @@ class RootNavigationTest {
             override fun returnCard() = Unit
         }
         var args: List<String?>? = null
-        val root = DefaultRootComponent(
+        val root = DefaultRootComponent(app.assister.root.api.SettingsComponent.Factory { error("not used") },
             BoardComponent.Factory { board },
             ArchiveComponent.Factory { archive },
             app.assister.root.api.WeekArchiveComponent.Factory { _, project, name, week, _ ->
@@ -90,7 +90,7 @@ class RootNavigationTest {
             override fun cancelDelete() = Unit
             override fun confirmDelete() = Unit
         }
-        val root = DefaultRootComponent(BoardComponent.Factory { board }, ArchiveComponent.Factory { archive },
+        val root = DefaultRootComponent(app.assister.root.api.SettingsComponent.Factory { error("not used") }, BoardComponent.Factory { board }, ArchiveComponent.Factory { archive },
             app.assister.root.api.WeekArchiveComponent.Factory { _, _, _, _, _ -> error("not used") },
             app.assister.week.api.MyWeekComponent.Factory { _, _ -> error("not used") },
             InboxComponent.Factory { inbox },
@@ -138,7 +138,7 @@ class RootNavigationTest {
             override fun cancelDelete() = Unit
             override fun confirmDelete() = Unit
         }
-        val root = DefaultRootComponent(BoardComponent.Factory { board }, ArchiveComponent.Factory { archive },
+        val root = DefaultRootComponent(app.assister.root.api.SettingsComponent.Factory { error("not used") }, BoardComponent.Factory { board }, ArchiveComponent.Factory { archive },
             app.assister.root.api.WeekArchiveComponent.Factory { _, _, _, _, _ -> error("not used") },
             app.assister.week.api.MyWeekComponent.Factory { _, onOpen -> open = onOpen; myWeek },
             InboxComponent.Factory { inbox },
@@ -179,7 +179,7 @@ class RootNavigationTest {
         }
         var open: ((SearchTarget) -> Unit)? = null
         var archiveArguments: List<String?>? = null
-        val root = DefaultRootComponent(
+        val root = DefaultRootComponent(app.assister.root.api.SettingsComponent.Factory { error("not used") },
             BoardComponent.Factory { board },
             ArchiveComponent.Factory { archive },
             app.assister.root.api.WeekArchiveComponent.Factory { _, project, name, week, card ->
@@ -237,7 +237,7 @@ class RootNavigationTest {
         }
         var textCallback: ((String) -> Unit)? = null
         var project: String? = null
-        val root = DefaultRootComponent(
+        val root = DefaultRootComponent(app.assister.root.api.SettingsComponent.Factory { error("not used") },
             BoardComponent.Factory { board }, ArchiveComponent.Factory { error("not used") },
             app.assister.root.api.WeekArchiveComponent.Factory { _, _, _, _, _ -> error("not used") },
             app.assister.week.api.MyWeekComponent.Factory { _, _ -> error("not used") },

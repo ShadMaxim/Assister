@@ -52,6 +52,8 @@ internal fun DesktopSidebar(
     inboxSelected: Boolean,
     inboxOpenCount: Int?,
     onShowInbox: () -> Unit,
+    settingsSelected: Boolean = false,
+    onShowSettings: () -> Unit = {},
 ) {
     val colors = AssisterTheme.colors
     val typography = AssisterTheme.typography
@@ -92,7 +94,7 @@ internal fun DesktopSidebar(
                     AssisterStateMessage("Не удалось загрузить проекты", onRetry = { onIntent(BoardIntent.RetryProjects) })
                 }
                 if (state is BoardUiState.Content) {
-                    val projectsActive = !archiveSelected && !myWeekSelected && !inboxSelected
+                    val projectsActive = !archiveSelected && !myWeekSelected && !inboxSelected && !settingsSelected
                     val pinned = state.projects.filter { it.isPinned }
                     val other = state.projects.filterNot { it.isPinned }
                     if (pinned.isNotEmpty()) {
@@ -117,7 +119,7 @@ internal fun DesktopSidebar(
                         .semantics { selected = archiveSelected }.clickable(onClick = onShowArchive)
                         .padding(horizontal = DesktopSidebarDimens.spacingS), contentAlignment = Alignment.CenterStart,
                 ) { Text("Архив проектов", style = if (archiveSelected) typography.bodyStrong else typography.body, color = colors.textPrimary) }
-                UnavailableNavigationItem("Настройки")
+                Box(Modifier.fillMaxWidth().height(DesktopSidebarDimens.navItem).background(if (settingsSelected) colors.surfaceSelected else colors.surfaceSidebar, AssisterTheme.shapes.item).semantics { selected = settingsSelected }.clickable(onClick = onShowSettings).padding(horizontal = DesktopSidebarDimens.spacingS), contentAlignment = Alignment.CenterStart) { Text("Настройки", style = if (settingsSelected) typography.bodyStrong else typography.body, color = colors.textPrimary) }
             }
         }
         Box(

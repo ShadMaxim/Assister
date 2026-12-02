@@ -19,8 +19,9 @@ import app.assister.domain.api.model.week.CloseWeekResult
 import app.assister.domain.api.model.week.PendingWeekSummary
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 
 /** Загружает сохранённый пояс аккаунта при запуске; если его нет, сохраняет пояс устройства. */
-fun interface LoadAccountTimeZoneUseCase {
-    suspend operator fun invoke(): app.assister.core.time.AccountTimeZoneSettings
+interface LoadAccountTimeZoneUseCase {
+    suspend operator fun invoke(initialZone: TimeZone = TimeZone.currentSystemDefault()): app.assister.core.time.AccountTimeZoneSettings
 }

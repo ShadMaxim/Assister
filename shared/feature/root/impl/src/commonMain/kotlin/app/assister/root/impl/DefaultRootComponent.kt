@@ -43,6 +43,7 @@ interface DefaultRootComponentFactory : RootComponent.Factory {
 
 @AssistedInject
 class DefaultRootComponent(
+    private val settingsFactory: app.assister.root.api.SettingsComponent.Factory,
     private val boardComponentFactory: BoardComponent.Factory,
     private val archiveComponentFactory: ArchiveComponent.Factory,
     private val weekArchiveFactory: WeekArchiveComponent.Factory,
@@ -111,6 +112,8 @@ class DefaultRootComponent(
         childFactory = ::child,
     )
 
+    override fun showSettings() { navigation.navigate { listOf(Config.Board, Config.Settings) } }
+
     override fun showArchive() { navigation.pushNew(Config.Archive()) }
 
     override fun showBoard() { navigation.navigate { listOf(Config.Board) } }
@@ -166,6 +169,7 @@ class DefaultRootComponent(
 
     private fun child(config: Config, componentContext: ComponentContext): Child =
         when (config) {
+            Config.Settings -> Child.Settings(settingsFactory(componentContext))
             Config.Board -> Child.Board(boardComponentFactory(componentContext))
             is Config.Archive -> Child.Archive(archiveComponentFactory(componentContext), config.selectedProjectId)
             Config.MyWeek -> Child.MyWeek(myWeekFactory(componentContext, ::openCard))
@@ -185,6 +189,7 @@ class DefaultRootComponent(
     )
 
     private sealed interface Config {
+        data object Settings : Config
         data object Board : Config
         data class Archive(val selectedProjectId: String? = null) : Config
         data object MyWeek : Config

@@ -4,6 +4,7 @@ import app.assister.core.coroutines.AppDispatchers
 import app.assister.domain.api.command.*
 import app.assister.domain.api.model.*
 import app.assister.domain.api.usecase.ObserveBoardUseCase
+import app.assister.domain.api.usecase.ObserveProjectsUseCase
 import app.assister.domain.api.usecase.UndoActionUseCase
 import app.assister.domain.impl.command.DefaultParseCommandUseCase
 import app.assister.domain.impl.command.DefaultHighlightCommandUseCase
@@ -47,6 +48,7 @@ class VoiceStoreTest {
         var permissions = SpeechPermissions(SpeechPermission.Granted, SpeechPermission.Granted)
         var requests = 0
         val starts = mutableListOf<SpeechMode>()
+        val contexts = mutableListOf<List<String>>()
         val speechState = MutableStateFlow<SpeechState>(SpeechState.Starting)
         var stopped = false
         var cancelled = false
@@ -57,6 +59,10 @@ class VoiceStoreTest {
         var confirmation: CommandCompletionResult = CommandCompletionResult.CandidateUnavailable
         override suspend fun capabilities(locale: String) = caps
         override suspend fun requestPermissions(): SpeechPermissions { requests++; return permissions }
+        override fun start(scope: CoroutineScope, locale: String, mode: SpeechMode, contextualStrings: List<String>): SpeechSession {
+            contexts += contextualStrings
+            return start(scope, locale, mode)
+        }
         override fun start(scope: CoroutineScope, locale: String, mode: SpeechMode): SpeechSession {
             starts += mode
             return object : SpeechSession {
@@ -291,7 +297,25 @@ class VoiceStoreTest {
         } finally { store.dispose(); isAssertOnMainThreadEnabled = old }
     }
 
-    private fun factory(dispatcher: kotlinx.coroutines.CoroutineDispatcher, fake: FakeSpeech): VoiceStoreFactory = VoiceStoreFactory(
+    @Test fun disabledContextNeverSendsProjectNamesAndEnabledSendsThem() = runTest {
+        val old = isAssertOnMainThreadEnabled; isAssertOnMainThreadEnabled = false
+        val fake = FakeSpeech()
+        val enabled = MutableStateFlow(false)
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        try {
+            var store = factory(dispatcher, fake, enabled).create()
+            runCurrent(); store.accept(VoiceIntent.Begin); runCurrent()
+            assertEquals(emptyList(), fake.contexts.single())
+            store.dispose()
+            enabled.value = true
+            store = factory(dispatcher, fake, enabled).create()
+            runCurrent(); store.accept(VoiceIntent.Begin); runCurrent()
+            assertEquals(listOf("Compose"), fake.contexts.last())
+            store.dispose()
+        } finally { isAssertOnMainThreadEnabled = old }
+    }
+
+    private fun factory(dispatcher: kotlinx.coroutines.CoroutineDispatcher, fake: FakeSpeech, context: MutableStateFlow<Boolean> = MutableStateFlow(true)): VoiceStoreFactory = VoiceStoreFactory(
         DefaultStoreFactory(), object : AppDispatchers {
             override val main = dispatcher
             override val mainImmediate = dispatcher
@@ -305,5 +329,7 @@ class VoiceStoreTest {
         { request -> fake.executions += request; fake.result },
         { id, _ -> fake.confirmed += id; fake.confirmation },
         object : UndoActionUseCase { override suspend fun invoke(id: Long): UndoResult { fake.undone += id; return UndoResult.Applied } },
+        { context },
+        object : ObserveProjectsUseCase { override fun invoke() = flowOf(listOf(Project(ProjectId("p"), "Compose"))) },
     )
 }

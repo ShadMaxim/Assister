@@ -12,6 +12,7 @@ import app.assister.domain.api.model.UndoResult
 import app.assister.domain.api.usecase.ObserveBoardUseCase
 import app.assister.domain.api.usecase.ObserveProjectsUseCase
 import app.assister.domain.api.usecase.UndoActionUseCase
+import app.assister.domain.api.usecase.ObserveSpeechContextEnabledUseCase
 import app.assister.root.api.*
 import com.arkivanov.mvikotlin.core.store.Reducer
 import com.arkivanov.mvikotlin.core.store.Store
@@ -62,8 +63,8 @@ class VoiceStoreFactory(
     private val execute: ExecuteCommandUseCase,
     private val confirmCompletion: ConfirmCommandCompletionUseCase,
     private val undoAction: UndoActionUseCase,
+    private val speechContextEnabled: ObserveSpeechContextEnabledUseCase,
     private val observeProjects: ObserveProjectsUseCase = EmptyObserveProjects,
-    private val speechContextPreferences: SpeechContextPreferences = InMemorySpeechContextPreferences(),
 ) {
     internal fun create(activeProjectId: ProjectId? = null, target: VoiceInputTarget = VoiceInputTarget.Command, initialText: String = ""): VoiceStore = object : VoiceStore,
         Store<VoiceIntent, VoiceStore.State, VoiceStore.Label> by storeFactory.create(
@@ -133,7 +134,7 @@ class VoiceStoreFactory(
                     if (!caps.localeSupported || !caps.available || mode == SpeechMode.OnDevice && !caps.onDeviceSupported) {
                         unavailable("Распознавание ru-RU сейчас недоступно. Можно ввести команду текстом."); return@launch
                     }
-                    val context = if (speechContextPreferences.enabled) contextStrings(activeProjectId) else emptyList()
+                    val context = if (speechContextEnabled().first()) contextStrings(activeProjectId) else emptyList()
                     val active = voice.start(scope, mode, context)
                     session = active
                     active.state.collect { value ->

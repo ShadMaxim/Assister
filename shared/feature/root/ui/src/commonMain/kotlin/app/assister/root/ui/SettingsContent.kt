@@ -1,0 +1,108 @@
+package app.assister.root.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import app.assister.core.ui.components.AssisterTextField
+import app.assister.core.ui.theme.AssisterSizes
+import app.assister.core.ui.theme.AssisterSpacing
+import app.assister.core.ui.theme.AssisterTheme
+import app.assister.root.api.SettingsComponent
+
+@Composable
+internal fun SettingsContent(component: SettingsComponent) {
+    val state by component.uiState.collectAsState()
+    var query by remember(state.zone, state.pending) { mutableStateOf(state.pending ?: state.zone) }
+    var choosing by remember { mutableStateOf(false) }
+    var voiceSelected by remember { mutableStateOf(false) }
+    val colors = AssisterTheme.colors
+    val type = AssisterTheme.typography
+    Row(Modifier.fillMaxSize().background(colors.bgBase)) {
+        Column(Modifier.width(AssisterSizes.Desktop.sidebar).fillMaxHeight().border(AssisterSizes.Stroke.hairline, colors.borderDefault).padding(AssisterSpacing.l)) {
+            Text("Настройки", style = type.bodyStrong, color = colors.textPrimary)
+            Spacer(Modifier.height(AssisterSpacing.l))
+            Text("Неделя и время", Modifier.fillMaxWidth().background(if (!voiceSelected) colors.surfaceSelected else colors.bgBase, AssisterTheme.shapes.item).clickable { voiceSelected = false }.padding(AssisterSpacing.s), color = colors.textPrimary, style = type.body)
+            Text("Голос", Modifier.fillMaxWidth().background(if (voiceSelected) colors.surfaceSelected else colors.bgBase, AssisterTheme.shapes.item).clickable { voiceSelected = true }.padding(AssisterSpacing.s), color = colors.textPrimary, style = type.body)
+        }
+        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(AssisterSpacing.xxl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.toast)) {
+            if (voiceSelected) {
+                Text("ГОЛОС", style = type.label, color = colors.textMuted)
+                Column(Modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.popover).border(AssisterSizes.Stroke.hairline, colors.borderDefault, AssisterTheme.shapes.popover)) {
+                    Row(Modifier.fillMaxWidth().padding(AssisterSpacing.xl), horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.toast), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) {
+                            Text("Распознавание · Apple Speech", style = type.bodyStrong, color = colors.textPrimary)
+                            Text(state.speechDetail, style = type.caption, color = colors.textMuted)
+                        }
+                        Text(state.speechStatus, style = type.meta, color = colors.textSecondary)
+                    }
+                    Spacer(Modifier.fillMaxWidth().height(AssisterSizes.Stroke.hairline).background(colors.borderDefault))
+                    Row(Modifier.fillMaxWidth().padding(AssisterSpacing.xl), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) {
+                            Text("Сочетание для голосовой команды", style = type.bodyStrong, color = colors.textPrimary)
+                            Text("Работает в активном окне Assister.", style = type.caption, color = colors.textMuted)
+                        }
+                        Text("⌥Space", style = type.meta, color = colors.textPrimary)
+                    }
+                    Spacer(Modifier.fillMaxWidth().height(AssisterSizes.Stroke.hairline).background(colors.borderDefault))
+                    Row(Modifier.fillMaxWidth().padding(AssisterSpacing.xl), horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.toast), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) {
+                            Text("Подсказывать распознавателю названия", style = type.bodyStrong, color = colors.textPrimary)
+                            Text("Проекты и карточки помогают узнавать названия.", style = type.caption, color = colors.textMuted)
+                        }
+                        val enabled = state.speechContextEnabled == true
+                        Box(Modifier.width(AssisterSizes.Desktop.projectSwitchWidth).height(AssisterSizes.Desktop.projectSwitchHeight).semantics { contentDescription = "Подсказывать распознавателю названия" }.toggleable(enabled, enabled = !state.busy && state.speechContextEnabled != null, role = Role.Switch, onValueChange = component::setSpeechContextEnabled).background(if (enabled) colors.accent else colors.controlOff, CircleShape).padding(AssisterSizes.Stroke.progress)) {
+                            Box(Modifier.size(AssisterSizes.Desktop.projectSwitchThumb).align(if (enabled) Alignment.CenterEnd else Alignment.CenterStart).background(colors.textSecondary, CircleShape))
+                        }
+                    }
+                }
+                state.speechError?.let { Text(it, color = colors.danger); Text("Обновить", Modifier.clickable { component.retry() }, color = colors.textPrimary) }
+            } else {
+            Text("НЕДЕЛЯ И ВРЕМЯ", style = type.label, color = colors.textMuted)
+            if (state.loading) Text("Загрузка настроек…", color = colors.textMuted)
+            if (!state.loading) {
+                Column(Modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.popover).border(AssisterSizes.Stroke.hairline, colors.borderDefault, AssisterTheme.shapes.popover)) {
+                    Row(Modifier.fillMaxWidth().padding(AssisterSpacing.xl), horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.toast), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) {
+                            Text("Часовой пояс аккаунта", style = type.bodyStrong, color = colors.textPrimary)
+                            Text("Текущий пояс: ${state.zone}. Граница недели: ${state.boundary}.", style = type.caption, color = colors.textMuted)
+                            Text(state.pending?.let { "Пояс $it применяется с недели ${state.appliesFrom}." } ?: "Изменение применяется со следующей недели.", style = type.caption, color = colors.textMuted)
+                        }
+                        AssisterTextField(value = query, onValueChange = { query = it; choosing = true }, readOnly = state.busy, placeholder = "Часовой пояс", onSubmit = { if (query in state.zones) { choosing = false; component.setZone(query) } }, modifier = Modifier.width(AssisterSizes.Desktop.sidebar).onFocusChanged { if (it.isFocused) choosing = true })
+                    }
+                    if (choosing) {
+                        Column(Modifier.fillMaxWidth().heightIn(max = AssisterSizes.Desktop.sidebar).verticalScroll(rememberScrollState()).background(colors.surfaceSidebar)) {
+                            state.zones.filter { it.contains(query, ignoreCase = true) }.take(100).forEach { zone ->
+                                Text(zone, Modifier.fillMaxWidth().clickable { query = zone; choosing = false; component.setZone(zone) }.padding(AssisterSpacing.s), color = colors.textPrimary)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.fillMaxWidth().height(AssisterSizes.Stroke.hairline).background(colors.borderDefault))
+                    Row(Modifier.fillMaxWidth().padding(AssisterSpacing.xl), horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.toast), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) {
+                            Text("Скрывать выполненные на доске", color = colors.textPrimary, style = type.bodyStrong)
+                            Text("Они остаются в колонке до закрытия недели.", color = colors.textMuted, style = type.caption)
+                        }
+                        Box(Modifier.width(AssisterSizes.Desktop.projectSwitchWidth).height(AssisterSizes.Desktop.projectSwitchHeight).semantics { contentDescription = "Скрывать выполненные на доске" }.toggleable(state.hideCompleted, enabled = !state.busy, role = Role.Switch, onValueChange = component::setHideCompleted).background(if (state.hideCompleted) colors.accent else colors.controlOff, CircleShape).padding(AssisterSizes.Stroke.progress)) {
+                            Box(Modifier.size(AssisterSizes.Desktop.projectSwitchThumb).align(if (state.hideCompleted) Alignment.CenterEnd else Alignment.CenterStart).background(colors.textSecondary, CircleShape))
+                        }
+                    }
+                }
+            }
+            state.error?.let { Text(it, color = colors.textPrimary); Text("Обновить", Modifier.clickable { component.retry() }, color = colors.textPrimary) }
+            }
+        }
+    }
+}

@@ -12,16 +12,6 @@ interface SpeechRecognizer {
     fun start(scope: CoroutineScope, locale: String, mode: SpeechMode, contextualStrings: List<String>): SpeechSession = start(scope, locale, mode)
 }
 
-interface SpeechContextPreferences {
-    var enabled: Boolean
-}
-
-@dev.zacsweers.metro.Inject
-@dev.zacsweers.metro.ContributesBinding(dev.zacsweers.metro.AppScope::class)
-class InMemorySpeechContextPreferences : SpeechContextPreferences {
-    override var enabled: Boolean = true
-}
-
 enum class SpeechMode { OnDevice, NetworkAllowed }
 
 data class SpeechCapabilities(

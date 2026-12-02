@@ -30,6 +30,9 @@ object AssisterSizes {
         val projectSwitchThumb = 18.dp
         val sidebar = 208.dp
         val cardPanel = 360.dp
+        val welcomeWidth = 960.dp
+        val welcomeHeight = 640.dp
+        val welcomeSidebar = 380.dp
         val column = 236.dp
         val commandBar = 44.dp
         val quickAddWidth = 680.dp

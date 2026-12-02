@@ -22,6 +22,8 @@ object DesktopDataDirectory {
 
     /** Файл базы Room. База прототипа `assister.db` лежит рядом и не изменяется. */
     fun databaseFile(): Path = path().resolve("assister-room.db")
+
+    fun prototypeFile(): Path = path().resolve("assister.db")
 }
 
 @BindingContainer

@@ -19,8 +19,8 @@ class DefaultLoadAccountTimeZoneUseCase(
     private val repository: BoardRepository,
     private val provider: StoredAccountTimeZoneProvider,
 ) : LoadAccountTimeZoneUseCase {
-    override suspend fun invoke(): AccountTimeZoneSettings =
-        repository.initAccountTimeZone(AccountTimeZoneSettings(TimeZone.currentSystemDefault())).also(provider::update)
+    override suspend fun invoke(initialZone: TimeZone): AccountTimeZoneSettings =
+        repository.initAccountTimeZone(AccountTimeZoneSettings(initialZone)).also(provider::update)
 }
 
 @ContributesBinding(AppScope::class)

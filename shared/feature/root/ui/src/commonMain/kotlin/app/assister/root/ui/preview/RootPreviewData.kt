@@ -125,6 +125,7 @@ internal fun previewRootComponent(state: BoardUiState) = object : RootComponent 
     override fun dismissQuickAdd() = Unit
     override fun showSearch() = Unit
     override fun dismissSearch() = Unit
+    override fun showSettings() = Unit
     override fun showArchive() = Unit
     override fun showBoard() = Unit
     override fun showMyWeek() = Unit

@@ -25,16 +25,28 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.MutableStateFlow
 
-fun main() = startApplication()
+fun main() {
+    System.getProperty("assister.loginItemCommand")?.let { command ->
+        val service = MacLoginItemService()
+        val state = when (command) {
+            "status" -> service.status()
+            "enable" -> service.setEnabled(true)
+            "disable" -> service.setEnabled(false)
+            else -> LoginItemState.Failed("Неизвестная команда автозапуска: $command")
+        }
+        println(state)
+        return
+    }
+    startApplication()
+}
 
 internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {}) {
+    val firstLaunch = DesktopFirstLaunchState()
+    val showWelcome = firstLaunch.shouldShowWelcome()
+    firstLaunch.adoptExistingProfileIfNeeded()
     val graph = createGraph<DesktopAppGraph>()
-    importPrototypeData(graph)
-    rebuildSearchIndex(graph)
-    loadAccountTimeZone(graph)
-    catchUpWeeks(graph)
     val weekMonitor = DesktopWeekMonitor(graph.clock, graph.getCurrentWeek, graph.catchUpWeeks, graph.dispatchers.io)
-    onMonitorReady(weekMonitor)
+    if (!showWelcome) initializeProfile(graph, weekMonitor, onMonitorReady)
     val lifecycle = LifecycleRegistry()
     val root = runOnUiThread {
         graph.rootComponentFactory(DefaultComponentContext(lifecycle = lifecycle))
@@ -43,6 +55,9 @@ internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {})
     val quickAddFocusRequest = MutableStateFlow(0)
     val menuBarClick = MutableStateFlow<MenuBarClick?>(null)
     val mainWindowVisible = MutableStateFlow(true)
+    val onboardingComplete = MutableStateFlow(!showWelcome)
+    val onboardingBusy = MutableStateFlow(false)
+    val onboardingError = MutableStateFlow<String?>(null)
     val preferences: DesktopAppPreferences = MacDesktopAppPreferences()
     val globalHotKey = MacGlobalHotKey(onQuickAdd = { processId ->
         previousApplicationId = processId
@@ -52,7 +67,36 @@ internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {})
     Runtime.getRuntime().addShutdownHook(Thread(globalHotKey::close, "assister-hotkey-shutdown"))
 
     application {
-        LaunchedEffect(weekMonitor) { weekMonitor.run() }
+        val onboardingDone by onboardingComplete.collectAsState()
+        val isOnboardingBusy by onboardingBusy.collectAsState()
+        val currentOnboardingError by onboardingError.collectAsState()
+        LaunchedEffect(onboardingDone, weekMonitor) { if (onboardingDone) weekMonitor.run() }
+        if (!onboardingDone) {
+            Window(
+                onCloseRequest = ::exitApplication,
+                title = "Assister",
+                state = rememberWindowState(
+                    width = app.assister.core.ui.theme.AssisterSizes.Desktop.welcomeWidth,
+                    height = app.assister.core.ui.theme.AssisterSizes.Desktop.welcomeHeight,
+                ),
+            ) {
+                AssisterTheme(platform = AssisterPlatform.Desktop) {
+                    WelcomeScreen(
+                        onContinue = { zone ->
+                            onboardingBusy.value = true
+                            onboardingError.value = null
+                            kotlinx.coroutines.CoroutineScope(graph.dispatchers.io).launch {
+                                runCatching { loadAccountTimeZone(graph, zone); initializeProfile(graph, weekMonitor, onMonitorReady, initializeTimeZone = false) }
+                                    .onSuccess { firstLaunch.complete(); onboardingComplete.value = true }
+                                    .onFailure { onboardingError.value = "Не удалось сохранить профиль: ${it.message ?: "неизвестная ошибка"}" }
+                                onboardingBusy.value = false
+                            }
+                        }, error = currentOnboardingError, busy = isOnboardingBusy,
+                    )
+                }
+            }
+            return@application
+        }
         val windowState = rememberWindowState(width = 1280.dp, height = 800.dp)
         val windowVisible by mainWindowVisible.collectAsState()
         LifecycleController(lifecycleRegistry = lifecycle, windowState = windowState)
@@ -97,6 +141,7 @@ internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {})
                 onQuickAdd = { menuBarClick.value = null; root.showQuickAdd(null) },
                 onVoice = { menuBarClick.value = null; mainWindowVisible.value = true; windowState.isMinimized = false; root.showVoice(null) },
                 onOpen = { menuBarClick.value = null; mainWindowVisible.value = true; windowState.isMinimized = false },
+                onSettings = { menuBarClick.value = null; mainWindowVisible.value = true; windowState.isMinimized = false; root.showSettings() },
                 onQuit = ::exitApplication,
                 onDismiss = { menuBarClick.value = null },
             )
@@ -133,13 +178,21 @@ private fun rebuildSearchIndex(graph: DesktopAppGraph) {
  * Загружает пояс аккаунта до расчёта недель; при первом запуске сохраняет пояс устройства.
  * При ошибке до следующего запуска действует пояс системы.
  */
-private fun loadAccountTimeZone(graph: DesktopAppGraph) {
-    runCatching { runBlocking { graph.loadAccountTimeZone() } }
+private fun loadAccountTimeZone(graph: DesktopAppGraph, initialZone: kotlinx.datetime.TimeZone = kotlinx.datetime.TimeZone.currentSystemDefault()) {
+    runCatching { runBlocking { graph.loadAccountTimeZone(initialZone) } }
         .onSuccess { settings -> println("Пояс аккаунта: ${settings.current}" + (settings.pending?.let { " → $it с ${settings.pendingFrom}" } ?: "")) }
         .onFailure { error ->
             System.err.println("Не удалось загрузить пояс аккаунта, используется пояс системы")
             error.printStackTrace()
         }
+}
+
+private fun initializeProfile(graph: DesktopAppGraph, weekMonitor: DesktopWeekMonitor, onMonitorReady: (DesktopWeekMonitor) -> Unit, initializeTimeZone: Boolean = true) {
+    importPrototypeData(graph)
+    rebuildSearchIndex(graph)
+    if (initializeTimeZone) loadAccountTimeZone(graph)
+    catchUpWeeks(graph)
+    onMonitorReady(weekMonitor)
 }
 
 /**

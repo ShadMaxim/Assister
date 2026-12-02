@@ -70,9 +70,12 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
         inboxSelected = inboxSelected,
         inboxOpenCount = inboxOpenCount,
         onShowInbox = component::showInbox,
+        settingsSelected = stack.active.instance is RootComponent.Child.Settings,
+        onShowSettings = component::showSettings,
     ) {
         Children(stack = stack, modifier = Modifier.fillMaxSize()) { child ->
             when (val instance = child.instance) {
+                is RootComponent.Child.Settings -> SettingsContent(instance.component)
                 is RootComponent.Child.Board -> Column(Modifier.fillMaxSize()) {
                     if (selectedProject != null) {
                         Text("Архив недели", Modifier.clickable { component.showWeekArchive(selectedProject.id, selectedProject.name) }

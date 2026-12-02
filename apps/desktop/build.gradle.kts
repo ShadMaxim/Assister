@@ -51,6 +51,7 @@ compose.desktop {
     application {
         from(kotlin.targets["desktop"])
         mainClass = "app.assister.desktop.MainKt"
+        jvmArgs += "--enable-native-access=ALL-UNNAMED"
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg)
@@ -110,4 +111,43 @@ val compileHotKeyHelper = tasks.register<Exec>("compileHotKeyHelper") {
 tasks.named<ProcessResources>("desktopProcessResources") {
     dependsOn(compileHotKeyHelper)
     from(hotKeyHelperDirectory) { into("assister/hotkey") }
+}
+
+val loginItemBridgeDirectory = layout.buildDirectory.dir("generated/login-item-bridge")
+val loginItemBridge = loginItemBridgeDirectory.map { it.file("liblogin-item-bridge.dylib") }
+val compileLoginItemBridge = tasks.register<Exec>("compileLoginItemBridge") {
+    val source = layout.projectDirectory.file("src/macosMain/objectivec/LoginItemBridge.m")
+    inputs.file(source)
+    outputs.file(loginItemBridge)
+    onlyIf { System.getProperty("os.name").startsWith("Mac") }
+    doFirst { loginItemBridge.get().asFile.parentFile.mkdirs() }
+    commandLine(
+        "clang", "-dynamiclib", source.asFile.absolutePath,
+        "-framework", "Foundation", "-framework", "ServiceManagement",
+        "-I${System.getProperty("java.home")}/include",
+        "-I${System.getProperty("java.home")}/include/darwin",
+        "-o", loginItemBridge.get().asFile.absolutePath,
+    )
+}
+
+/** JNI-библиотека выполняется в процессе главного приложения, поэтому SMAppService видит его bundle. */
+val installLoginItemBridge = tasks.register<Copy>("installLoginItemBridge") {
+    dependsOn(compileLoginItemBridge)
+    from(loginItemBridge)
+    into(layout.buildDirectory.dir("compose/binaries/main/app/Assister.app/Contents/MacOS"))
+}
+
+val signLoginItemBridge = tasks.register<Exec>("signLoginItemBridge") {
+    dependsOn(installLoginItemBridge)
+    onlyIf { System.getProperty("os.name").startsWith("Mac") }
+    val app = layout.buildDirectory.dir("compose/binaries/main/app/Assister.app")
+    commandLine("codesign", "--force", "--sign", "-", app.get().asFile.absolutePath)
+}
+
+tasks.matching { it.name == "createDistributable" }.configureEach {
+    finalizedBy(signLoginItemBridge)
+}
+
+tasks.matching { it.name in setOf("packageDmg", "packageDistributionForCurrentOS") }.configureEach {
+    dependsOn("createDistributable")
 }

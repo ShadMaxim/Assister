@@ -96,6 +96,7 @@ class DesktopShellRenderTest {
             }
             override fun showInboxArchive() = Unit
             override fun showBoard() { stack.value = ChildStack(active = boardChild) }
+            override fun showSettings() = Unit
             override fun showArchive() = Unit
             override fun showMyWeek() = Unit
             override fun showWeekArchive(projectId: String, projectName: String, weekStart: String?) = Unit
@@ -140,6 +141,21 @@ class DesktopShellRenderTest {
         } finally {
             scene.close()
         }
+    }
+
+    @Test
+    fun commandCommaOpensSettings() {
+        var opened = 0
+        val scene = ImageComposeScene(width = 1000, height = 700, density = Density(1f)) {
+            AssisterTheme(platform = AssisterPlatform.Desktop) {
+                DesktopShell(BoardUiState.Loading, {}, Modifier.fillMaxSize(), onShowSettings = { opened++ }) { }
+            }
+        }
+        try {
+            scene.render()
+            assertTrue(scene.sendKeyEvent(KeyEvent(Key.Comma, KeyEventType.KeyDown, isMetaPressed = true)))
+            assertEquals(1, opened)
+        } finally { scene.close() }
     }
 
     @Test

@@ -16,6 +16,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.assister.board.api.BoardIntent
@@ -53,6 +59,8 @@ internal fun DesktopShell(
     inboxSelected: Boolean = false,
     inboxOpenCount: Int? = null,
     onShowInbox: () -> Unit = {},
+    settingsSelected: Boolean = false,
+    onShowSettings: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val colors = AssisterTheme.colors
@@ -60,16 +68,17 @@ internal fun DesktopShell(
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     Column(modifier.background(colors.bgBase).onPreviewKeyEvent { event ->
         val contentState = state as? BoardUiState.Content
-        if (contentState?.projectDialogOpen == true) false
+        if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && event.isMetaPressed && event.key == androidx.compose.ui.input.key.Key.Comma && !event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed) { onShowSettings(); true }
+        else if (contentState?.projectDialogOpen == true) false
         else myWeekShortcut(event, onMyWeekIntent) || weekArchiveShortcut(event, onMoveWeek, onMoveArchiveCard, onReturnArchiveCard) || commandShortcut(event, onSearch, onVoice, onQuickAdd) || (contentState != null && projectShortcut(event, contentState, onIntent))
     }.focusRequester(focusRequester).focusable()) {
         Row(Modifier.weight(1f).fillMaxWidth()) {
             DesktopSidebar(
                 state, onIntent, archiveSelected, onShowArchive, myWeekSelected, onShowMyWeek,
-                inboxSelected, inboxOpenCount, onShowInbox,
+                inboxSelected, inboxOpenCount, onShowInbox, settingsSelected, onShowSettings,
             )
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                if (!inboxSelected) {
+                if (!inboxSelected && !settingsSelected) {
                     val projectName = (state as? BoardUiState.Content)?.projects?.firstOrNull { it.isSelected }?.name
                     val hint = if (projectName != null && !archiveSelected) {
                         "Найти или скомандовать: «добавь … в проект $projectName на следующую неделю»"
