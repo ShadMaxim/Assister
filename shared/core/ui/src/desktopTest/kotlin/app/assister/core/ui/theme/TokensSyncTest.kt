@@ -163,6 +163,8 @@ class TokensSyncTest {
             "desktop.searchToggle" to AssisterSizes.Desktop.searchToggle,
             "desktop.searchIcon" to AssisterSizes.Desktop.searchIcon,
             "desktop.statusBar" to AssisterSizes.Desktop.statusBar,
+            "desktop.menuBarWidth" to AssisterSizes.Desktop.menuBarWidth,
+            "desktop.menuBarHeight" to AssisterSizes.Desktop.menuBarHeight,
             "desktop.navItem" to AssisterSizes.Desktop.navItem,
             "desktop.inboxRow" to AssisterSizes.Desktop.inboxRow,
             "desktop.inboxChoice" to AssisterSizes.Desktop.inboxChoice,

@@ -3,6 +3,8 @@ package app.assister.desktop
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -11,13 +13,17 @@ import androidx.compose.ui.window.rememberWindowState
 import app.assister.core.ui.theme.AssisterPlatform
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.root.ui.RootContent
+import app.assister.root.ui.QuickAddWindow
+import app.assister.board.api.BoardUiState
 import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.decompose.extensions.compose.lifecycle.LifecycleController
+import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import dev.zacsweers.metro.createGraph
 import javax.swing.SwingUtilities
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.MutableStateFlow
 
 fun main() = startApplication()
 
@@ -33,12 +39,38 @@ internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {})
     val root = runOnUiThread {
         graph.rootComponentFactory(DefaultComponentContext(lifecycle = lifecycle))
     }
+    var previousApplicationId: Int? = null
+    val quickAddFocusRequest = MutableStateFlow(0)
+    val menuBarClick = MutableStateFlow<MenuBarClick?>(null)
+    val mainWindowVisible = MutableStateFlow(true)
+    val preferences: DesktopAppPreferences = MacDesktopAppPreferences()
+    val globalHotKey = MacGlobalHotKey(onQuickAdd = { processId ->
+        previousApplicationId = processId
+        quickAddFocusRequest.value += 1
+        root.showQuickAdd(activeProjectId = null)
+    }, onMenuBarClick = { click -> menuBarClick.value = click })
+    Runtime.getRuntime().addShutdownHook(Thread(globalHotKey::close, "assister-hotkey-shutdown"))
 
     application {
         LaunchedEffect(weekMonitor) { weekMonitor.run() }
         val windowState = rememberWindowState(width = 1280.dp, height = 800.dp)
+        val windowVisible by mainWindowVisible.collectAsState()
         LifecycleController(lifecycleRegistry = lifecycle, windowState = windowState)
-        Window(onCloseRequest = ::exitApplication, state = windowState, title = "Assister") {
+        DisposableEffect(globalHotKey) {
+            globalHotKey.start()
+            onDispose(globalHotKey::close)
+        }
+        Window(
+            visible = windowVisible,
+            onCloseRequest = {
+                when (mainWindowCloseAction(preferences.backgroundModeEnabled())) {
+                    MainWindowCloseAction.Hide -> mainWindowVisible.value = false
+                    MainWindowCloseAction.Exit -> exitApplication()
+                }
+            },
+            state = windowState,
+            title = "Assister",
+        ) {
             DisposableEffect(window, weekMonitor) {
                 val stopListening = listenForWeekRefresh(window, weekMonitor::requestRefresh)
                 onDispose(stopListening)
@@ -46,6 +78,28 @@ internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {})
             AssisterTheme(platform = AssisterPlatform.Desktop) {
                 RootContent(component = root, modifier = Modifier.fillMaxSize())
             }
+        }
+        val quickAdd by root.quickAdd.subscribeAsState()
+        val focusRequest by quickAddFocusRequest.collectAsState()
+        val menuClick by menuBarClick.collectAsState()
+        val stack by root.stack.subscribeAsState()
+        val board = (stack.items.first { it.instance is app.assister.root.api.RootComponent.Child.Board }.instance as app.assister.root.api.RootComponent.Child.Board).component
+        val boardState by board.uiState.collectAsState()
+        quickAdd.child?.instance?.let { component ->
+            QuickAddWindow(component, focusRequest, root::dismissQuickAdd) {
+                globalHotKey.restoreFocus(previousApplicationId)
+                previousApplicationId = null
+            }
+        }
+        menuClick?.let { click ->
+            DesktopMenuBarWindow(
+                click, boardState,
+                onQuickAdd = { menuBarClick.value = null; root.showQuickAdd(null) },
+                onVoice = { menuBarClick.value = null; mainWindowVisible.value = true; windowState.isMinimized = false; root.showVoice(null) },
+                onOpen = { menuBarClick.value = null; mainWindowVisible.value = true; windowState.isMinimized = false },
+                onQuit = ::exitApplication,
+                onDismiss = { menuBarClick.value = null },
+            )
         }
     }
 }

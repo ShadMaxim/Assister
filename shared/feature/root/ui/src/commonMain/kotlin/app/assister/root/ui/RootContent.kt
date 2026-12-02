@@ -100,7 +100,6 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
             component.quickAdd.value.child?.instance?.onIntent(app.assister.quickadd.api.QuickAddIntent.EditText(text))
         }
     }
-    quickAdd.child?.instance?.let { QuickAddDialog(it, component::dismissQuickAdd) }
     voice.child?.instance?.let { VoiceDialog(it) }
 }
 

@@ -51,6 +51,8 @@ object AssisterSizes {
         val searchToggle = 26.dp
         val searchIcon = 18.dp
         val statusBar = 30.dp
+        val menuBarWidth = 320.dp
+        val menuBarHeight = 480.dp
         val navItem = 28.dp
         val inboxRow = 52.dp
         val inboxChoice = 32.dp

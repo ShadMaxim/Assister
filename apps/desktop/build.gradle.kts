@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.gradle.language.jvm.tasks.ProcessResources
 
 plugins {
     alias(libs.plugins.assister.kmp.compose)
@@ -40,6 +41,7 @@ kotlin {
                 implementation(project(":shared:feature:week:ui"))
                 implementation(project(":shared:feature:inbox:impl"))
                 implementation(project(":shared:feature:quickadd:impl"))
+                implementation(project(":shared:feature:quickadd:ui"))
             }
         }
     }
@@ -80,4 +82,32 @@ tasks.register<JavaExec>("runWeekDebug") {
     )
     mainClass.set("app.assister.desktop.WeekDebugMainKt")
     providers.gradleProperty("profile").orNull?.let { systemProperty("assister.debugProfile", file(it).absolutePath) }
+}
+
+tasks.register<JavaExec>("runDesktopDebug") {
+    group = "application"
+    description = "Запускает desktop-приложение с изолированным профилем: -Pprofile=<папка>"
+    dependsOn("desktopTestClasses")
+    classpath = files(
+        kotlin.targets.getByName("desktop").compilations.getByName("test").output.allOutputs,
+        kotlin.targets.getByName("desktop").compilations.getByName("test").runtimeDependencyFiles,
+    )
+    mainClass.set("app.assister.desktop.MainKt")
+    providers.gradleProperty("profile").orNull?.let { systemProperty("user.home", file(it).absolutePath) }
+}
+
+val hotKeyHelperDirectory = layout.buildDirectory.dir("generated/hotkey-helper")
+val hotKeyHelper = hotKeyHelperDirectory.map { it.file("hotkey-helper") }
+val compileHotKeyHelper = tasks.register<Exec>("compileHotKeyHelper") {
+    val source = layout.projectDirectory.file("src/macosMain/swift/HotKeyHelper.swift")
+    inputs.file(source)
+    outputs.file(hotKeyHelper)
+    onlyIf { System.getProperty("os.name").startsWith("Mac") }
+    doFirst { hotKeyHelper.get().asFile.parentFile.mkdirs() }
+    commandLine("swiftc", source.asFile.absolutePath, "-o", hotKeyHelper.get().asFile.absolutePath)
+}
+
+tasks.named<ProcessResources>("desktopProcessResources") {
+    dependsOn(compileHotKeyHelper)
+    from(hotKeyHelperDirectory) { into("assister/hotkey") }
 }
