@@ -160,6 +160,11 @@ class RootNavigationTest {
         requireNotNull(open)("p2", "c7")
         assertSame(board, assertIs<RootComponent.Child.Board>(root.stack.value.active.instance).component)
         kotlin.test.assertEquals(listOf<BoardIntent>(BoardIntent.OpenProjectCard("p2", "c7")), intents)
+        root.showMyWeek()
+        root.openAndroidWeekCard("p3", "c8")
+        assertEquals("p3", assertIs<RootComponent.Child.AndroidBoard>(root.stack.value.active.instance).projectId)
+        assertSame(myWeek, assertIs<RootComponent.Child.MyWeek>(root.stack.value.backStack.last().instance).component)
+        assertEquals(BoardIntent.OpenProjectCard("p3", "c8"), intents.last())
     }
 
     @Test fun searchRoutesToTheMatchingScreenAndDismissesTheDialog() {

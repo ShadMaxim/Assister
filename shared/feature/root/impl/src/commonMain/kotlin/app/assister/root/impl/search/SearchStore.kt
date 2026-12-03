@@ -119,6 +119,7 @@ class SearchStoreFactory(
                     dispatch(Message.Selected((current.selectedIndex + intent.offset).coerceIn(hits.indices)))
                 }
                 SearchIntent.OpenSelection -> current.selected?.let { publish(it.target) }
+                is SearchIntent.SelectItem -> hits.indexOfFirst { it.key == intent.id }.takeIf { it >= 0 }?.let { dispatch(Message.Selected(it)) }
                 is SearchIntent.OpenItem -> hits.firstOrNull { it.key == intent.id }?.let { publish(it.target) }
                 is SearchIntent.RunCommand -> current.selected?.takeIf { it.key == intent.id }?.let { runCommand(it, intent.command) }
                 is SearchIntent.Undo -> if (!current.loading && current.undo?.id == intent.id) undo(intent.id)

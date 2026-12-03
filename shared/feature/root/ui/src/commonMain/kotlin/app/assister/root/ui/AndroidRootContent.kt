@@ -31,11 +31,11 @@ import app.assister.board.ui.ArchiveContent
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
-import app.assister.inbox.ui.InboxContent
-import app.assister.quickadd.ui.QuickAddScreen
+import app.assister.inbox.ui.AndroidInboxContent
+import app.assister.quickadd.ui.AndroidQuickAddDialog
 import app.assister.root.api.RootComponent
 import app.assister.root.api.VoiceStage
-import app.assister.week.ui.MyWeekContent
+import app.assister.week.ui.AndroidMyWeekContent
 import com.arkivanov.decompose.extensions.compose.stack.Children
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 
@@ -45,6 +45,7 @@ fun AndroidRootContent(component: RootComponent, modifier: Modifier = Modifier) 
     val stack by component.stack.subscribeAsState()
     val voice by component.voice.subscribeAsState()
     val search by component.search.subscribeAsState()
+    val searchState = search.child?.instance?.uiState?.collectAsState()?.value
     val boardStates = rememberSaveableStateHolder()
     val quickAdd by component.quickAdd.subscribeAsState()
     val inbox by component.inbox.uiState.collectAsState()
@@ -59,14 +60,14 @@ fun AndroidRootContent(component: RootComponent, modifier: Modifier = Modifier) 
     val projectId = (boardState as? BoardUiState.Content)?.projects?.firstOrNull { it.isSelected }?.id
     Column(modifier.background(AssisterTheme.colors.bgBase)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-                Children(stack, Modifier.fillMaxSize()) { child ->
+                if (search.child == null) Children(stack, Modifier.fillMaxSize()) { child ->
                     when (val instance = child.instance) {
                         RootComponent.Child.Projects -> AndroidProjectsScreen(boardState, archiveState?.projects?.size, board::onIntent, component::showAndroidProject, component::showArchive, component::showSettings)
                         is RootComponent.Child.AndroidBoard -> boardStates.SaveableStateProvider(instance.projectId) {
                             AndroidBoardContent(board, component::showProjects, component::showSearch, { component.showQuickAdd(instance.projectId) }, Modifier.fillMaxSize())
                         }
-                        is RootComponent.Child.MyWeek -> MyWeekContent(instance.component, Modifier.fillMaxSize())
-                        is RootComponent.Child.Inbox -> InboxContent(instance.component, Modifier.fillMaxSize())
+                        is RootComponent.Child.MyWeek -> AndroidMyWeekContent(instance.component, component::openAndroidWeekCard, Modifier.fillMaxSize())
+                        is RootComponent.Child.Inbox -> AndroidInboxContent(instance.component, component::showInboxArchive, Modifier.fillMaxSize())
                         is RootComponent.Child.Archive -> ArchiveContent(instance.component, component::showProjects, Modifier.fillMaxSize(), instance.selectedProjectId)
                         is RootComponent.Child.WeekArchive -> WeekArchiveContent(instance.component, component::showBoard, Modifier.fillMaxSize())
                         is RootComponent.Child.Settings -> SettingsContent(instance.component)
@@ -79,9 +80,16 @@ fun AndroidRootContent(component: RootComponent, modifier: Modifier = Modifier) 
                         }
                     }
                 }
+            search.child?.instance?.let { searchComponent ->
+                AndroidSearchContent(searchComponent, component::dismissSearch, { text ->
+                    component.dismissSearch()
+                    component.showQuickAdd(projectId)
+                    component.quickAdd.value.child?.instance?.onIntent(app.assister.quickadd.api.QuickAddIntent.EditText(text))
+                }, Modifier.fillMaxSize())
+            }
         }
-        if ((boardState as? BoardUiState.Content)?.selectedCard == null || (active !is RootComponent.Child.AndroidBoard && active !is RootComponent.Child.Board)) DroidNav(
-            selected = when (active) {
+        if (search.child != null || (boardState as? BoardUiState.Content)?.selectedCard == null || (active !is RootComponent.Child.AndroidBoard && active !is RootComponent.Child.Board)) DroidNav(
+            selected = if (search.child != null) null else when (active) {
                 is RootComponent.Child.MyWeek -> DroidTab.Week
                 is RootComponent.Child.Board, RootComponent.Child.Projects, is RootComponent.Child.AndroidBoard -> DroidTab.Projects
                 is RootComponent.Child.Inbox -> DroidTab.Inbox
@@ -90,29 +98,31 @@ fun AndroidRootContent(component: RootComponent, modifier: Modifier = Modifier) 
             },
             count = inbox.openCount ?: 0,
             recording = recording,
-            onTab = { tab -> when (tab) {
-                DroidTab.Week -> component.showMyWeek()
-                DroidTab.Projects -> component.showProjects()
-                DroidTab.Inbox -> component.showInbox()
-                DroidTab.Archive -> if (active !is RootComponent.Child.Archive) component.showArchive()
-            } },
-            onVoice = { component.showVoice(projectId) },
+            onTab = { tab ->
+                if (searchState?.saving != true) {
+                    if (search.child != null) component.dismissSearch()
+                    when (tab) {
+                        DroidTab.Week -> component.showMyWeek()
+                        DroidTab.Projects -> component.showProjects()
+                        DroidTab.Inbox -> component.showInbox()
+                        DroidTab.Archive -> if (active !is RootComponent.Child.Archive) component.showArchive()
+                    }
+                }
+            },
+            onVoice = {
+                if (searchState?.saving != true) {
+                    if (search.child != null) component.dismissSearch()
+                    component.showVoice(projectId)
+                }
+            },
         )
     }
     if ((active is RootComponent.Child.Projects || active is RootComponent.Child.Board && projectId == null) && boardState is BoardUiState.Content && (boardState as BoardUiState.Content).projectDialogOpen) {
         NewProjectDialog(boardState as BoardUiState.Content, board::onIntent)
     }
-    search.child?.instance?.let { searchComponent ->
-        SearchDialog(searchComponent, component::dismissSearch) { text ->
-            component.dismissSearch()
-            component.showQuickAdd(projectId)
-            component.quickAdd.value.child?.instance?.onIntent(app.assister.quickadd.api.QuickAddIntent.EditText(text))
-        }
-    }
     voice.child?.instance?.let { VoiceDialog(it) }
     quickAdd.child?.instance?.let { quick ->
-        val state by quick.uiState.collectAsState()
-        Dialog(onDismissRequest = component::dismissQuickAdd) { QuickAddScreen(state, quick::onIntent) }
+        AndroidQuickAddDialog(quick)
     }
 }
 

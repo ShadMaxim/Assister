@@ -154,7 +154,7 @@ fun QuickAddScreen(state: QuickAddUiState, onIntent: (QuickAddIntent) -> Unit, m
 }
 
 @Composable
-private fun QuickAddNote(state: QuickAddUiState, onIntent: (QuickAddIntent) -> Unit) {
+internal fun QuickAddNote(state: QuickAddUiState, onIntent: (QuickAddIntent) -> Unit) {
     val colors = AssisterTheme.colors
     val typography = AssisterTheme.typography
     val result = state.result

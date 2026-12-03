@@ -11,6 +11,7 @@ kotlin {
             implementation(project(":shared:feature:inbox:ui"))
             implementation(project(":shared:feature:quickadd:ui"))
         }
+        androidMain.dependencies { implementation(libs.androidx.activity.compose) }
     }
 }
 

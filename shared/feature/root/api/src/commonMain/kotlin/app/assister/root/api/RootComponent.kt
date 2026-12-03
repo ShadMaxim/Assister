@@ -36,6 +36,7 @@ interface RootComponent {
     fun showSettings()
     fun showProjects()
     fun showAndroidProject(projectId: String)
+    fun openAndroidWeekCard(projectId: String, cardId: String)
     fun showBoard()
     fun showMyWeek()
     fun showInbox()

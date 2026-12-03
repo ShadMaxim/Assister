@@ -50,6 +50,7 @@ class MyWeekUiStateMapper(private val clock: Clock, private val timeZone: Accoun
                 forecast = state.forecast?.let(::forecastItem),
             ),
             filterBusy = state.filterBusy,
+            overdueCount = state.groups.sumOf { group -> group.cards.count { !it.isDone && it.deadline?.let { date -> date < today } == true } },
         )
     }
 

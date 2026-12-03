@@ -110,7 +110,10 @@ class SearchStoreTest {
             assertEquals(listOf(first, second), store.state.result.hits)
             assertEquals(listOf(SearchQuery("старый"), SearchQuery("новый"), SearchQuery("новый", true)), queries)
 
-            store.accept(SearchIntent.MoveSelection(1))
+            store.accept(SearchIntent.SelectItem("project:second"))
+            assertEquals(1, store.state.selectedIndex)
+            store.accept(SearchIntent.SelectItem("project:missing"))
+            assertEquals(1, store.state.selectedIndex)
             store.accept(SearchIntent.OpenSelection)
             store.accept(SearchIntent.OpenItem("project:second"))
             assertEquals(listOf(second.target, second.target), opened)

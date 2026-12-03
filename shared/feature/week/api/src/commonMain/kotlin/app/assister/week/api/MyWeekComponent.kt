@@ -44,6 +44,7 @@ sealed interface MyWeekUiState {
         val selectedCardId: String? = null,
         val summary: MyWeekSummaryItem,
         val filterBusy: Boolean = false,
+        val overdueCount: Int = 0,
     ) : MyWeekUiState
 }
 

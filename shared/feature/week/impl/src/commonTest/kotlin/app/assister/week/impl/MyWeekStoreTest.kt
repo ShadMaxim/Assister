@@ -86,9 +86,16 @@ class MyWeekStoreTest {
             assertEquals(listOf("h1", "h2"), content.groups[0].cards.map { it.id })
             assertEquals(true, content.groups[1].cards[0].isOverdue)
             assertEquals("01.12.2026", content.groups[1].cards[0].deadline)
+            assertEquals(1, content.overdueCount)
             assertEquals("НЕДЕЛЯ 49", content.summary.weekTitle)
             assertEquals("30 ноября – 6 декабря", content.summary.dates)
             assertEquals(listOf("3", "2", "0"), content.summary.stats.map { it.value })
+            groups.value = listOf(MyWeekGroup(work, "Работа", ProjectColor.Blue, listOf(
+                card("done", work, done = true, deadline = LocalDate(2026, 12, 1)),
+                card("today", work, deadline = LocalDate(2026, 12, 2)),
+                card("late", work, deadline = LocalDate(2026, 12, 1)),
+            )))
+            assertEquals(1, assertIs<MyWeekUiState.Content>(mapper.map(store.state)).overdueCount)
             groups.value = emptyList()
             assertEquals(0, assertIs<MyWeekUiState.Content>(mapper.map(store.state)).groups.size)
         } finally { store.dispose() }

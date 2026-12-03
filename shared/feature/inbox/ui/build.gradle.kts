@@ -7,6 +7,7 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":shared:feature:inbox:api"))
         }
+        androidMain.dependencies { implementation(libs.androidx.activity.compose) }
     }
 }
 

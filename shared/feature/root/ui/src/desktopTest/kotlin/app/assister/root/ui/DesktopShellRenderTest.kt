@@ -97,6 +97,7 @@ class DesktopShellRenderTest {
             override fun showInboxArchive() = Unit
             override fun showProjects() = Unit
             override fun showAndroidProject(projectId: String) = Unit
+            override fun openAndroidWeekCard(projectId: String, cardId: String) = Unit
             override fun showBoard() { stack.value = ChildStack(active = boardChild) }
             override fun showSettings() = Unit
             override fun showArchive() = Unit

@@ -2,6 +2,8 @@ package app.assister.quickadd.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -13,6 +15,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
@@ -29,6 +32,7 @@ internal fun QuickAddInput(
     onValueChange: (TextFieldValue) -> Unit,
     readOnly: Boolean,
     modifier: Modifier = Modifier,
+    onSubmit: (() -> Unit)? = null,
 ) {
     val colors = AssisterTheme.colors
     val style = AssisterTheme.typography.quickAddInput
@@ -51,6 +55,8 @@ internal fun QuickAddInput(
         modifier = modifier.semantics { contentDescription = "Текст задачи" },
         readOnly = readOnly,
         singleLine = true,
+        keyboardOptions = if (onSubmit != null) KeyboardOptions(imeAction = ImeAction.Done) else KeyboardOptions.Default,
+        keyboardActions = KeyboardActions(onDone = { onSubmit?.invoke() }),
         textStyle = style.copy(color = colors.textPrimary),
         cursorBrush = SolidColor(colors.accent),
         visualTransformation = transformation,

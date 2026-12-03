@@ -129,6 +129,7 @@ internal fun previewRootComponent(state: BoardUiState) = object : RootComponent 
     override fun showArchive() = Unit
     override fun showProjects() = Unit
     override fun showAndroidProject(projectId: String) = Unit
+    override fun openAndroidWeekCard(projectId: String, cardId: String) = Unit
     override fun showBoard() = Unit
     override fun showMyWeek() = Unit
     override fun showInbox() = Unit

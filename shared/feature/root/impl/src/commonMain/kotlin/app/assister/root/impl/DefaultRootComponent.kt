@@ -129,6 +129,11 @@ class DefaultRootComponent(
 
     override fun showMyWeek() { navigation.navigate { listOf(Config.Board, Config.MyWeek) } }
 
+    override fun openAndroidWeekCard(projectId: String, cardId: String) {
+        navigation.navigate { listOf(Config.Board, Config.MyWeek, Config.AndroidBoard(projectId)) }
+        (stack.value.items.first().instance as Child.Board).component.onIntent(BoardIntent.OpenProjectCard(projectId, cardId))
+    }
+
     override fun showInbox() { navigation.navigate { listOf(Config.Board, Config.Inbox) } }
 
     override fun showInboxArchive() { navigation.navigate { listOf(Config.Board, Config.Inbox, Config.WeekArchive("", "Входящие", null)) } }
