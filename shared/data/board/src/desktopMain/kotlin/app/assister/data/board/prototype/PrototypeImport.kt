@@ -1,6 +1,5 @@
 package app.assister.data.board.prototype
 
-import app.assister.core.database.DesktopDataDirectory
 import app.assister.core.database.dao.BoardDao
 import app.assister.core.database.entity.CardEntity
 import app.assister.core.database.entity.ColumnEntity
@@ -41,7 +40,8 @@ class PrototypeImport(
     private val dao: BoardDao,
     private val clock: Clock,
 ) {
-    suspend fun importIfNeeded(prototypeFile: Path = DesktopDataDirectory.path().resolve(PROTOTYPE_FILE)): PrototypeImportResult {
+    /** [prototypeFile] — `AppDirectories.prototypeFile`, файл только читается. */
+    suspend fun importIfNeeded(prototypeFile: Path): PrototypeImportResult {
         if (dao.meta(MARKER_KEY) != null) return PrototypeImportResult.AlreadyDone
         if (!Files.isRegularFile(prototypeFile)) {
             return PrototypeImportResult.Skipped("нет файла прототипа")
@@ -132,7 +132,6 @@ class PrototypeImport(
     }
 
     companion object {
-        const val PROTOTYPE_FILE = "assister.db"
         const val MARKER_KEY = "prototype_import"
     }
 }

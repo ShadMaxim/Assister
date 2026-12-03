@@ -12,9 +12,12 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import app.assister.core.ui.theme.AssisterPlatform
 import app.assister.core.ui.theme.AssisterTheme
+import app.assister.core.ui.theme.ShortcutLabels
+import app.assister.core.platform.HostOs
+import app.assister.core.system.GlobalHotKeyEvent
+import app.assister.core.system.impl.macos.runMacLoginItemCommand
 import app.assister.root.ui.RootContent
 import app.assister.root.ui.QuickAddWindow
-import app.assister.root.api.DesktopSettingsRuntime
 import app.assister.board.api.BoardUiState
 import com.arkivanov.decompose.DefaultComponentContext
 import com.arkivanov.decompose.extensions.compose.lifecycle.LifecycleController
@@ -28,24 +31,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 fun main() {
     System.getProperty("assister.loginItemCommand")?.let { command ->
-        val service = MacLoginItemService()
-        val state = when (command) {
-            "status" -> service.status()
-            "enable" -> service.setEnabled(true)
-            "disable" -> service.setEnabled(false)
-            else -> LoginItemState.Failed("Неизвестная команда автозапуска: $command")
-        }
-        println(state)
+        println(runMacLoginItemCommand(command))
         return
     }
     startApplication()
 }
 
 internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {}) {
-    val firstLaunch = DesktopFirstLaunchState()
+    val graph = createGraph<DesktopAppGraph>()
+    val firstLaunch = DesktopFirstLaunchState(graph.appDirectories)
     val showWelcome = firstLaunch.shouldShowWelcome()
     firstLaunch.adoptExistingProfileIfNeeded()
-    val graph = createGraph<DesktopAppGraph>()
+    val shortcuts = if (graph.hostOs == HostOs.Windows) ShortcutLabels.Windows else ShortcutLabels.MacOs
     val weekMonitor = DesktopWeekMonitor(graph.clock, graph.getCurrentWeek, graph.catchUpWeeks, graph.dispatchers.io)
     if (!showWelcome) initializeProfile(graph, weekMonitor, onMonitorReady)
     val lifecycle = LifecycleRegistry()
@@ -59,22 +56,9 @@ internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {})
     val onboardingComplete = MutableStateFlow(!showWelcome)
     val onboardingBusy = MutableStateFlow(false)
     val onboardingError = MutableStateFlow<String?>(null)
-    val isWindows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
-    val preferences: DesktopAppPreferences = if (isWindows) WindowsDesktopAppPreferences() else MacDesktopAppPreferences()
-    val loginService: LoginItemService = if (isWindows) WindowsLoginItemService() else MacLoginItemService()
-    val loginItem = LoginItemPreferenceController(preferences, loginService)
-    DesktopSettingsRuntime.backgroundMode = preferences.backgroundModeEnabled()
-    DesktopSettingsRuntime.launchAtLogin = preferences.launchAtLoginEnabled()
-    DesktopSettingsRuntime.onBackgroundModeChanged = { value -> preferences.setBackgroundModeEnabled(value); DesktopSettingsRuntime.backgroundMode = value }
-    DesktopSettingsRuntime.onLaunchAtLoginChanged = { value -> DesktopSettingsRuntime.launchStatus = loginItem.setEnabled(value).asSettingsLabel(); DesktopSettingsRuntime.launchAtLogin = preferences.launchAtLoginEnabled() }
-    val onQuickAdd: (Int?) -> Unit = { processId ->
-        previousApplicationId = processId
-        quickAddFocusRequest.value += 1
-        root.showQuickAdd(activeProjectId = null)
-    }
-    val globalHotKey = if (isWindows) WindowsGlobalHotKey { onQuickAdd(null) }
-        else MacGlobalHotKey(onQuickAdd = onQuickAdd, onMenuBarClick = { click -> menuBarClick.value = click })
-    Runtime.getRuntime().addShutdownHook(Thread(globalHotKey::close, "assister-hotkey-shutdown"))
+    val backgroundMode = graph.backgroundMode
+    val globalHotKey = graph.globalHotKey
+    Runtime.getRuntime().addShutdownHook(Thread(globalHotKey::stop, "assister-hotkey-shutdown"))
 
     application {
         val onboardingDone by onboardingComplete.collectAsState()
@@ -90,7 +74,7 @@ internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {})
                     height = app.assister.core.ui.theme.AssisterSizes.Desktop.welcomeHeight,
                 ),
             ) {
-                AssisterTheme(platform = AssisterPlatform.Desktop) {
+                AssisterTheme(platform = AssisterPlatform.Desktop, shortcuts = shortcuts) {
                     WelcomeScreen(
                         onContinue = { zone ->
                             onboardingBusy.value = true
@@ -110,22 +94,25 @@ internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {})
         val windowState = rememberWindowState(width = 1280.dp, height = 800.dp)
         val windowVisible by mainWindowVisible.collectAsState()
         LifecycleController(lifecycleRegistry = lifecycle, windowState = windowState)
-        DisposableEffect(globalHotKey) {
-            when (globalHotKey) {
-                is WindowsGlobalHotKey -> globalHotKey.start()
-                is MacGlobalHotKey -> globalHotKey.start()
-            }
-            onDispose(globalHotKey::close)
-        }
         LaunchedEffect(globalHotKey) {
-            when (globalHotKey) {
-                is WindowsGlobalHotKey -> globalHotKey.state.collect { DesktopSettingsRuntime.hotKeyStatus = it.asSettingsLabel() }
-                is MacGlobalHotKey -> globalHotKey.state.collect { DesktopSettingsRuntime.hotKeyStatus = it.asSettingsLabel() }
+            globalHotKey.events.collect { event ->
+                when (event) {
+                    is GlobalHotKeyEvent.QuickAdd -> {
+                        previousApplicationId = event.sourceProcessId
+                        quickAddFocusRequest.value += 1
+                        root.showQuickAdd(activeProjectId = null)
+                    }
+                    is GlobalHotKeyEvent.MenuBarClicked -> menuBarClick.value = MenuBarClick(event.x, event.y)
+                }
             }
         }
-        LaunchedEffect(loginItem) { DesktopSettingsRuntime.launchStatus = loginItem.status().asSettingsLabel() }
-        DisposableEffect(isWindows, onboardingDone) {
-            if (!isWindows || !onboardingDone) return@DisposableEffect onDispose {}
+        DisposableEffect(globalHotKey) {
+            globalHotKey.start()
+            onDispose(globalHotKey::stop)
+        }
+        // На macOS значок в строке меню показывает помощник сочетания, на Windows — системный трей.
+        DisposableEffect(onboardingDone) {
+            if (graph.hostOs != HostOs.Windows || !onboardingDone) return@DisposableEffect onDispose {}
             val tray = WindowsSystemTray(
                 open = { mainWindowVisible.value = true; windowState.isMinimized = false },
                 quickAdd = { mainWindowVisible.value = true; root.showQuickAdd(null) },
@@ -133,13 +120,13 @@ internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {})
                 quit = ::exitApplication,
             )
             val installed = tray.install()
-            if (!installed) DesktopSettingsRuntime.launchStatus = "системный трей недоступен"
+            if (!installed) backgroundMode.reportIconUnavailable()
             onDispose(tray::close)
         }
         Window(
             visible = windowVisible,
             onCloseRequest = {
-                when (mainWindowCloseAction(preferences.backgroundModeEnabled())) {
+                when (mainWindowCloseAction(backgroundMode.state.value.hidesWindowOnClose)) {
                     MainWindowCloseAction.Hide -> mainWindowVisible.value = false
                     MainWindowCloseAction.Exit -> exitApplication()
                 }
@@ -151,7 +138,7 @@ internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {})
                 val stopListening = listenForWeekRefresh(window, weekMonitor::requestRefresh)
                 onDispose(stopListening)
             }
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(platform = AssisterPlatform.Desktop, shortcuts = shortcuts) {
                 RootContent(component = root, modifier = Modifier.fillMaxSize())
             }
         }
@@ -163,13 +150,13 @@ internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {})
         val boardState by board.uiState.collectAsState()
         quickAdd.child?.instance?.let { component ->
             QuickAddWindow(component, focusRequest, root::dismissQuickAdd) {
-                if (globalHotKey is MacGlobalHotKey) globalHotKey.restoreFocus(previousApplicationId)
+                globalHotKey.restoreFocus(previousApplicationId)
                 previousApplicationId = null
             }
         }
         menuClick?.let { click ->
             DesktopMenuBarWindow(
-                click, boardState,
+                click, boardState, shortcuts,
                 onQuickAdd = { menuBarClick.value = null; root.showQuickAdd(null) },
                 onVoice = { menuBarClick.value = null; mainWindowVisible.value = true; windowState.isMinimized = false; root.showVoice(null) },
                 onOpen = { menuBarClick.value = null; mainWindowVisible.value = true; windowState.isMinimized = false },
@@ -186,7 +173,8 @@ internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {})
  * запуску: транзакция откатывается, файл прототипа не меняется, следующий запуск повторит перенос.
  */
 private fun importPrototypeData(graph: DesktopAppGraph) {
-    runCatching { runBlocking { graph.prototypeImport.importIfNeeded() } }
+    val prototypeFile = graph.appDirectories.prototypeFile ?: return
+    runCatching { runBlocking { graph.prototypeImport.importIfNeeded(java.nio.file.Path.of(prototypeFile)) } }
         .onSuccess { result -> println("Перенос данных прототипа: $result") }
         .onFailure { error ->
             System.err.println("Перенос данных прототипа не удался, он повторится при следующем запуске")

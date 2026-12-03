@@ -8,6 +8,8 @@ kotlin {
         commonMain.dependencies {
             implementation(projects.shared.domain.api)
             implementation(projects.shared.core.time)
+            implementation(projects.shared.core.files.api)
+            implementation(projects.shared.core.platform.api)
         }
 
         named("desktopTest") {

@@ -43,13 +43,13 @@ internal fun SettingsContent(component: SettingsComponent) {
             if (appSelected) {
                 Text("ПРИЛОЖЕНИЕ", style = type.label, color = colors.textMuted)
                 Column(Modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.popover).border(AssisterSizes.Stroke.hairline, colors.borderDefault, AssisterTheme.shapes.popover)) {
-                    AppToggleRow("Работать в строке меню после закрытия окна", state.backgroundMode, "Фоновый режим скрывает окно и оставляет значок Assister.", component::setBackgroundMode, colors, type)
+                    AppToggleRow("Работать в строке меню после закрытия окна", state.backgroundMode, state.backgroundModeDetail, component::setBackgroundMode, colors, type)
                     Spacer(Modifier.fillMaxWidth().height(AssisterSizes.Stroke.hairline).background(colors.borderDefault))
                     AppToggleRow("Запускать при входе в систему", state.launchAtLogin, state.launchStatus, component::setLaunchAtLogin, colors, type)
                     Spacer(Modifier.fillMaxWidth().height(AssisterSizes.Stroke.hairline).background(colors.borderDefault))
                     Row(Modifier.fillMaxWidth().padding(AssisterSpacing.xl), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) { Text("Быстро добавить поверх приложений", style = type.bodyStrong, color = colors.textPrimary); Text("Глобальное сочетание", style = type.caption, color = colors.textMuted) }
-                        Text("⌥⌘N · ${state.hotKeyStatus}", style = type.meta, color = colors.textPrimary)
+                        Text("${AssisterTheme.shortcuts.quickAdd} · ${state.hotKeyStatus}", style = type.meta, color = colors.textPrimary)
                     }
                 }
             } else if (voiceSelected) {

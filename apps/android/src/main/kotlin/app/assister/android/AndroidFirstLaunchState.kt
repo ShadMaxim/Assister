@@ -1,13 +1,14 @@
 package app.assister.android
 
 import android.content.Context
-import app.assister.core.database.AndroidDataDirectory
+import app.assister.core.platform.AppDirectories
+import java.io.File
 
 /** Состояние локального onboarding; существующий профиль автоматически считается завершённым. */
-internal class AndroidFirstLaunchState(private val context: Context) {
+internal class AndroidFirstLaunchState(context: Context, private val directories: AppDirectories) {
     private val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
-    fun shouldShowWelcome(): Boolean = !isComplete() && !AndroidDataDirectory.databaseFile(context).exists()
+    fun shouldShowWelcome(): Boolean = !isComplete() && !File(directories.databaseFile).exists()
 
     fun complete() {
         preferences.edit().putBoolean(COMPLETE, true).apply()

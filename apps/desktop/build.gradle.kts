@@ -1,5 +1,4 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
-import org.gradle.language.jvm.tasks.ProcessResources
 
 plugins {
     alias(libs.plugins.assister.desktop.application)
@@ -14,8 +13,6 @@ kotlin {
         }
         named("desktopMain") {
             dependencies {
-                implementation(libs.jna)
-                implementation(libs.jna.platform)
                 runtimeOnly(libs.coroutines.swing)
                 implementation(libs.decompose)
                 implementation(libs.decompose.compose)
@@ -26,7 +23,10 @@ kotlin {
                 implementation(projects.shared.core.di)
                 implementation(projects.shared.core.time)
                 implementation(projects.shared.core.ui)
-                implementation(projects.shared.core.speech)
+                implementation(projects.shared.core.speech.impl)
+                implementation(projects.shared.core.platform.impl)
+                implementation(projects.shared.core.files.impl)
+                implementation(projects.shared.core.system.impl)
                 implementation(projects.shared.domain.api)
                 implementation(projects.shared.domain.impl)
                 implementation(projects.shared.data.board)
@@ -102,26 +102,11 @@ tasks.register<JavaExec>("runDesktopDebug") {
     providers.gradleProperty("profile").orNull?.let { systemProperty("user.home", file(it).absolutePath) }
 }
 
-val hotKeyHelperDirectory = layout.buildDirectory.dir("generated/hotkey-helper")
-val hotKeyHelper = hotKeyHelperDirectory.map { it.file("hotkey-helper") }
-val compileHotKeyHelper = tasks.register<Exec>("compileHotKeyHelper") {
-    val source = layout.projectDirectory.file("native/macos/HotKeyHelper.swift")
-    inputs.file(source)
-    outputs.file(hotKeyHelper)
-    onlyIf { System.getProperty("os.name").startsWith("Mac") }
-    doFirst { hotKeyHelper.get().asFile.parentFile.mkdirs() }
-    commandLine("swiftc", source.asFile.absolutePath, "-o", hotKeyHelper.get().asFile.absolutePath)
-}
-
-tasks.named<ProcessResources>("desktopProcessResources") {
-    dependsOn(compileHotKeyHelper)
-    from(hotKeyHelperDirectory) { into("assister/hotkey") }
-}
-
 val loginItemBridgeDirectory = layout.buildDirectory.dir("generated/login-item-bridge")
 val loginItemBridge = loginItemBridgeDirectory.map { it.file("liblogin-item-bridge.dylib") }
 val compileLoginItemBridge = tasks.register<Exec>("compileLoginItemBridge") {
-    val source = layout.projectDirectory.file("native/macos/LoginItemBridge.m")
+    // Исходник лежит рядом с Kotlin-классом моста в :shared:core:system:impl; пакет .app собирает приложение.
+    val source = rootProject.layout.projectDirectory.file("shared/core/system/impl/native/macos/LoginItemBridge.m")
     inputs.file(source)
     outputs.file(loginItemBridge)
     onlyIf { System.getProperty("os.name").startsWith("Mac") }

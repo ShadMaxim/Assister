@@ -12,7 +12,7 @@ import app.assister.domain.api.usecase.ObserveCurrentWeekUseCase
 import app.assister.domain.api.usecase.ObserveHideCompletedUseCase
 import app.assister.domain.api.usecase.ScheduleAccountTimeZoneChangeUseCase
 import app.assister.domain.api.usecase.SetHideCompletedUseCase
-import app.assister.domain.api.export.ExportFilePicker
+import app.assister.core.files.FilePicker
 import app.assister.domain.api.export.ExportProfileResult
 import app.assister.domain.api.export.profileExportFileName
 import app.assister.domain.api.usecase.ExportProfileUseCase
@@ -26,8 +26,8 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
 internal interface SettingsStore : Store<SettingsStore.Intent, SettingsStore.State, Nothing> {
-    sealed interface Intent { data class Zone(val value: String) : Intent; data class Filter(val value: Boolean) : Intent; data class SpeechContext(val value: Boolean) : Intent; data object Export : Intent; data object Retry : Intent }
-    data class State(val zone: AccountTimeZoneSettings? = null, val week: CurrentWeekState? = null, val filter: Boolean? = null, val busy: Boolean = false, val error: String? = null, val speechContext: Boolean? = null, val speechCapabilities: SpeechCapabilities? = null, val speechChecking: Boolean = true, val speechError: String? = null, val speechPreferenceError: String? = null, val exportBusy: Boolean = false, val exportPath: String? = null, val exportError: String? = null)
+    sealed interface Intent { data class Zone(val value: String) : Intent; data class Filter(val value: Boolean) : Intent; data class SpeechContext(val value: Boolean) : Intent; data class BackgroundMode(val value: Boolean) : Intent; data class LaunchAtLogin(val value: Boolean) : Intent; data object Export : Intent; data object Retry : Intent }
+    data class State(val zone: AccountTimeZoneSettings? = null, val week: CurrentWeekState? = null, val filter: Boolean? = null, val busy: Boolean = false, val error: String? = null, val speechContext: Boolean? = null, val speechCapabilities: SpeechCapabilities? = null, val speechChecking: Boolean = true, val speechError: String? = null, val speechPreferenceError: String? = null, val exportBusy: Boolean = false, val exportPath: String? = null, val exportError: String? = null, val system: SystemIntegrationState? = null)
 }
 
 @Inject
@@ -38,7 +38,8 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
     private val observeSpeechContext: ObserveSpeechContextEnabledUseCase,
     private val setSpeechContext: SetSpeechContextEnabledUseCase,
     private val voice: VoiceInputUseCase,
-    private val exportPicker: ExportFilePicker,
+    private val system: SystemIntegrationUseCase,
+    private val exportPicker: FilePicker,
     private val exportProfile: ExportProfileUseCase,
     private val clock: kotlin.time.Clock) {
     fun create(): SettingsStore = object : SettingsStore, Store<SettingsStore.Intent, SettingsStore.State, Nothing> by factory.create(
@@ -55,6 +56,7 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
         data class Error(val value: String?) : Msg
         data class ExportBusy(val value: Boolean) : Msg
         data class ExportResult(val path: String?, val error: String?) : Msg
+        data class System(val value: SystemIntegrationState) : Msg
     }
     private inner class Executor : CoroutineExecutor<SettingsStore.Intent, Unit, SettingsStore.State, Msg, Nothing>(dispatchers.main) {
         private var jobs = emptyList<Job>()
@@ -69,6 +71,9 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
                 scope.launch { try { filters().collect { dispatch(Msg.Filter(it)) } } catch (e: CancellationException) { throw e } catch (_: Exception) { dispatch(Msg.Error("Не удалось загрузить фильтр")) } },
                 scope.launch { try { observeSpeechContext().collect { dispatch(Msg.SpeechContext(it)) } } catch (e: CancellationException) { throw e } catch (_: Exception) { dispatch(Msg.SpeechError("Не удалось загрузить настройку подсказок")) } },
                 scope.launch { try { dispatch(Msg.SpeechCapabilitiesResult(voice.capabilities(), null)) } catch (e: CancellationException) { throw e } catch (_: Exception) { dispatch(Msg.SpeechCapabilitiesResult(null, "Не удалось проверить доступность распознавания")) } },
+                scope.launch { system.observe().collect { dispatch(Msg.System(it)) } },
+                // Ошибка обращения к системе приходит как статус автозапуска, а не исключением.
+                scope.launch { system.refreshLaunchAtLogin() },
             )
         }
         override fun executeIntent(intent: SettingsStore.Intent) {
@@ -77,6 +82,8 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
                 is SettingsStore.Intent.Zone -> save { schedule(TimeZone.of(intent.value)) }
                 is SettingsStore.Intent.Filter -> save { setFilter(intent.value) }
                 is SettingsStore.Intent.SpeechContext -> saveSpeechContext(intent.value)
+                is SettingsStore.Intent.BackgroundMode -> system.setBackgroundMode(intent.value)
+                is SettingsStore.Intent.LaunchAtLogin -> scope.launch { system.setLaunchAtLogin(intent.value) }
                 SettingsStore.Intent.Export -> export()
             }
         }
@@ -86,7 +93,7 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
             scope.launch {
                 try {
                     val date = clock.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-                    val path = exportPicker.pick(profileExportFileName(date))
+                    val path = exportPicker.pickSaveLocation(profileExportFileName(date))
                     if (path == null) dispatch(Msg.ExportResult(null, null))
                     else when (val result = exportProfile(path)) {
                         is ExportProfileResult.Success -> dispatch(Msg.ExportResult(result.path, null))
@@ -123,6 +130,7 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
             is Msg.Busy -> copy(busy = msg.value); is Msg.Error -> copy(error = msg.value)
             is Msg.ExportBusy -> copy(exportBusy = msg.value)
             is Msg.ExportResult -> copy(exportPath = msg.path, exportError = msg.error)
+            is Msg.System -> copy(system = msg.value)
         }
     }
 }

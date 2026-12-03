@@ -21,9 +21,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val graph = (application as AssisterApplication).graph
-        graph.exportFilePicker.register(this)
+        graph.filePicker.register(this)
         graph.speechRecognizer.register(this)
-        val firstLaunch = AndroidFirstLaunchState(applicationContext)
+        val firstLaunch = AndroidFirstLaunchState(applicationContext, graph.appDirectories)
         val showWelcome = firstLaunch.shouldShowWelcome()
         setContent {
             AssisterTheme(platform = AssisterPlatform.Android) {

@@ -9,7 +9,8 @@ import app.assister.domain.api.model.CurrentWeekState
 import app.assister.domain.api.model.WeekPeriod
 import app.assister.domain.api.usecase.*
 import app.assister.domain.api.export.ExportProfileResult
-import app.assister.domain.api.export.ExportFilePicker
+import app.assister.core.files.FilePicker
+import app.assister.core.system.*
 import com.arkivanov.mvikotlin.core.utils.isAssertOnMainThreadEnabled
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
 import kotlin.test.*
@@ -38,6 +39,23 @@ class SettingsStoreTest {
         val filter = MutableStateFlow(false)
         val speechContext = MutableStateFlow(true)
         val boundary = Instant.parse("2026-12-06T21:00:00Z")
+        val launch = object : LaunchAtLogin {
+            override val state = MutableStateFlow(LaunchAtLoginState(enabled = false, status = LoginItemStatus.Checking))
+            override suspend fun refresh() { state.value = state.value.copy(status = LoginItemStatus.Disabled) }
+            override suspend fun setEnabled(enabled: Boolean) { state.value = LaunchAtLoginState(enabled, if (enabled) LoginItemStatus.RequiresApproval else LoginItemStatus.Disabled) }
+        }
+        val background = object : BackgroundMode {
+            override val state = MutableStateFlow(BackgroundModeState(enabled = true))
+            override fun setEnabled(enabled: Boolean) { state.value = state.value.copy(enabled = enabled) }
+            override fun reportIconUnavailable() { state.value = state.value.copy(iconAvailable = false) }
+        }
+        val hotKey = object : GlobalHotKey {
+            override val state = MutableStateFlow<GlobalHotKeyState>(GlobalHotKeyState.Registered)
+            override val events = kotlinx.coroutines.flow.emptyFlow<GlobalHotKeyEvent>()
+            override fun start() = Unit
+            override fun stop() = Unit
+            override fun restoreFocus(sourceProcessId: Int?) = Unit
+        }
         val week = CurrentWeekState(WeekPeriod(49, LocalDate(2026, 11, 30), LocalDate(2026, 12, 6), boundary), 1.days)
         val store = SettingsStoreFactory(DefaultStoreFactory(), dispatchers,
             ObserveAccountTimeZoneUseCase { zone }, ObserveCurrentWeekUseCase { flowOf(week) },
@@ -49,7 +67,8 @@ class SettingsStoreTest {
                 override suspend fun requestPermissions(): SpeechPermissions = error("settings must not request permissions")
                 override fun start(scope: CoroutineScope, locale: String, mode: SpeechMode): SpeechSession = error("settings must not start recording")
             }),
-            object : ExportFilePicker { override suspend fun pick(suggestedName: String) = "/tmp/settings-export.json" },
+            SystemIntegrationUseCase(launch, background, hotKey),
+            object : FilePicker { override suspend fun pickSaveLocation(suggestedName: String) = "/tmp/settings-export.json" },
             object : ExportProfileUseCase { override suspend fun invoke(destinationPath: String) = ExportProfileResult.Success(destinationPath) },
             kotlin.time.Clock.System,
         ).create()
@@ -63,6 +82,10 @@ class SettingsStoreTest {
             store.accept(SettingsStore.Intent.Filter(true)); assertEquals(true, store.state.filter)
             store.accept(SettingsStore.Intent.Zone("Europe/Berlin")); assertEquals("Europe/Berlin", store.state.zone?.pending?.id)
             store.accept(SettingsStore.Intent.Filter(false)); assertEquals(true, store.state.filter); assertNotNull(store.state.error); assertFalse(store.state.busy)
+            // Состояние системы приходит из core/system; при открытии экрана автозапуск перечитывается.
+            assertEquals(SystemIntegrationState(LaunchAtLoginState(false, LoginItemStatus.Disabled), BackgroundModeState(enabled = true), GlobalHotKeyState.Registered), store.state.system)
+            store.accept(SettingsStore.Intent.BackgroundMode(false)); assertEquals(false, store.state.system?.backgroundMode?.enabled)
+            store.accept(SettingsStore.Intent.LaunchAtLogin(true)); assertEquals(LaunchAtLoginState(true, LoginItemStatus.RequiresApproval), store.state.system?.launchAtLogin)
         } finally { store.dispose(); isAssertOnMainThreadEnabled = previous }
     }
 }

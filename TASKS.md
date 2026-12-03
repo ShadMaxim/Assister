@@ -4,15 +4,15 @@
 
 ## Прогресс
 
-**Выполнено 132 из 183 (72%). В работе 0. Открыто 51.**
+**Выполнено 133 из 183 (73%). В работе 0. Открыто 50.**
 
-- **Текущая задача** — `R03` (следующая, планирование не начато). Архитектурный рефакторинг идёт отдельно в ветке `refactor/architecture`: следующая — `K02`.
+- **Текущая задача** — `R03` (следующая, планирование не начато). Архитектурный рефакторинг идёт отдельно в ветке `refactor/architecture`: следующая — `K03`.
 - **Отложенные решения** — Windows-задачи `N03`–`N08` отложены до самого конца: сейчас нет устройства Windows для проверки. `A21`, облачный вход Android, остаётся в завершающем этапе после локальных клиентов. `T06` и `T07` сохранены открытыми как подготовка к этому этапу; `T12` ждёт проверки SpeechAnalyzer на macOS 26, офлайн-режима и поведения без локали.
 
 | Раздел | Выполнено | Всего |
 | --- | ---: | ---: |
 | Основа проекта | 11 | 11 |
-| Архитектура под CMP | 1 | 7 |
+| Архитектура под CMP | 2 | 7 |
 | Этап 0. Технические проверки | 12 | 13 |
 | Этап 1. Проекты и навигация desktop | 10 | 10 |
 | Этап 1. Доска, колонки и действия | 13 | 13 |
@@ -27,7 +27,7 @@
 | Этап 6. Синхронизация и серверное закрытие недели | 0 | 16 |
 | Этап 7. Межплатформенные приёмки с сервером | 0 | 4 |
 | После первой версии | 2 | 8 |
-| **Итого** | **132** | **183** |
+| **Итого** | **133** | **183** |
 
 ## Как вести бэклог
 
@@ -146,10 +146,12 @@
   - **Решение** — Проверку «зависимости вне source set» из android-native не переносим: у KMP-модулей Assister нет конфигураций `api`, `implementation`, `compileOnly` и `runtimeOnly`, Gradle сам роняет такую сборку (проверено на `:shared:core:time`).
   - **Результат** — `desktopTest`, `:apps:desktop:compileKotlinDesktop`, `:apps:desktop:createDistributable` и `:apps:android:assembleDebug` на JDK 21 — `BUILD SUCCESSFUL`; Swift- и Objective-C-помощники собраны из `native/macos`. В `:apps:desktop:tasks --all` нет Android-задач. 94 PNG рендера побайтно совпали с эталоном, сохранённым до рефакторинга в `build/refactor-baseline/png` (коммит `43b935e`).
 
-- [ ] **K02 · Платформенные возможности в core/<x>/api и impl**
+- [x] **K02 · Платформенные возможности в core/<x>/api и impl**
   - Зависимости — `K01`.
   - `core/platform` (`AppDirectories`, `AppInfo`, `HostOs`), `core/files` (`FilePicker`, `FileWriter`), `core/system` (запуск при входе, глобальная клавиша, фоновый режим), `core/speech` на api и impl. Один `DatabaseBindings` в `commonMain`. `isValidWebAddress` без expect/actual. Удалить `DesktopSettingsRuntime`, убрать `isWindows` из `Main.kt` и `os.name` из общего UI.
   - **Приёмка** — Платформенных контрактов нет в `domain/api`, список миграций объявлен один раз, тесты каталогов данных и настроек проходят.
+  - **Решения** — Реализации автозапуска, фонового режима и сочетания живут в `core/system/impl` (`macos/`, `windows/`); приложение собирает только мост `.app` из `core/system/impl/native/macos/LoginItemBridge.m`. Room 3 не даёт `databaseBuilder` в общем коде, поэтому платформенной осталась одна функция `roomDatabaseBuilder`. На Windows речь до `N06` — «ru-RU · недоступно» вместо ошибки проверки. `isValidWebAddress` — чистый Kotlin, повторяющий `java.net.URI`. Попутно: `AndroidFilePicker` и `AndroidSpeechRecognizer` стали `@SingleIn` — раньше `MainActivity` регистрировала лаунчер у одного экземпляра, а сторы получали другой, без лаунчера (выгрузка отменялась, микрофон не запрашивался). Без значка трея закрытие окна завершает приложение; сообщение «трей недоступен» перенесено со статуса автозапуска на строку фонового режима. Подпись сочетания в настройках на Windows — `Win+Alt+N`.
+  - **Результат** — Новые модули `core/platform`, `core/files`, `core/system`; `core/speech` разделён на `api` и `impl`; `DesktopSettingsRuntime` и проверки `os.name` в UI и `Main.kt` удалены. Тесты: `DesktopAppDirectoriesTest`, `DesktopFileWriterTest`, `DesktopLaunchAtLoginTest`, `LoginItemServiceTest`, `MacGlobalHotKeyTest`, `DesktopSpeechBindingsTest`, `AssisterMigrationsTest`, `SystemIntegrationLabelsTest`, расширенный `SettingsStoreTest`; `WebAddressTest` сверяет с `java.net.URI` около 110 адресов и 20 000 случайных строк. `desktopTest`, `:apps:desktop:compileKotlinDesktop`, `:apps:desktop:createDistributable`, `:apps:android:assembleDebug` на JDK 21 — `BUILD SUCCESSFUL`; 94 PNG совпали с эталоном. Пробный запуск `runDesktopDebug` на временном профиле: база создана в профиле, прототип пропущен, недели закрыты, помощник сочетания запущен и остановлен вместе с приложением. Windows и Android на устройствах не проверялись.
 
 - [ ] **K03 · Общий запуск приложения**
   - Зависимости — `K02`.

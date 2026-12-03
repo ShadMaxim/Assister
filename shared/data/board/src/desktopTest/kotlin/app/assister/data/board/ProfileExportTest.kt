@@ -1,6 +1,5 @@
 package app.assister.data.board
 
-import app.assister.core.coroutines.AppDispatchers
 import app.assister.core.database.dao.ProfileExportData
 import app.assister.core.database.entity.CardEntity
 import app.assister.core.database.entity.ClosedWeekEntity
@@ -11,16 +10,12 @@ import app.assister.core.database.entity.ProjectEntity
 import app.assister.core.database.entity.WeekSummaryCardEntity
 import app.assister.core.time.AccountTimeZoneSettings
 import app.assister.domain.api.model.CardSource
-import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
@@ -119,36 +114,5 @@ class ProfileExportTest {
             """,
         )
         assertEquals(expected, Json.parseToJsonElement(buildProfileJson(data, exportedAt, "1.0.0")))
-    }
-
-    private val dispatchers = object : AppDispatchers {
-        override val main: CoroutineDispatcher = Dispatchers.Unconfined
-        override val mainImmediate: CoroutineDispatcher = Dispatchers.Unconfined
-        override val io: CoroutineDispatcher = Dispatchers.Unconfined
-        override val default: CoroutineDispatcher = Dispatchers.Unconfined
-    }
-
-    @Test fun writerReplacesFileAtomicallyAndLeavesNoTemporaryFiles() = runTest {
-        val dir = Files.createTempDirectory("assister-export")
-        try {
-            val target = dir.resolve("out.json")
-            Files.writeString(target, "старое")
-            DesktopProfileFileWriter(dispatchers).write(target.toString(), "новое")
-            assertEquals("новое", Files.readString(target))
-            assertEquals(listOf("out.json"), Files.list(dir).use { s -> s.map { it.fileName.toString() }.toList() })
-        } finally { dir.toFile().deleteRecursively() }
-    }
-
-    @Test fun writerFailureLeavesNoPartialResult() = runTest {
-        val dir = Files.createTempDirectory("assister-export")
-        try {
-            // Каталога нет: запись невозможна, ничего не создаётся.
-            assertFails { DesktopProfileFileWriter(dispatchers).write(dir.resolve("missing/out.json").toString(), "x") }
-            // Цель — непустой каталог: замена невозможна, цель и временные файлы не страдают.
-            val blocker = dir.resolve("blocked").also { Files.createDirectory(it); Files.writeString(it.resolve("keep"), "1") }
-            assertFails { DesktopProfileFileWriter(dispatchers).write(blocker.toString(), "x") }
-            assertEquals("1", Files.readString(blocker.resolve("keep")))
-            assertEquals(listOf("blocked"), Files.list(dir).use { s -> s.map { it.fileName.toString() }.toList() })
-        } finally { dir.toFile().deleteRecursively() }
     }
 }

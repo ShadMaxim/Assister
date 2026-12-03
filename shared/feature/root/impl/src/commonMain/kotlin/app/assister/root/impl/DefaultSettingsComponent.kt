@@ -6,7 +6,9 @@ import app.assister.core.decompose.componentScope
 import app.assister.core.decompose.mapStateIn
 import app.assister.root.api.SettingsComponent
 import app.assister.root.api.SettingsState
-import app.assister.root.api.DesktopSettingsRuntime
+import app.assister.core.system.BackgroundModeState
+import app.assister.core.system.GlobalHotKeyState
+import app.assister.core.system.LoginItemStatus
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.mvikotlin.core.instancekeeper.getStore
 import dev.zacsweers.metro.*
@@ -28,8 +30,12 @@ class DefaultSettingsComponent internal constructor(factory: SettingsStoreFactor
         val pending = zone?.pending?.takeIf { zone.pendingFrom?.let { from -> clock.now() < from } == true }
         val caps = state.speechCapabilities
         val (speechStatus, speechDetail) = speechStatus(caps, state.speechChecking)
-        SettingsState(backgroundMode = DesktopSettingsRuntime.backgroundMode, launchAtLogin = DesktopSettingsRuntime.launchAtLogin,
-            launchStatus = DesktopSettingsRuntime.launchStatus, hotKeyStatus = DesktopSettingsRuntime.hotKeyStatus,
+        val system = state.system
+        SettingsState(backgroundMode = system?.backgroundMode?.enabled ?: true,
+            backgroundModeDetail = backgroundModeDetail(system?.backgroundMode),
+            launchAtLogin = system?.launchAtLogin?.enabled ?: false,
+            launchStatus = system?.launchAtLogin?.status?.settingsLabel() ?: CHECKING,
+            hotKeyStatus = system?.hotKey?.settingsLabel() ?: CHECKING,
             speechStatus = speechStatus, speechDetail = speechDetail, speechContextEnabled = state.speechContext,
             speechError = state.speechPreferenceError ?: state.speechError, zone = effective?.id.orEmpty(), pending = pending?.id,
             boundary = if (zone != null && state.week != null) state.week.period.closesAt.toLocalDateTime(effective ?: zone.current).toString().replace('T', ' ') else "",
@@ -41,8 +47,8 @@ class DefaultSettingsComponent internal constructor(factory: SettingsStoreFactor
     override fun setZone(value: String) = store.accept(SettingsStore.Intent.Zone(value))
     override fun setHideCompleted(value: Boolean) = store.accept(SettingsStore.Intent.Filter(value))
     override fun setSpeechContextEnabled(value: Boolean) = store.accept(SettingsStore.Intent.SpeechContext(value))
-    override fun setBackgroundMode(value: Boolean) { DesktopSettingsRuntime.onBackgroundModeChanged(value) }
-    override fun setLaunchAtLogin(value: Boolean) { DesktopSettingsRuntime.onLaunchAtLoginChanged(value) }
+    override fun setBackgroundMode(value: Boolean) = store.accept(SettingsStore.Intent.BackgroundMode(value))
+    override fun setLaunchAtLogin(value: Boolean) = store.accept(SettingsStore.Intent.LaunchAtLogin(value))
     override fun exportProfile() = store.accept(SettingsStore.Intent.Export)
     override fun retry() = store.accept(SettingsStore.Intent.Retry)
 }
@@ -64,4 +70,29 @@ internal fun speechStatus(caps: app.assister.core.speech.SpeechCapabilities?, ch
             else -> "Аудио не сохраняется и не отправляется на сервер Assister."
         }
     return speechStatus to speechDetail
+}
+
+private const val CHECKING = "Проверяем…"
+
+internal fun backgroundModeDetail(state: BackgroundModeState?): String =
+    if (state?.iconAvailable == false) "Системный трей недоступен: закрытие окна завершает Assister."
+    else "Фоновый режим скрывает окно и оставляет значок Assister."
+
+internal fun LoginItemStatus.settingsLabel(): String = when (this) {
+    LoginItemStatus.Checking -> CHECKING
+    LoginItemStatus.Enabled -> "включён"
+    LoginItemStatus.Disabled -> "выключен"
+    LoginItemStatus.RequiresApproval -> "требует подтверждения системы"
+    LoginItemStatus.Unavailable -> "недоступен в этом пакете"
+    LoginItemStatus.Unsupported -> "недоступен на этой платформе"
+    is LoginItemStatus.Failed -> "ошибка: $message"
+}
+
+internal fun GlobalHotKeyState.settingsLabel(): String = when (this) {
+    GlobalHotKeyState.Starting -> "проверяется"
+    GlobalHotKeyState.Registered -> "зарегистрировано"
+    GlobalHotKeyState.Conflict -> "занято другим приложением"
+    is GlobalHotKeyState.Failed -> "ошибка: $message"
+    GlobalHotKeyState.Stopped -> "не зарегистрировано"
+    GlobalHotKeyState.Unsupported -> "недоступно на этой платформе"
 }

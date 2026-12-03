@@ -30,12 +30,13 @@ private val LocalAssisterShapes = staticCompositionLocalOf { DefaultAssisterShap
 /**
  * Тема Assister. Даёт токены через [AssisterTheme.colors], [AssisterTheme.typography]
  * и [AssisterTheme.shapes] и настраивает [MaterialTheme], чтобы стандартные компоненты
- * Material 3 сразу выглядели в стиле дизайна.
+ * Material 3 сразу выглядели в стиле дизайна. [shortcuts] — подписи сочетаний клавиш ОС.
  */
 @Composable
 fun AssisterTheme(
     platform: AssisterPlatform,
     fonts: AssisterFonts = rememberAssisterFonts(),
+    shortcuts: ShortcutLabels = ShortcutLabels.MacOs,
     content: @Composable () -> Unit,
 ) {
     val colors = DarkAssisterColors
@@ -45,6 +46,7 @@ fun AssisterTheme(
         LocalAssisterColors provides colors,
         LocalAssisterTypography provides typography,
         LocalAssisterShapes provides shapes,
+        LocalShortcutLabels provides shortcuts,
     ) {
         MaterialTheme(
             colorScheme = remember(colors) { colors.toMaterialColorScheme() },
@@ -65,6 +67,9 @@ object AssisterTheme {
 
     val shapes: AssisterShapes
         @Composable @ReadOnlyComposable get() = LocalAssisterShapes.current
+
+    val shortcuts: ShortcutLabels
+        @Composable @ReadOnlyComposable get() = LocalShortcutLabels.current
 }
 
 internal fun AssisterColors.toMaterialColorScheme(): ColorScheme = darkColorScheme(

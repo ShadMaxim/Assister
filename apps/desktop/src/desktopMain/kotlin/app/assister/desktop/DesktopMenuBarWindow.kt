@@ -23,15 +23,19 @@ import app.assister.core.ui.theme.AssisterPlatform
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
+import app.assister.core.ui.theme.ShortcutLabels
+
+/** Точка щелчка по значку в строке меню, от которой открывается меню. */
+internal data class MenuBarClick(val x: Int, val y: Int)
 
 @Composable
-internal fun DesktopMenuBarWindow(position: MenuBarClick, state: BoardUiState, onQuickAdd: () -> Unit, onVoice: () -> Unit, onOpen: () -> Unit, onSettings: () -> Unit, onQuit: () -> Unit, onDismiss: () -> Unit) {
+internal fun DesktopMenuBarWindow(position: MenuBarClick, state: BoardUiState, shortcuts: ShortcutLabels, onQuickAdd: () -> Unit, onVoice: () -> Unit, onOpen: () -> Unit, onSettings: () -> Unit, onQuit: () -> Unit, onDismiss: () -> Unit) {
     val windowState = rememberWindowState(
         width = AssisterSizes.Desktop.menuBarWidth, height = AssisterSizes.Desktop.menuBarHeight,
         position = WindowPosition.Absolute(position.x.dp, position.y.dp),
     )
     Window(onCloseRequest = onDismiss, state = windowState, undecorated = true, transparent = true, alwaysOnTop = true, resizable = false) {
-        AssisterTheme(platform = AssisterPlatform.Desktop) { MenuContent(state, onQuickAdd, onVoice, onOpen, onSettings, onQuit) }
+        AssisterTheme(platform = AssisterPlatform.Desktop, shortcuts = shortcuts) { MenuContent(state, onQuickAdd, onVoice, onOpen, onSettings, onQuit) }
     }
 }
 
@@ -49,7 +53,7 @@ internal fun DesktopMenuBarWindow(position: MenuBarClick, state: BoardUiState, o
             Text(board?.timeUntilClose?.takeIf { it.isNotBlank() } ?: "", style = type.meta, color = colors.textMuted)
         }
         HorizontalDivider(color = colors.borderDefault)
-        MenuItem("Быстро добавить…", desktopQuickAddShortcut(System.getProperty("os.name")), onQuickAdd)
+        MenuItem("Быстро добавить…", AssisterTheme.shortcuts.quickAdd, onQuickAdd)
         MenuItem("Голосовая команда", "⌥Space", onVoice)
         HorizontalDivider(Modifier.padding(top = AssisterSpacing.s), color = colors.borderDefault)
         Text("БЛИЖАЙШИЕ ДЕДЛАЙНЫ", Modifier.padding(AssisterSpacing.m), style = type.meta, color = colors.textSecondary)

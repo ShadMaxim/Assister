@@ -72,7 +72,7 @@ internal fun DeskCommandBar(
             Text(placeholder, Modifier.weight(1f), style = AssisterTheme.typography.body, color = colors.textMuted,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (onSearch == null) Text("скоро", style = AssisterTheme.typography.meta, color = colors.textMuted, maxLines = 1)
-            Text(if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) "Ctrl+K" else "⌘K", Modifier.border(DeskCommandBarDimens.hairlineStroke, colors.borderStrong, AssisterTheme.shapes.item)
+            Text(AssisterTheme.shortcuts.search, Modifier.border(DeskCommandBarDimens.hairlineStroke, colors.borderStrong, AssisterTheme.shapes.item)
                 .padding(horizontal = DeskCommandBarDimens.spacingXs), style = AssisterTheme.typography.meta, color = colors.textMuted, maxLines = 1)
         }
         Row(Modifier.height(DeskCommandBarDimens.statusBar)
@@ -89,7 +89,7 @@ internal fun DeskCommandBar(
                 drawArc(iconColor, 0f, 180f, false, Offset(size.width * .16f, size.height * .31f), Size(size.width * .68f, size.height * .5f), style = Stroke(stroke, cap = StrokeCap.Round))
                 drawLine(iconColor, Offset(size.width * .5f, size.height * .81f), Offset(size.width * .5f, size.height * .98f), stroke, StrokeCap.Round)
             }
-            Text(if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) "Alt+Space" else "⌥Space", style = AssisterTheme.typography.meta, color = iconColor, maxLines = 1)
+            Text(AssisterTheme.shortcuts.voice, style = AssisterTheme.typography.meta, color = iconColor, maxLines = 1)
         }
     }
 }

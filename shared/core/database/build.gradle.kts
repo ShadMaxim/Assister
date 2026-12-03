@@ -15,6 +15,7 @@ kotlin {
             api(libs.room3.runtime)
             api(libs.sqlite.bundled)
             implementation(projects.shared.core.coroutines)
+            implementation(projects.shared.core.platform.api)
         }
     }
 }
@@ -27,4 +28,10 @@ dependencies {
 room3 {
     // Схемы каждой версии хранятся в репозитории: по ним пишутся и проверяются миграции.
     schemaDirectory("$projectDir/schemas")
+}
+
+tasks.withType<Test>().configureEach {
+    val schemas = layout.projectDirectory.dir("schemas/app.assister.core.database.AssisterDatabase")
+    inputs.dir(schemas)
+    systemProperty("assister.schemaDir", schemas.asFile.absolutePath)
 }

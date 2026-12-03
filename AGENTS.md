@@ -27,14 +27,17 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
 
 ```text
 build-logic/                    convention plugins (included build)
-apps/desktop/                   точка входа desktop: окно, граф Metro, жизненный цикл Decompose; native/macos — Swift и Objective-C помощники
+apps/desktop/                   точка входа desktop: окно, трей и меню, граф Metro, жизненный цикл Decompose
 apps/android/                   точка входа Android: Application с графом Metro, Activity с корнем Decompose
 shared/core/coroutines/         AppDispatchers
-shared/core/database/           Room: AssisterDatabase, сущности, DAO, схемы в schemas/
+shared/core/database/           Room: AssisterDatabase, сущности, DAO, AssisterMigrations, схемы в schemas/
 shared/core/decompose/          componentScope, Store → StateFlow UI-состояния, labels
 shared/core/di/                 общая StoreFactory MVIKotlin
 shared/core/time/               Clock и часовой пояс аккаунта
-shared/core/speech/             SpeechRecognizer; native/macos — Swift-помощник распознавания
+shared/core/platform/{api,impl} HostOs, AppDirectories (каталог профиля), AppInfo
+shared/core/files/{api,impl}    FilePicker, FileWriter
+shared/core/speech/{api,impl}   SpeechRecognizer; impl/native/macos — Swift-помощник распознавания
+shared/core/system/{api,impl}   запуск при входе, фоновый режим, глобальное сочетание; impl/native/macos — помощники
 shared/core/ui/                 тема AssisterTheme, шрифты, общие компоненты
 shared/domain/api/              модели, контракты репозиториев и use case
 shared/domain/impl/             use case и календарь недель
@@ -78,7 +81,9 @@ shared/feature/week/{api,impl,ui}   «Моя неделя»
 - Данные пользователя лежат в `~/Library/Application Support/Assister/`: `assister-room.db` — рабочая база Room, `assister.db` — база первого прототипа. Её данные один раз переносятся в Room при запуске (`PrototypeImport`), а сам файл остаётся нетронутым как резервная копия. Тесты работают с базой в памяти и временными файлами; в проверках файлы пользователя не меняй.
 - Схема базы под синхронизацию: UUID с устройства, ключи сортировки `SortKeys` вместо номеров позиций, время изменения и отметка удаления, назначение колонки в `kind`. Каждая запись идёт одной транзакцией DAO вместе с операцией в журнале `operations`.
 - Изменение схемы — новая `version` в `AssisterDatabase`, экспортированный JSON в `shared/core/database/schemas/`, миграция и тест на неё. Данные при миграции не удаляются.
-- Платформенный код — в `desktopMain` и `androidMain`; `commonMain` не использует API только одной платформы (например, `onPointerEvent`). Синхронизация и речь на Android ещё не подключены: открытые решения этапа 0 перечислены в `PRODUCT_SPEC.md`, без решения пользователя их не выбирай.
+- Платформенный код — в `desktopMain` и `androidMain`; `commonMain` не использует API только одной платформы (например, `onPointerEvent`).
+- Платформенная возможность — пара модулей `shared/core/<x>/api` (интерфейс в `commonMain`) и `shared/core/<x>/impl` (реализации в `desktopMain` и `androidMain`), как в android-native. Фичи и домен зависят только от `api`, приложения подключают `impl`.
+- ОС определяется один раз — внедряемым `HostOs`. macOS и Windows различаются привязкой в `desktopMain` по `HostOs`, а не проверками `os.name`; подписи сочетаний — `AssisterTheme.shortcuts`. Синхронизация и речь на Android ещё не подключены: открытые решения этапа 0 перечислены в `PRODUCT_SPEC.md`, без решения пользователя их не выбирай.
 
 ## Проверка
 
