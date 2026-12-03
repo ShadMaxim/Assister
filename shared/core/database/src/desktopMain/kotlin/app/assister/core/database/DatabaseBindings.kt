@@ -16,9 +16,23 @@ import dev.zacsweers.metro.SingleIn
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** Каталог данных desktop приложения на macOS. */
+/** Каталог данных desktop-приложения, зависящий от операционной системы. */
 object DesktopDataDirectory {
-    fun path(): Path = Path.of(System.getProperty("user.home"), "Library", "Application Support", "Assister")
+    fun path(): Path = path(
+        osName = System.getProperty("os.name"),
+        userHome = Path.of(System.getProperty("user.home")),
+        appData = System.getenv("APPDATA"),
+    )
+
+    internal fun path(osName: String, userHome: Path, appData: String?): Path = when {
+        osName.startsWith("Windows", ignoreCase = true) -> {
+            val roamingAppData = appData?.takeIf(String::isNotBlank)?.let(Path::of)
+                ?: userHome.resolve("AppData").resolve("Roaming")
+            roamingAppData.resolve("Assister")
+        }
+
+        else -> userHome.resolve("Library").resolve("Application Support").resolve("Assister")
+    }
 
     /** Файл базы Room. База прототипа `assister.db` лежит рядом и не изменяется. */
     fun databaseFile(): Path = path().resolve("assister-room.db")

@@ -27,6 +27,9 @@ internal fun AndroidWelcomeScreen(onContinue: (TimeZone) -> Unit, error: String?
     val colors = AssisterTheme.colors
     val type = AssisterTheme.typography
     var local by remember { mutableStateOf(true) }
+    var email by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    var codeRequested by remember { mutableStateOf(false) }
     var zoneText by remember { mutableStateOf(TimeZone.currentSystemDefault().id) }
     var validationError by remember { mutableStateOf<String?>(null) }
     Column(modifier.fillMaxSize().background(colors.bgBase).padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.xxl)) {
@@ -38,17 +41,24 @@ internal fun AndroidWelcomeScreen(onContinue: (TimeZone) -> Unit, error: String?
         Spacer(Modifier.height(AssisterSpacing.xl))
         Text("КАК НАЧАТЬ", style = type.meta, color = colors.textSecondary)
         WelcomeChoice("Начать без аккаунта", "Данные останутся только на этом устройстве. Аккаунт можно подключить позже.", local, enabled = !busy) { local = true }
-        WelcomeChoice("Войти по email", "Синхронизация появится вместе с аккаунтами.", !local, enabled = false) { local = false }
+        WelcomeChoice("Войти по email", "Синхронизация локальных проектов через одноразовый код.", !local, enabled = !busy) { local = false }
         Spacer(Modifier.height(AssisterSpacing.l))
-        Text("Часовой пояс", style = type.bodyStrong, color = colors.textPrimary)
-        OutlinedTextField(zoneText, { zoneText = it }, enabled = local && !busy, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text), label = { Text("Пояс устройства") }, modifier = Modifier.fillMaxWidth())
-        Text("Неделя закрывается в пн 00:00 по этому поясу. Поездки не сдвигают границу.", style = type.caption, color = colors.textSecondary)
-        if (!local) Text("Вход будет доступен с задачами аккаунтов.", style = type.caption, color = colors.warning)
+        if (local) {
+            Text("Часовой пояс", style = type.bodyStrong, color = colors.textPrimary)
+            OutlinedTextField(zoneText, { zoneText = it }, enabled = !busy, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text), label = { Text("Пояс устройства") }, modifier = Modifier.fillMaxWidth())
+            Text("Неделя закрывается в пн 00:00 по этому поясу. Поездки не сдвигают границу.", style = type.caption, color = colors.textSecondary)
+        } else {
+            OutlinedTextField(email, { email = it }, enabled = !busy && !codeRequested, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), label = { Text("Email") }, modifier = Modifier.fillMaxWidth())
+            if (codeRequested) OutlinedTextField(code, { code = it }, enabled = !busy, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("Одноразовый код") }, modifier = Modifier.fillMaxWidth())
+            Text(if (codeRequested) "Введите код из письма. Повторный запрос не создаёт новый локальный профиль." else "Сначала запросите одноразовый код для входа.", style = type.caption, color = colors.textSecondary)
+        }
         (error ?: validationError)?.let { Text(it, style = type.caption, color = colors.danger) }
         Spacer(Modifier.weight(1f))
-        Text("Продолжить", Modifier.align(Alignment.End).heightIn(min = AssisterSizes.Android.touchTarget).background(if (local && !busy) colors.accent else colors.controlOff, AssisterTheme.shapes.control).clickable(enabled = local && !busy, role = Role.Button) {
-            runCatching { TimeZone.of(zoneText) }.onSuccess { validationError = null; onContinue(it) }.onFailure { validationError = "Укажите часовой пояс в формате Europe/Minsk" }
-        }.semantics { contentDescription = "Продолжить" }.padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.m).wrapContentHeight(Alignment.CenterVertically), style = type.bodyStrong, color = if (local && !busy) colors.onAccent else colors.textMuted)
+        Text(if (local) "Продолжить" else if (codeRequested) "Войти" else "Получить код", Modifier.align(Alignment.End).heightIn(min = AssisterSizes.Android.touchTarget).background(if (!busy) colors.accent else colors.controlOff, AssisterTheme.shapes.control).clickable(enabled = !busy, role = Role.Button) {
+            if (local) runCatching { TimeZone.of(zoneText) }.onSuccess { validationError = null; onContinue(it) }.onFailure { validationError = "Укажите часовой пояс в формате Europe/Minsk" }
+            else if (!codeRequested) { codeRequested = true; validationError = "Облачный вход пока не настроен: добавьте Supabase URL и anon key." }
+            else validationError = "Облачный вход пока не настроен: подтверждение кода недоступно."
+        }.semantics { contentDescription = if (local) "Продолжить" else if (codeRequested) "Войти" else "Получить код" }.padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.m).wrapContentHeight(Alignment.CenterVertically), style = type.bodyStrong, color = if (!busy) colors.onAccent else colors.textMuted)
     }
 }
 
