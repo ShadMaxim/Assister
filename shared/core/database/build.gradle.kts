@@ -14,7 +14,7 @@ kotlin {
         commonMain.dependencies {
             api(libs.room3.runtime)
             api(libs.sqlite.bundled)
-            implementation(project(":shared:core:coroutines"))
+            implementation(projects.shared.core.coroutines)
         }
     }
 }

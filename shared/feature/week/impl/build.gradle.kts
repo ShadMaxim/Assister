@@ -5,7 +5,7 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":shared:feature:week:api"))
+            implementation(projects.shared.feature.week.api)
         }
     }
 }

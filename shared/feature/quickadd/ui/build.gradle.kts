@@ -5,7 +5,7 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":shared:feature:quickadd:api"))
+            implementation(projects.shared.feature.quickadd.api)
         }
     }
 }

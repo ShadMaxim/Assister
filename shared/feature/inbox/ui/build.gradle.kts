@@ -5,7 +5,7 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":shared:feature:inbox:api"))
+            implementation(projects.shared.feature.inbox.api)
         }
         androidMain.dependencies { implementation(libs.androidx.activity.compose) }
     }

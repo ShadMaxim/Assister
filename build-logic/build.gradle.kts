@@ -20,6 +20,10 @@ gradlePlugin {
             id = "assister.kmp.compose"
             implementationClass = "KmpComposeConventionPlugin"
         }
+        register("desktopApplication") {
+            id = "assister.desktop.application"
+            implementationClass = "DesktopApplicationConventionPlugin"
+        }
         register("metro") {
             id = "assister.metro"
             implementationClass = "MetroConventionPlugin"

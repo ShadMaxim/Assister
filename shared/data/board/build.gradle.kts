@@ -9,10 +9,10 @@ kotlin {
             languageSettings.optIn("kotlin.uuid.ExperimentalUuidApi")
         }
         commonMain.dependencies {
-            implementation(project(":shared:domain:api"))
-            implementation(project(":shared:core:database"))
-            implementation(project(":shared:core:coroutines"))
-            implementation(project(":shared:core:time"))
+            implementation(projects.shared.domain.api)
+            implementation(projects.shared.core.database)
+            implementation(projects.shared.core.coroutines)
+            implementation(projects.shared.core.time)
             implementation(libs.kotlinx.serialization.json)
         }
         named("desktopMain") {
@@ -26,7 +26,7 @@ kotlin {
                 implementation(libs.coroutines.test)
                 implementation(libs.kotlinx.serialization.json)
                 // Реальный расчёт и use case закрытия недели проверяются на базе Room.
-                implementation(project(":shared:domain:impl"))
+                implementation(projects.shared.domain.impl)
             }
         }
     }

@@ -6,17 +6,17 @@ plugins {
 kotlin {
     sourceSets {
         commonTest.dependencies {
-            implementation(project(":shared:domain:impl"))
+            implementation(projects.shared.domain.impl)
         }
         commonMain.dependencies {
             implementation(libs.kotlinx.serialization.json)
-            implementation(project(":shared:core:time"))
-            implementation(project(":shared:core:speech"))
-            implementation(project(":shared:feature:root:api"))
-            implementation(project(":shared:feature:board:api"))
-            implementation(project(":shared:feature:week:api"))
-            implementation(project(":shared:feature:inbox:api"))
-            implementation(project(":shared:feature:quickadd:api"))
+            implementation(projects.shared.core.time)
+            implementation(projects.shared.core.speech)
+            implementation(projects.shared.feature.root.api)
+            implementation(projects.shared.feature.board.api)
+            implementation(projects.shared.feature.week.api)
+            implementation(projects.shared.feature.inbox.api)
+            implementation(projects.shared.feature.quickadd.api)
         }
     }
 }

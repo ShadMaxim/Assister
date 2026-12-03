@@ -5,8 +5,8 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":shared:core:time"))
-            implementation(project(":shared:feature:inbox:api"))
+            implementation(projects.shared.core.time)
+            implementation(projects.shared.feature.inbox.api)
         }
     }
 }

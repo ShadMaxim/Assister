@@ -2,8 +2,7 @@ import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.gradle.language.jvm.tasks.ProcessResources
 
 plugins {
-    alias(libs.plugins.assister.kmp.compose)
-    alias(libs.plugins.assister.metro)
+    alias(libs.plugins.assister.desktop.application)
 }
 
 kotlin {
@@ -15,35 +14,34 @@ kotlin {
         }
         named("desktopMain") {
             dependencies {
-                implementation(compose.desktop.currentOs)
                 implementation(libs.jna)
                 implementation(libs.jna.platform)
                 runtimeOnly(libs.coroutines.swing)
                 implementation(libs.decompose)
                 implementation(libs.decompose.compose)
 
-                implementation(project(":shared:core:coroutines"))
-                implementation(project(":shared:core:database"))
-                implementation(project(":shared:core:decompose"))
-                implementation(project(":shared:core:di"))
-                implementation(project(":shared:core:time"))
-                implementation(project(":shared:core:ui"))
-                implementation(project(":shared:core:speech"))
-                implementation(project(":shared:domain:api"))
-                implementation(project(":shared:domain:impl"))
-                implementation(project(":shared:data:board"))
-                implementation(project(":shared:feature:root:api"))
-                implementation(project(":shared:feature:root:impl"))
-                implementation(project(":shared:feature:root:ui"))
-                implementation(project(":shared:feature:board:api"))
-                implementation(project(":shared:feature:board:impl"))
-                implementation(project(":shared:feature:board:ui"))
-                implementation(project(":shared:feature:week:api"))
-                implementation(project(":shared:feature:week:impl"))
-                implementation(project(":shared:feature:week:ui"))
-                implementation(project(":shared:feature:inbox:impl"))
-                implementation(project(":shared:feature:quickadd:impl"))
-                implementation(project(":shared:feature:quickadd:ui"))
+                implementation(projects.shared.core.coroutines)
+                implementation(projects.shared.core.database)
+                implementation(projects.shared.core.decompose)
+                implementation(projects.shared.core.di)
+                implementation(projects.shared.core.time)
+                implementation(projects.shared.core.ui)
+                implementation(projects.shared.core.speech)
+                implementation(projects.shared.domain.api)
+                implementation(projects.shared.domain.impl)
+                implementation(projects.shared.data.board)
+                implementation(projects.shared.feature.root.api)
+                implementation(projects.shared.feature.root.impl)
+                implementation(projects.shared.feature.root.ui)
+                implementation(projects.shared.feature.board.api)
+                implementation(projects.shared.feature.board.impl)
+                implementation(projects.shared.feature.board.ui)
+                implementation(projects.shared.feature.week.api)
+                implementation(projects.shared.feature.week.impl)
+                implementation(projects.shared.feature.week.ui)
+                implementation(projects.shared.feature.inbox.impl)
+                implementation(projects.shared.feature.quickadd.impl)
+                implementation(projects.shared.feature.quickadd.ui)
             }
         }
     }
@@ -107,7 +105,7 @@ tasks.register<JavaExec>("runDesktopDebug") {
 val hotKeyHelperDirectory = layout.buildDirectory.dir("generated/hotkey-helper")
 val hotKeyHelper = hotKeyHelperDirectory.map { it.file("hotkey-helper") }
 val compileHotKeyHelper = tasks.register<Exec>("compileHotKeyHelper") {
-    val source = layout.projectDirectory.file("src/macosMain/swift/HotKeyHelper.swift")
+    val source = layout.projectDirectory.file("native/macos/HotKeyHelper.swift")
     inputs.file(source)
     outputs.file(hotKeyHelper)
     onlyIf { System.getProperty("os.name").startsWith("Mac") }
@@ -123,7 +121,7 @@ tasks.named<ProcessResources>("desktopProcessResources") {
 val loginItemBridgeDirectory = layout.buildDirectory.dir("generated/login-item-bridge")
 val loginItemBridge = loginItemBridgeDirectory.map { it.file("liblogin-item-bridge.dylib") }
 val compileLoginItemBridge = tasks.register<Exec>("compileLoginItemBridge") {
-    val source = layout.projectDirectory.file("src/macosMain/objectivec/LoginItemBridge.m")
+    val source = layout.projectDirectory.file("native/macos/LoginItemBridge.m")
     inputs.file(source)
     outputs.file(loginItemBridge)
     onlyIf { System.getProperty("os.name").startsWith("Mac") }

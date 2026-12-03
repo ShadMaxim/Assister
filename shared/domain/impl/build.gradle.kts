@@ -6,8 +6,8 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":shared:domain:api"))
-            implementation(project(":shared:core:time"))
+            implementation(projects.shared.domain.api)
+            implementation(projects.shared.core.time)
         }
 
         named("desktopTest") {

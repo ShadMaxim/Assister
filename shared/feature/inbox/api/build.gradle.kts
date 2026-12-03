@@ -5,7 +5,7 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            api(project(":shared:feature:board:api"))
+            api(projects.shared.feature.board.api)
         }
     }
 }

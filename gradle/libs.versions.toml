@@ -74,6 +74,7 @@ android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version
 # Convention plugins из build-logic
 assister-kmp-library = { id = "assister.kmp.library" }
 assister-kmp-compose = { id = "assister.kmp.compose" }
+assister-desktop-application = { id = "assister.desktop.application" }
 assister-metro = { id = "assister.metro" }
 assister-feature-api = { id = "assister.feature.api" }
 assister-feature-impl = { id = "assister.feature.impl" }

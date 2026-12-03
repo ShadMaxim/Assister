@@ -5,9 +5,9 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":shared:core:time"))
-            implementation(project(":shared:feature:board:api"))
-            implementation(project(":shared:domain:api"))
+            implementation(projects.shared.core.time)
+            implementation(projects.shared.feature.board.api)
+            implementation(projects.shared.domain.api)
             implementation(libs.kotlinx.datetime)
         }
         androidMain.dependencies { implementation(libs.androidx.activity.compose) }

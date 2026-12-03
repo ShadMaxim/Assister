@@ -5,7 +5,7 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            api(project(":shared:core:coroutines"))
+            api(projects.shared.core.coroutines)
             api(libs.decompose)
             api(libs.essenty.lifecycle.coroutines)
             api(libs.mvikotlin)

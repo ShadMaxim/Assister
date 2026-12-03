@@ -5,8 +5,8 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":shared:core:time"))
-            implementation(project(":shared:feature:quickadd:api"))
+            implementation(projects.shared.core.time)
+            implementation(projects.shared.feature.quickadd.api)
         }
     }
 }

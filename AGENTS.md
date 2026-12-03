@@ -27,13 +27,14 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
 
 ```text
 build-logic/                    convention plugins (included build)
-apps/desktop/                   точка входа macOS: окно, граф Metro, жизненный цикл Decompose
+apps/desktop/                   точка входа desktop: окно, граф Metro, жизненный цикл Decompose; native/macos — Swift и Objective-C помощники
 apps/android/                   точка входа Android: Application с графом Metro, Activity с корнем Decompose
 shared/core/coroutines/         AppDispatchers
 shared/core/database/           Room: AssisterDatabase, сущности, DAO, схемы в schemas/
 shared/core/decompose/          componentScope, Store → StateFlow UI-состояния, labels
 shared/core/di/                 общая StoreFactory MVIKotlin
 shared/core/time/               Clock и часовой пояс аккаунта
+shared/core/speech/             SpeechRecognizer; native/macos — Swift-помощник распознавания
 shared/core/ui/                 тема AssisterTheme, шрифты, общие компоненты
 shared/domain/api/              модели, контракты репозиториев и use case
 shared/domain/impl/             use case и календарь недель
@@ -43,12 +44,13 @@ shared/feature/board/{api,impl,ui}  доска проекта
 shared/feature/week/{api,impl,ui}   «Моя неделя»
 ```
 
-Новый модуль — каталог с `build.gradle.kts` и строка `include(...)` в `settings.gradle.kts`. Модуль применяет один convention plugin по слою:
+Новый модуль — каталог с `build.gradle.kts` и строка `include(...)` в `settings.gradle.kts`. Модули подключаются типобезопасно: `implementation(projects.shared.core.ui)`. В KMP-модулях зависимости объявляются в source set (`commonMain`, `desktopMain`, `androidMain`): конфигураций `implementation` и `api` вне source set у них нет. Модуль применяет один convention plugin по слою:
 
 | Плагин | Для чего |
 | --- | --- |
 | `assister.kmp.library` | общий KMP-модуль без Compose; цели desktop и Android |
 | `assister.kmp.compose` | KMP-модуль с Compose |
+| `assister.desktop.application` | `apps/desktop`: только цель desktop JVM, Compose и Metro |
 | `assister.metro` | добавить к модулю с аннотациями Metro |
 | `assister.feature.api` | `feature/<name>/api` |
 | `assister.feature.impl` | `feature/<name>/impl` (уже включает Metro, MVIKotlin, Decompose, core и domain api) |

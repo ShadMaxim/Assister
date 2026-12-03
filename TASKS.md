@@ -4,14 +4,15 @@
 
 ## Прогресс
 
-**Выполнено 131 из 176 (74%). В работе 0. Открыто 45.**
+**Выполнено 132 из 183 (72%). В работе 0. Открыто 51.**
 
-- **Текущая задача** — `R03` (следующая, планирование не начато).
+- **Текущая задача** — `R03` (следующая, планирование не начато). Архитектурный рефакторинг идёт отдельно в ветке `refactor/architecture`: следующая — `K02`.
 - **Отложенные решения** — Windows-задачи `N03`–`N08` отложены до самого конца: сейчас нет устройства Windows для проверки. `A21`, облачный вход Android, остаётся в завершающем этапе после локальных клиентов. `T06` и `T07` сохранены открытыми как подготовка к этому этапу; `T12` ждёт проверки SpeechAnalyzer на macOS 26, офлайн-режима и поведения без локали.
 
 | Раздел | Выполнено | Всего |
 | --- | ---: | ---: |
 | Основа проекта | 11 | 11 |
+| Архитектура под CMP | 1 | 7 |
 | Этап 0. Технические проверки | 12 | 13 |
 | Этап 1. Проекты и навигация desktop | 10 | 10 |
 | Этап 1. Доска, колонки и действия | 13 | 13 |
@@ -26,7 +27,7 @@
 | Этап 6. Синхронизация и серверное закрытие недели | 0 | 16 |
 | Этап 7. Межплатформенные приёмки с сервером | 0 | 4 |
 | После первой версии | 2 | 8 |
-| **Итого** | **131** | **176** |
+| **Итого** | **132** | **183** |
 
 ## Как вести бэклог
 
@@ -133,6 +134,47 @@
   - Зависимости — `F03`, `F05`.
   - Подключить выбор проекта, создание проекта по имени, добавление колонки и карточки, отметку выполнения.
   - **Приёмка** — Упрощённая доска работает через Component и Store. Основание — BoardContent, BoardStoreTest и BoardScreenRenderTest. Полный D-Board разбит ниже.
+
+### Архитектура под CMP
+
+Рефакторинг по образцу android-native `release-7.152.0` идёт в ветке `refactor/architecture`, по одному этапу с проверкой. Согласованные решения: UI подключается через контракт `XxxUi : Renderer<XxxComponent>` в `api` и DI, реализации — в модулях `ui-desktop`, `ui-mobile` и `ui-shared`; macOS или Windows выбирается во время работы по `HostOs` в одном `desktopMain`; домен остаётся одним `shared/domain/{api,impl}`, из него уходят платформенные контракты. Не переносим из android-native: автообнаружение модулей, DSL вариантов фич, iOS framework, Arrow.
+
+- [x] **K01 · Сборка: приложение desktop без Android-цели**
+  - Можно брать самостоятельно.
+  - Ввести `assister.desktop.application` (только цель desktop JVM, Compose, Metro) и типобезопасные `projects.*`. Перенести нативные исходники macOS из `src/macosMain` в `native/macos`.
+  - **Приёмка** — `desktopTest`, `:apps:desktop:compileKotlinDesktop`, `:apps:desktop:createDistributable` и `:apps:android:assembleDebug` проходят так же, как до изменений; у `apps/desktop` нет Android-цели.
+  - **Решение** — Проверку «зависимости вне source set» из android-native не переносим: у KMP-модулей Assister нет конфигураций `api`, `implementation`, `compileOnly` и `runtimeOnly`, Gradle сам роняет такую сборку (проверено на `:shared:core:time`).
+  - **Результат** — `desktopTest`, `:apps:desktop:compileKotlinDesktop`, `:apps:desktop:createDistributable` и `:apps:android:assembleDebug` на JDK 21 — `BUILD SUCCESSFUL`; Swift- и Objective-C-помощники собраны из `native/macos`. В `:apps:desktop:tasks --all` нет Android-задач. 94 PNG рендера побайтно совпали с эталоном, сохранённым до рефакторинга в `build/refactor-baseline/png` (коммит `43b935e`).
+
+- [ ] **K02 · Платформенные возможности в core/<x>/api и impl**
+  - Зависимости — `K01`.
+  - `core/platform` (`AppDirectories`, `AppInfo`, `HostOs`), `core/files` (`FilePicker`, `FileWriter`), `core/system` (запуск при входе, глобальная клавиша, фоновый режим), `core/speech` на api и impl. Один `DatabaseBindings` в `commonMain`. `isValidWebAddress` без expect/actual. Удалить `DesktopSettingsRuntime`, убрать `isWindows` из `Main.kt` и `os.name` из общего UI.
+  - **Приёмка** — Платформенных контрактов нет в `domain/api`, список миграций объявлен один раз, тесты каталогов данных и настроек проходят.
+
+- [ ] **K03 · Общий запуск приложения**
+  - Зависимости — `K02`.
+  - Общий `AppStartup` с шагами через `@ContributesIntoSet` (импорт прототипа — только desktop), монитор границы недели в shared. Android начинает закрывать пропущенные недели при запуске.
+  - **Приёмка** — Порядок шагов запуска покрыт тестом; на Android вызывается `CatchUpWeeksUseCase`.
+
+- [ ] **K04 · Разделение root**
+  - Зависимости — `K03`.
+  - Вынести фичи `search`, `settings`, `voice`, `week-archive`. Конфигурации навигации без `Android*`; различие стека desktop и mobile — параметр фабрики корня. Логика из `RootContent` — в компонент и Store.
+  - **Приёмка** — `root` содержит только навигацию; `RootNavigationTest` покрывает оба стека.
+
+- [ ] **K05 · UI по форм-фактору**
+  - Зависимости — `K04`.
+  - `core/render`, `XxxUi` в `api`, реализации в `ui-desktop` и `ui-mobile`, общие части в `ui-shared`; без префиксов `Android`/`Desktop`. «Назад» — `BackCallback` в компонентах вместо expect/actual. Запрет зависимостей `ui-* → чужой ui-*` и `ui-desktop ↔ ui-mobile`.
+  - **Приёмка** — Desktop-приложение собирается без `ui-mobile`, Android — без `ui-desktop`; PNG рендера совпадают с эталоном до рефакторинга.
+
+- [ ] **K06 · Данные и тесты архитектуры**
+  - Зависимости — `K05`.
+  - Вынести `data/prototype` (только desktop) и `data/trello` из `data/board`. По желанию — тесты архитектуры на Konsist.
+  - **Приёмка** — `data/board` не содержит платформенного кода.
+
+- [ ] **K07 · Документация архитектуры**
+  - Зависимости — `K06`.
+  - Обновить `AGENTS.md`, ссылки скилла `architecture.md` и `android-native.md`.
+  - **Приёмка** — Карта модулей и правила совпадают с кодом.
 
 ### Этап 0. Технические проверки
 

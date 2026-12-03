@@ -17,6 +17,9 @@ dependencyResolutionManagement {
 
 rootProject.name = "Assister"
 
+// Модули подключаются типобезопасно: implementation(projects.shared.core.ui).
+enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+
 include(":apps:desktop")
 include(":apps:android")
 

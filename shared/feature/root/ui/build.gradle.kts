@@ -5,11 +5,11 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":shared:feature:root:api"))
-            implementation(project(":shared:feature:board:ui"))
-            implementation(project(":shared:feature:week:ui"))
-            implementation(project(":shared:feature:inbox:ui"))
-            implementation(project(":shared:feature:quickadd:ui"))
+            implementation(projects.shared.feature.root.api)
+            implementation(projects.shared.feature.board.ui)
+            implementation(projects.shared.feature.week.ui)
+            implementation(projects.shared.feature.inbox.ui)
+            implementation(projects.shared.feature.quickadd.ui)
         }
         androidMain.dependencies { implementation(libs.androidx.activity.compose) }
     }

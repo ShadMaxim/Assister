@@ -40,6 +40,9 @@ internal fun Project.commonMainDependencies(block: KotlinDependencyHandler.() ->
 internal fun Project.commonTestDependencies(block: KotlinDependencyHandler.() -> Unit) =
     kotlinMultiplatform { sourceSets.getByName("commonTest").dependencies(block) }
 
+internal fun Project.desktopMainDependencies(block: KotlinDependencyHandler.() -> Unit) =
+    kotlinMultiplatform { sourceSets.getByName("desktopMain").dependencies(block) }
+
 internal fun Project.desktopTestDependencies(block: KotlinDependencyHandler.() -> Unit) =
     kotlinMultiplatform { sourceSets.getByName("desktopTest").dependencies(block) }
 

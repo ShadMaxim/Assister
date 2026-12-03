@@ -7,7 +7,7 @@ kotlin {
         commonMain.dependencies {
             api(libs.coroutines.core)
             api(libs.kotlinx.datetime)
-            api(project(":shared:core:time"))
+            api(projects.shared.core.time)
         }
     }
 }

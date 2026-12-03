@@ -5,10 +5,10 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            api(project(":shared:feature:board:api"))
-            api(project(":shared:feature:week:api"))
-            api(project(":shared:feature:inbox:api"))
-            api(project(":shared:feature:quickadd:api"))
+            api(projects.shared.feature.board.api)
+            api(projects.shared.feature.week.api)
+            api(projects.shared.feature.inbox.api)
+            api(projects.shared.feature.quickadd.api)
         }
     }
 }
