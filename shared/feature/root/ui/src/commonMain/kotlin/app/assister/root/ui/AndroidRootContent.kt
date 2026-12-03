@@ -64,18 +64,18 @@ fun AndroidRootContent(component: RootComponent, modifier: Modifier = Modifier) 
                     when (val instance = child.instance) {
                         RootComponent.Child.Projects -> AndroidProjectsScreen(boardState, archiveState?.projects?.size, board::onIntent, component::showAndroidProject, component::showArchive, component::showSettings)
                         is RootComponent.Child.AndroidBoard -> boardStates.SaveableStateProvider(instance.projectId) {
-                            AndroidBoardContent(board, component::showProjects, component::showSearch, { component.showQuickAdd(instance.projectId) }, Modifier.fillMaxSize())
+                            AndroidBoardContent(board, component::showProjects, component::showSearch, { component.showQuickAdd(instance.projectId) }, { draft, onText -> component.showCommentVoice(draft, onText) }, Modifier.fillMaxSize())
                         }
                         is RootComponent.Child.MyWeek -> AndroidMyWeekContent(instance.component, component::openAndroidWeekCard, Modifier.fillMaxSize())
                         is RootComponent.Child.Inbox -> AndroidInboxContent(instance.component, component::showInboxArchive, Modifier.fillMaxSize())
                         is RootComponent.Child.Archive -> ArchiveContent(instance.component, component::showProjects, Modifier.fillMaxSize(), instance.selectedProjectId)
-                        is RootComponent.Child.WeekArchive -> WeekArchiveContent(instance.component, component::showBoard, Modifier.fillMaxSize())
-                        is RootComponent.Child.Settings -> SettingsContent(instance.component)
+                        is RootComponent.Child.WeekArchive -> AndroidWeekArchiveContent(instance.component, component::showProjects, Modifier.fillMaxSize())
+                        is RootComponent.Child.Settings -> AndroidSettingsContent(instance.component, Modifier.fillMaxSize())
                         is RootComponent.Child.Board -> {
                             val id = projectId
                             if (id == null) AndroidProjectsScreen(boardState, archiveState?.projects?.size, board::onIntent, component::showAndroidProject, component::showArchive, component::showSettings)
                             else boardStates.SaveableStateProvider(id) {
-                                AndroidBoardContent(board, component::showProjects, component::showSearch, { component.showQuickAdd(id) }, Modifier.fillMaxSize())
+                                AndroidBoardContent(board, component::showProjects, component::showSearch, { component.showQuickAdd(id) }, { draft, onText -> component.showCommentVoice(draft, onText) }, Modifier.fillMaxSize())
                             }
                         }
                     }
@@ -120,9 +120,26 @@ fun AndroidRootContent(component: RootComponent, modifier: Modifier = Modifier) 
     if ((active is RootComponent.Child.Projects || active is RootComponent.Child.Board && projectId == null) && boardState is BoardUiState.Content && (boardState as BoardUiState.Content).projectDialogOpen) {
         NewProjectDialog(boardState as BoardUiState.Content, board::onIntent)
     }
-    voice.child?.instance?.let { VoiceDialog(it) }
+    voice.child?.instance?.let { AndroidVoiceSheet(it) }
     quickAdd.child?.instance?.let { quick ->
         AndroidQuickAddDialog(quick)
+    }
+    (boardState as? BoardUiState.Content)?.weekSummary?.let { summary ->
+        AndroidWeekSummaryDialog(
+            summary = summary,
+            onWeek = {
+                board.onIntent(BoardIntent.DismissWeekSummary(summary.weekStart))
+                component.showMyWeek()
+            },
+            onArchive = summary.projects.firstOrNull { it.projectId.isNotEmpty() }?.let { project -> {
+                board.onIntent(BoardIntent.DismissWeekSummary(summary.weekStart))
+                component.showWeekArchive(project.projectId, project.name, summary.weekStart)
+            } },
+            onDismiss = {
+                board.onIntent(BoardIntent.DismissWeekSummary(summary.weekStart))
+                component.showBoard()
+            },
+        )
     }
 }
 

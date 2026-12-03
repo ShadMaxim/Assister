@@ -30,7 +30,7 @@ import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 
 @Composable
-internal fun AndroidCardScreen(card: CardDetailsItem, onIntent: (BoardIntent) -> Unit, modifier: Modifier = Modifier, undoNotice: UndoNoticeItem? = null) {
+internal fun AndroidCardScreen(card: CardDetailsItem, onIntent: (BoardIntent) -> Unit, modifier: Modifier = Modifier, undoNotice: UndoNoticeItem? = null, onCommentVoice: ((String, (String) -> Unit) -> Unit)? = null) {
     val colors = AssisterTheme.colors
     val typography = AssisterTheme.typography
     var menu by rememberSaveable(card.id) { mutableStateOf(false) }
@@ -131,6 +131,10 @@ internal fun AndroidCardScreen(card: CardDetailsItem, onIntent: (BoardIntent) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
                 AssisterTextField(comment, { if (!card.commentAdding) { comment = it; commentVersion = null } }, "Комментарий", ::sendComment,
                     Modifier.weight(1f).semantics { contentDescription = "Новый комментарий" }, readOnly = card.commentAdding)
+                if (onCommentVoice != null) Box(Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Надиктовать комментарий" }
+                    .clickable(enabled = !card.commentAdding, role = Role.Button) { onCommentVoice(comment) { text -> comment = text; commentVersion = null } }, contentAlignment = Alignment.Center) {
+                    Text("●", style = typography.bodyStrong, color = colors.accent)
+                }
                 Box(Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Отправить комментарий" }
                     .clickable(enabled = !card.commentAdding && comment.isNotBlank(), role = Role.Button, onClick = ::sendComment), contentAlignment = Alignment.Center) {
                     Text("➤", style = typography.bodyStrong, color = colors.accent)

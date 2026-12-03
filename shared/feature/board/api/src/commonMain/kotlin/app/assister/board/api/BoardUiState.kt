@@ -58,7 +58,7 @@ data class WeekSummaryItem(
 )
 
 @Immutable
-data class WeekSummaryProjectItem(val name: String, val color: ProjectColor, val archived: Int, val carried: Int, val raised: Int)
+data class WeekSummaryProjectItem(val name: String, val color: ProjectColor, val archived: Int, val carried: Int, val raised: Int, val projectId: String = "")
 
 @Immutable
 data class WeekSummaryCardItem(val title: String, val projectName: String, val carryCount: Int)

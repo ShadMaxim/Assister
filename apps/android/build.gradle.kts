@@ -30,6 +30,7 @@ dependencies {
     implementation(libs.compose.runtime)
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui)
+    implementation(libs.compose.ui.tooling.preview)
 
     implementation(project(":shared:core:coroutines"))
     implementation(project(":shared:core:database"))

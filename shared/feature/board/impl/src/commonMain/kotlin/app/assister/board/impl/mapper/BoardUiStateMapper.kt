@@ -63,7 +63,7 @@ class BoardUiStateMapper(private val timeZoneProvider: AccountTimeZoneProvider) 
                     dismissing = state.dismissingWeekSummary,
                     dismissFailed = state.weekSummaryDismissFailed,
                     projects = summary.projects.map {
-                        WeekSummaryProjectItem(it.name, ProjectColor.entries.firstOrNull { color -> color.name.equals(it.color, ignoreCase = true) } ?: ProjectColor.Green, it.archived, it.carried, it.raised)
+                        WeekSummaryProjectItem(it.name, ProjectColor.entries.firstOrNull { color -> color.name.equals(it.color, ignoreCase = true) } ?: ProjectColor.Green, it.archived, it.carried, it.raised, it.id)
                     }.toImmutableList(),
                     mostCarried = summary.mostCarried.map { WeekSummaryCardItem(it.title, it.projectName, it.carryCount) }.toImmutableList(),
                 )

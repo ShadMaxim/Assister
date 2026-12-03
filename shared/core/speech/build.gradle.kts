@@ -6,6 +6,7 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies { api(libs.coroutines.core) }
+        androidMain.dependencies { implementation(libs.androidx.activity.compose) }
         desktopMain.dependencies {
             implementation(project(":shared:core:coroutines"))
             implementation(libs.kotlinx.serialization.json)

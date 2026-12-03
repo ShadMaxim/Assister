@@ -4,6 +4,7 @@ import android.content.Context
 import app.assister.core.coroutines.AppDispatchers
 import app.assister.data.board.SearchIndexer
 import app.assister.domain.api.usecase.LoadAccountTimeZoneUseCase
+import app.assister.core.speech.AndroidSpeechRecognizer
 import app.assister.root.api.RootComponent
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
@@ -19,6 +20,8 @@ interface AndroidAppGraph {
 
     val loadAccountTimeZone: LoadAccountTimeZoneUseCase
     val dispatchers: AppDispatchers
+    val exportFilePicker: AndroidExportFilePicker
+    val speechRecognizer: AndroidSpeechRecognizer
 
     @DependencyGraph.Factory
     fun interface Factory {

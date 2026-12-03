@@ -51,17 +51,17 @@ import app.assister.core.ui.theme.AssisterRadius
 import kotlinx.coroutines.delay
 
 @Composable
-fun AndroidBoardContent(component: BoardComponent, onProjects: () -> Unit, onSearch: () -> Unit, onQuickAdd: () -> Unit, modifier: Modifier = Modifier) {
+fun AndroidBoardContent(component: BoardComponent, onProjects: () -> Unit, onSearch: () -> Unit, onQuickAdd: () -> Unit, onCommentVoice: ((String, (String) -> Unit) -> Unit)? = null, modifier: Modifier = Modifier) {
     val state by component.uiState.collectAsState()
     val selected = (state as? BoardUiState.Content)?.selectedCard
     AndroidCardBackHandler(selected != null) {
         if (selected != null && !selected.titleSaving && !selected.descriptionSaving) component.onIntent(BoardIntent.CloseCard)
     }
-    AndroidBoardScreen(state, component::onIntent, onProjects, onSearch, onQuickAdd, modifier)
+    AndroidBoardScreen(state, component::onIntent, onProjects, onSearch, onQuickAdd, onCommentVoice, modifier)
 }
 
 @Composable
-internal fun AndroidBoardScreen(state: BoardUiState, onIntent: (BoardIntent) -> Unit, onProjects: () -> Unit, onSearch: () -> Unit, onQuickAdd: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AndroidBoardScreen(state: BoardUiState, onIntent: (BoardIntent) -> Unit, onProjects: () -> Unit, onSearch: () -> Unit, onQuickAdd: () -> Unit, onCommentVoice: ((String, (String) -> Unit) -> Unit)? = null, modifier: Modifier = Modifier) {
     val undo = (state as? BoardUiState.Content)?.undoNotice
     LaunchedEffect(undo?.id, undo?.busy, undo?.error) {
         if (undo != null && !undo.busy) { delay(8_000); onIntent(BoardIntent.DismissUndo(undo.id)) }
@@ -71,7 +71,7 @@ internal fun AndroidBoardScreen(state: BoardUiState, onIntent: (BoardIntent) -> 
     var selectedId by rememberSaveable(boardState?.projectId) { mutableStateOf(boardState?.columns?.firstOrNull()?.id) }
     val selectedCard = (state as? BoardUiState.Content)?.selectedCard
     if (selectedCard != null) {
-        AndroidCardScreen(selectedCard, onIntent, modifier, undo)
+        AndroidCardScreen(selectedCard, onIntent, modifier, undo, onCommentVoice)
         return
     }
     val colors = AssisterTheme.colors
