@@ -41,6 +41,7 @@ fun MyWeekScreen(state: MyWeekUiState, onIntent: (MyWeekIntent) -> Unit, modifie
                 verticalArrangement = Arrangement.spacedBy(MyWeekScreenDimens.spacingL),
             ) {
                 MyWeekHeader(state, onIntent)
+                state.fridayReview?.let { FridayReviewSection(it, onIntent) }
                 if (state.groups.isEmpty()) {
                     Text("На этой неделе пока нет карточек", style = AssisterTheme.typography.body, color = AssisterTheme.colors.textMuted)
                 }

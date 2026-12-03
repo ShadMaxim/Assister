@@ -1,0 +1,20 @@
+{
+  "id": "board-partial",
+  "name": "Частичный экспорт",
+  "lists": [
+    { "id": "list-main", "name": "В работе" }
+  ],
+  "cards": [
+    { "id": "card-kept", "name": "Сохранить", "idList": "list-main", "dueComplete": false, "closed": false },
+    { "id": "card-orphan", "name": "Без списка", "idList": "list-missing", "pos": 2 },
+    { "id": "card-invalid", "desc": "Нет заголовка", "idList": "list-main", "pos": 3 }
+  ],
+  "checklists": [
+    { "id": "check-orphan", "idCard": "card-not-exported", "name": "Недоступный", "checkItems": [] }
+  ],
+  "actions": [
+    { "id": "comment-orphan", "type": "commentCard", "date": "2026-12-01T10:00:00.000Z", "data": { "card": { "id": "card-not-exported" }, "text": "Не привязать" } },
+    { "id": "invalid-comment", "type": "commentCard", "data": { "text": "Без даты и карточки" } },
+    { "id": "ignored-action", "type": "updateCard", "data": {} }
+  ]
+}

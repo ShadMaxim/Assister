@@ -76,4 +76,31 @@ class AndroidMyWeekScreenTest {
             assertTrue(texts.contains("На этой неделе пока нет карточек"))
         } finally { scene.close() }
     }
+
+    @Test fun fridayReviewFitsPhoneAndEmitsDeferAction() {
+        val card = MyWeekCardItem("repeat", "one", "Подготовить продолжение задачи", false, carryCount = 2)
+        val review = FridayReviewItem(persistentListOf(FridayReviewGroupItem(
+            "one", "Работа", ProjectColor.Blue, persistentListOf(card),
+        )))
+        val state = MyWeekUiState.Content("W49", false, persistentListOf(), summary = summary, fridayReview = review)
+        val intents = mutableListOf<MyWeekIntent>()
+        val scene = ImageComposeScene(width = 360, height = 800, density = Density(1f)) {
+            AssisterTheme(platform = AssisterPlatform.Android) { AndroidMyWeekScreen(state, intents::add) }
+        }
+        try {
+            repeat(20) { scene.render((it + 1L) * 16_000_000) }
+            val image = requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG))
+            val output = File(requireNotNull(System.getProperty("assister.renderDir"))).apply { mkdirs() }
+            File(output, "android-my-week-friday-review.png").writeBytes(image.bytes)
+            val all = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
+            fun nodeText(node: SemanticsNode) = node.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
+            assertTrue(all.any { nodeText(it) == "ПЯТНИЧНЫЙ ОБЗОР" })
+            assertTrue(all.any { nodeText(it).contains("Переносили 2 раза") })
+            val label = all.first { nodeText(it) == "Отложить" }
+            val button = all.first { it.config.getOrNull(SemanticsActions.OnClick) != null && it.boundsInRoot.contains(label.boundsInRoot.center) }
+            assertTrue(button.boundsInRoot.height >= 48f)
+            requireNotNull(button.config[SemanticsActions.OnClick].action)()
+            assertEquals(MyWeekIntent.DeferReviewCard("repeat"), intents.single())
+        } finally { scene.close() }
+    }
 }

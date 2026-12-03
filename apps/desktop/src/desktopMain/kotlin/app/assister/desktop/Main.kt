@@ -59,17 +59,21 @@ internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {})
     val onboardingComplete = MutableStateFlow(!showWelcome)
     val onboardingBusy = MutableStateFlow(false)
     val onboardingError = MutableStateFlow<String?>(null)
-    val preferences: DesktopAppPreferences = MacDesktopAppPreferences()
-    val loginItem = LoginItemPreferenceController(preferences, MacLoginItemService())
+    val isWindows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
+    val preferences: DesktopAppPreferences = if (isWindows) WindowsDesktopAppPreferences() else MacDesktopAppPreferences()
+    val loginService: LoginItemService = if (isWindows) WindowsLoginItemService() else MacLoginItemService()
+    val loginItem = LoginItemPreferenceController(preferences, loginService)
     DesktopSettingsRuntime.backgroundMode = preferences.backgroundModeEnabled()
     DesktopSettingsRuntime.launchAtLogin = preferences.launchAtLoginEnabled()
     DesktopSettingsRuntime.onBackgroundModeChanged = { value -> preferences.setBackgroundModeEnabled(value); DesktopSettingsRuntime.backgroundMode = value }
     DesktopSettingsRuntime.onLaunchAtLoginChanged = { value -> DesktopSettingsRuntime.launchStatus = loginItem.setEnabled(value).asSettingsLabel(); DesktopSettingsRuntime.launchAtLogin = preferences.launchAtLoginEnabled() }
-    val globalHotKey = MacGlobalHotKey(onQuickAdd = { processId ->
+    val onQuickAdd: (Int?) -> Unit = { processId ->
         previousApplicationId = processId
         quickAddFocusRequest.value += 1
         root.showQuickAdd(activeProjectId = null)
-    }, onMenuBarClick = { click -> menuBarClick.value = click })
+    }
+    val globalHotKey = if (isWindows) WindowsGlobalHotKey { onQuickAdd(null) }
+        else MacGlobalHotKey(onQuickAdd = onQuickAdd, onMenuBarClick = { click -> menuBarClick.value = click })
     Runtime.getRuntime().addShutdownHook(Thread(globalHotKey::close, "assister-hotkey-shutdown"))
 
     application {
@@ -107,11 +111,31 @@ internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {})
         val windowVisible by mainWindowVisible.collectAsState()
         LifecycleController(lifecycleRegistry = lifecycle, windowState = windowState)
         DisposableEffect(globalHotKey) {
-            globalHotKey.start()
+            when (globalHotKey) {
+                is WindowsGlobalHotKey -> globalHotKey.start()
+                is MacGlobalHotKey -> globalHotKey.start()
+            }
             onDispose(globalHotKey::close)
         }
-        LaunchedEffect(globalHotKey) { globalHotKey.state.collect { DesktopSettingsRuntime.hotKeyStatus = it.asSettingsLabel() } }
+        LaunchedEffect(globalHotKey) {
+            when (globalHotKey) {
+                is WindowsGlobalHotKey -> globalHotKey.state.collect { DesktopSettingsRuntime.hotKeyStatus = it.asSettingsLabel() }
+                is MacGlobalHotKey -> globalHotKey.state.collect { DesktopSettingsRuntime.hotKeyStatus = it.asSettingsLabel() }
+            }
+        }
         LaunchedEffect(loginItem) { DesktopSettingsRuntime.launchStatus = loginItem.status().asSettingsLabel() }
+        DisposableEffect(isWindows, onboardingDone) {
+            if (!isWindows || !onboardingDone) return@DisposableEffect onDispose {}
+            val tray = WindowsSystemTray(
+                open = { mainWindowVisible.value = true; windowState.isMinimized = false },
+                quickAdd = { mainWindowVisible.value = true; root.showQuickAdd(null) },
+                settings = { mainWindowVisible.value = true; windowState.isMinimized = false; root.showSettings() },
+                quit = ::exitApplication,
+            )
+            val installed = tray.install()
+            if (!installed) DesktopSettingsRuntime.launchStatus = "системный трей недоступен"
+            onDispose(tray::close)
+        }
         Window(
             visible = windowVisible,
             onCloseRequest = {
@@ -139,7 +163,7 @@ internal fun startApplication(onMonitorReady: (DesktopWeekMonitor) -> Unit = {})
         val boardState by board.uiState.collectAsState()
         quickAdd.child?.instance?.let { component ->
             QuickAddWindow(component, focusRequest, root::dismissQuickAdd) {
-                globalHotKey.restoreFocus(previousApplicationId)
+                if (globalHotKey is MacGlobalHotKey) globalHotKey.restoreFocus(previousApplicationId)
                 previousApplicationId = null
             }
         }

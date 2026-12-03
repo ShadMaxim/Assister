@@ -41,7 +41,9 @@ fun AndroidMyWeekContent(component: MyWeekComponent, onOpenCard: (String, String
     val state by component.uiState.collectAsState()
     AndroidMyWeekScreen(state, { intent ->
         if (intent is MyWeekIntent.OpenCard && intent.cardId != null) {
-            val card = (state as? MyWeekUiState.Content)?.groups?.firstNotNullOfOrNull { group -> group.cards.firstOrNull { it.id == intent.cardId } }
+            val content = state as? MyWeekUiState.Content
+            val card = content?.groups?.firstNotNullOfOrNull { group -> group.cards.firstOrNull { it.id == intent.cardId } }
+                ?: content?.fridayReview?.groups?.firstNotNullOfOrNull { group -> group.cards.firstOrNull { it.id == intent.cardId } }
             if (card != null) onOpenCard(card.projectId, card.id)
         } else component.onIntent(intent)
     }, modifier)
@@ -87,6 +89,11 @@ internal fun AndroidMyWeekScreen(state: MyWeekUiState, onIntent: (MyWeekIntent) 
                             }
                         }
                     }
+                }
+            }
+            state.fridayReview?.let { review ->
+                item(key = "friday-review") {
+                    FridayReviewSection(review, onIntent, compact = true, modifier = Modifier.padding(horizontal = AssisterSpacing.xl))
                 }
             }
             if (state.groups.isEmpty()) item(key = "empty") {

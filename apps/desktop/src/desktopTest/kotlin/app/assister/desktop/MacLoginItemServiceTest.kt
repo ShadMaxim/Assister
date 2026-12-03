@@ -7,6 +7,18 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 
 class MacLoginItemServiceTest {
+    @Test fun windowsLoginItemServiceUsesCurrentUserRunKeyAndExecutablePath() {
+        val commands = mutableListOf<List<String>>()
+        val service = WindowsLoginItemService(
+            execute = { command -> commands += command; 0 to "OK" },
+            executable = "C:\\Program Files\\Assister\\Assister.exe",
+        )
+        assertEquals(LoginItemState.Enabled, service.setEnabled(true))
+        assertEquals("reg", commands.single()[0])
+        assertEquals("HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", commands.single()[2])
+        assertEquals("C:\\Program Files\\Assister\\Assister.exe", commands.single()[8])
+    }
+
     @Test fun parsesServiceManagementProtocol() {
         assertEquals(LoginItemState.Enabled, parseLoginItemState("status=enabled"))
         assertEquals(LoginItemState.Disabled, parseLoginItemState("status=disabled"))

@@ -27,6 +27,9 @@ sealed interface MyWeekIntent {
     data class OpenCard(val cardId: String? = null) : MyWeekIntent
     data class ToggleDone(val projectId: String) : MyWeekIntent
     data class SetHideCompleted(val value: Boolean) : MyWeekIntent
+    data class SplitReviewCard(val cardId: String, val title: String) : MyWeekIntent
+    data class DeferReviewCard(val cardId: String) : MyWeekIntent
+    data class KeepReviewCard(val cardId: String) : MyWeekIntent
     data object Retry : MyWeekIntent
 }
 
@@ -45,8 +48,20 @@ sealed interface MyWeekUiState {
         val summary: MyWeekSummaryItem,
         val filterBusy: Boolean = false,
         val overdueCount: Int = 0,
+        val fridayReview: FridayReviewItem? = null,
     ) : MyWeekUiState
 }
+
+@Immutable
+data class FridayReviewItem(val groups: ImmutableList<FridayReviewGroupItem>)
+
+@Immutable
+data class FridayReviewGroupItem(
+    val projectId: String,
+    val name: String,
+    val color: ProjectColor,
+    val cards: ImmutableList<MyWeekCardItem>,
+)
 
 @Immutable
 data class MyWeekGroupItem(
@@ -76,6 +91,9 @@ data class MyWeekCardItem(
     val carryCount: Int = 0,
     val statusSaving: Boolean = false,
     val statusError: Boolean = false,
+    val reviewBusy: Boolean = false,
+    val reviewKeptInPlan: Boolean = false,
+    val reviewError: Boolean = false,
 )
 
 /** Правая панель: неделя, итоги и прогресс по проектам. */

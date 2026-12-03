@@ -3,13 +3,21 @@ package app.assister.week.impl
 import app.assister.core.coroutines.AppDispatchers
 import app.assister.core.time.AccountTimeZoneProvider
 import app.assister.domain.api.model.CardId
+import app.assister.domain.api.model.Board
+import app.assister.domain.api.model.BoardColumn
+import app.assister.domain.api.model.ColumnId
+import app.assister.domain.api.model.ColumnKind
 import app.assister.domain.api.model.CurrentWeekState
 import app.assister.domain.api.model.MyWeekCard
 import app.assister.domain.api.model.MyWeekGroup
 import app.assister.domain.api.model.ProjectColor
+import app.assister.domain.api.model.Project
 import app.assister.domain.api.model.ProjectId
 import app.assister.domain.api.model.WeekPeriod
 import app.assister.domain.api.usecase.ObserveHideCompletedUseCase
+import app.assister.domain.api.usecase.ObserveBoardUseCase
+import app.assister.domain.api.usecase.AddCardUseCase
+import app.assister.domain.api.usecase.MoveCardUseCase
 import app.assister.domain.api.usecase.SetCardDoneUseCase
 import app.assister.domain.api.usecase.SetHideCompletedUseCase
 import app.assister.week.api.MyWeekUiState
@@ -24,6 +32,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -50,6 +59,14 @@ class MyWeekStoreTest {
     }
     private val home = ProjectId("home")
     private val work = ProjectId("work")
+    private val currentColumnId = ColumnId("current")
+    private val laterColumnId = ColumnId("later")
+    private val addedCards = mutableListOf<Pair<ColumnId, String>>()
+    private val movedCards = mutableListOf<Triple<CardId, ColumnId, CardId?>>()
+    private val workBoard = Board(Project(work, "Работа"), listOf(
+        BoardColumn(currentColumnId, "Текущая неделя", ColumnKind.CurrentWeek, emptyList()),
+        BoardColumn(laterColumnId, "Позже", ColumnKind.Later, emptyList()),
+    ))
     private fun card(id: String, project: ProjectId, done: Boolean = false, deadline: LocalDate? = null) =
         MyWeekCard(CardId(id), project, id.uppercase(), done, deadline)
     private val groups = MutableStateFlow(listOf(
@@ -74,6 +91,18 @@ class MyWeekStoreTest {
         object : ObserveHideCompletedUseCase { override fun invoke() = hide },
         object : SetHideCompletedUseCase { override suspend fun invoke(value: Boolean) { hide.value = value } },
         object : SetCardDoneUseCase { override suspend fun invoke(cardId: CardId, isDone: Boolean) = gate.await() },
+        object : ObserveBoardUseCase {
+            override fun invoke(projectId: ProjectId) = flowOf(workBoard.takeIf { it.project.id == projectId })
+        },
+        object : AddCardUseCase {
+            override suspend fun invoke(columnId: ColumnId, title: String) { addedCards += columnId to title }
+        },
+        object : MoveCardUseCase {
+            override suspend fun invoke(cardId: CardId, targetColumnId: ColumnId, beforeCardId: CardId?, requireNextColumn: Boolean): Boolean {
+                movedCards += Triple(cardId, targetColumnId, beforeCardId)
+                return true
+            }
+        },
     ).create()
 
     @Test fun mapsGroupsHeaderSummaryAndOverdue() {
@@ -161,6 +190,63 @@ class MyWeekStoreTest {
                 summary = forecast.value.summary.copy(archived = 0, carried = 11, raised = 0))
             assertEquals("Закрытие недели… Если ничего не менять:", block().lead)
             assertEquals(listOf("0 выполненных → архив W49", "11 открытых → W50, ↻+1", "0 из «Следующей» → W50"), block().lines)
+        } finally { store.dispose() }
+    }
+
+    @Test fun fridayReviewListsCompletedAndTransitioningCardsOnlyOnFriday() {
+        val source = listOf(MyWeekGroup(work, "Работа", ProjectColor.Blue, listOf(
+            card("done", work, done = true).copy(carryCount = 3),
+            card("repeat", work).copy(carryCount = 2),
+            card("once", work).copy(carryCount = 1),
+        )))
+        val weekState = MyWeekStore.State(groups = source, loading = false)
+        val fridayMapper = MyWeekUiStateMapper(
+            object : Clock { override fun now() = Instant.parse("2026-12-04T10:00:00Z") },
+            AccountTimeZoneProvider { TimeZone.of("Europe/Minsk") },
+        )
+        val friday = assertIs<MyWeekUiState.Content>(fridayMapper.map(weekState)).fridayReview
+        assertNotNull(friday)
+        assertEquals(listOf("done", "repeat", "once"), friday.groups.single().cards.map { it.id })
+        assertEquals(listOf("repeat"), friday.groups.single().cards.filter { !it.isDone && it.carryCount >= 2 }.map { it.id })
+
+        val nearUtcBoundaryMapper = MyWeekUiStateMapper(
+            object : Clock { override fun now() = Instant.parse("2026-12-03T22:30:00Z") },
+            AccountTimeZoneProvider { TimeZone.of("Europe/Minsk") },
+        )
+        assertNotNull(assertIs<MyWeekUiState.Content>(nearUtcBoundaryMapper.map(weekState)).fridayReview)
+        val utcMapper = MyWeekUiStateMapper(
+            object : Clock { override fun now() = Instant.parse("2026-12-03T22:30:00Z") },
+            AccountTimeZoneProvider { TimeZone.UTC },
+        )
+        assertEquals(null, assertIs<MyWeekUiState.Content>(utcMapper.map(weekState)).fridayReview)
+
+        val wednesdayMapper = MyWeekUiStateMapper(
+            object : Clock { override fun now() = Instant.parse("2026-12-02T10:00:00Z") },
+            AccountTimeZoneProvider { TimeZone.of("Europe/Minsk") },
+        )
+        assertEquals(null, assertIs<MyWeekUiState.Content>(wednesdayMapper.map(weekState)).fridayReview)
+    }
+
+    @Test fun fridayReviewActionsCreateFollowUpDeferAndKeepOnlyRepeatedOpenCards() {
+        groups.value = listOf(MyWeekGroup(work, "Работа", ProjectColor.Blue, listOf(
+            card("repeat", work).copy(carryCount = 2),
+            card("once", work).copy(carryCount = 1),
+            card("done", work, done = true).copy(carryCount = 3),
+        )))
+        val store = createStore()
+        try {
+            store.accept(MyWeekStore.Intent.SplitReviewCard(CardId("repeat"), "Продолжить проверку"))
+            assertEquals(listOf(currentColumnId to "Продолжить проверку"), addedCards)
+            assertEquals(listOf(CardId("repeat"), CardId("once"), CardId("done")), groups.value.single().cards.map { it.id })
+
+            store.accept(MyWeekStore.Intent.DeferReviewCard(CardId("repeat")))
+            assertEquals(listOf(Triple<CardId, ColumnId, CardId?>(CardId("repeat"), laterColumnId, null)), movedCards)
+
+            store.accept(MyWeekStore.Intent.KeepReviewCard(CardId("once")))
+            store.accept(MyWeekStore.Intent.KeepReviewCard(CardId("done")))
+            assertEquals(emptySet(), store.state.reviewKeptCardIds)
+            store.accept(MyWeekStore.Intent.KeepReviewCard(CardId("repeat")))
+            assertEquals(setOf(CardId("repeat")), store.state.reviewKeptCardIds)
         } finally { store.dispose() }
     }
 

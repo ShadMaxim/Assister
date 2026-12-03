@@ -49,7 +49,7 @@ internal fun DesktopMenuBarWindow(position: MenuBarClick, state: BoardUiState, o
             Text(board?.timeUntilClose?.takeIf { it.isNotBlank() } ?: "", style = type.meta, color = colors.textMuted)
         }
         HorizontalDivider(color = colors.borderDefault)
-        MenuItem("Быстро добавить…", "⌥⌘N", onQuickAdd)
+        MenuItem("Быстро добавить…", desktopQuickAddShortcut(System.getProperty("os.name")), onQuickAdd)
         MenuItem("Голосовая команда", "⌥Space", onVoice)
         HorizontalDivider(Modifier.padding(top = AssisterSpacing.s), color = colors.borderDefault)
         Text("БЛИЖАЙШИЕ ДЕДЛАЙНЫ", Modifier.padding(AssisterSpacing.m), style = type.meta, color = colors.textSecondary)

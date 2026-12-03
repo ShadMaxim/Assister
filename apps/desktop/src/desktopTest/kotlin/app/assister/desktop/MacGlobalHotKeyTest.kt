@@ -6,6 +6,11 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 
 class MacGlobalHotKeyTest {
+    @Test fun quickAddShortcutUsesWindowsModifiersOnlyOnWindows() {
+        assertEquals("Win+Alt+N", desktopQuickAddShortcut("Windows 11"))
+        assertEquals("⌥⌘N", desktopQuickAddShortcut("Mac OS X"))
+    }
+
     @Test fun parsesProtocolFromCarbonHelper() {
         assertEquals(HotKeyMessage.Registered, parseHotKeyMessage("registered"))
         assertEquals(HotKeyMessage.Conflict, parseHotKeyMessage("conflict=-9878"))

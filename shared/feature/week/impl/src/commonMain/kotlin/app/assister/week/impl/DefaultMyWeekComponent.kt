@@ -58,6 +58,9 @@ class DefaultMyWeekComponent(
                 is MyWeekIntent.OpenCard -> MyWeekStore.Intent.OpenCard(intent.cardId?.let(::CardId))
                 is MyWeekIntent.ToggleDone -> MyWeekStore.Intent.ToggleDone(ProjectId(intent.projectId))
                 is MyWeekIntent.SetHideCompleted -> MyWeekStore.Intent.SetHideCompleted(intent.value)
+                is MyWeekIntent.SplitReviewCard -> MyWeekStore.Intent.SplitReviewCard(CardId(intent.cardId), intent.title)
+                is MyWeekIntent.DeferReviewCard -> MyWeekStore.Intent.DeferReviewCard(CardId(intent.cardId))
+                is MyWeekIntent.KeepReviewCard -> MyWeekStore.Intent.KeepReviewCard(CardId(intent.cardId))
                 MyWeekIntent.Retry -> MyWeekStore.Intent.Retry
             },
         )

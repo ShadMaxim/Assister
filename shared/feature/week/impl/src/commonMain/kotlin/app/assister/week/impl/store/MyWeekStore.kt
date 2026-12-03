@@ -2,10 +2,14 @@ package app.assister.week.impl.store
 
 import app.assister.core.coroutines.AppDispatchers
 import app.assister.domain.api.model.CardId
+import app.assister.domain.api.model.ColumnKind
 import app.assister.domain.api.model.CurrentWeekState
 import app.assister.domain.api.model.MyWeekCard
 import app.assister.domain.api.model.MyWeekGroup
 import app.assister.domain.api.model.ProjectId
+import app.assister.domain.api.usecase.AddCardUseCase
+import app.assister.domain.api.usecase.MoveCardUseCase
+import app.assister.domain.api.usecase.ObserveBoardUseCase
 import app.assister.domain.api.usecase.ObserveCurrentWeekUseCase
 import app.assister.domain.api.usecase.ObserveHideCompletedUseCase
 import app.assister.domain.api.usecase.ObserveMyWeekUseCase
@@ -22,6 +26,8 @@ import com.arkivanov.mvikotlin.extensions.coroutines.CoroutineExecutor
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 interface MyWeekStore : Store<Intent, State, Label> {
@@ -32,6 +38,9 @@ interface MyWeekStore : Store<Intent, State, Label> {
         data class OpenCard(val cardId: CardId?) : Intent
         data class ToggleDone(val projectId: ProjectId) : Intent
         data class SetHideCompleted(val value: Boolean) : Intent
+        data class SplitReviewCard(val cardId: CardId, val title: String) : Intent
+        data class DeferReviewCard(val cardId: CardId) : Intent
+        data class KeepReviewCard(val cardId: CardId) : Intent
         data object Retry : Intent
     }
 
@@ -48,6 +57,10 @@ interface MyWeekStore : Store<Intent, State, Label> {
         val selectedCardId: CardId? = null,
         val savingStatuses: Set<CardId> = emptySet(),
         val statusFailures: Set<CardId> = emptySet(),
+        val reviewBusyCardIds: Set<CardId> = emptySet(),
+        val reviewKeptCardIds: Set<CardId> = emptySet(),
+        val reviewFailureCardIds: Set<CardId> = emptySet(),
+        val clockTick: Long = 0,
     ) {
         /** Видимые строки по порядку: выбор ↑/↓ идёт по ним через границы групп. */
         val visibleCards: List<MyWeekCard>
@@ -61,6 +74,10 @@ interface MyWeekStore : Store<Intent, State, Label> {
     }
 }
 
+private fun MyWeekStore.State.reviewableCard(cardId: CardId): MyWeekCard? = groups.asSequence()
+    .flatMap { it.cards.asSequence() }
+    .firstOrNull { it.id == cardId && !it.isDone && it.carryCount >= 2 }
+
 @Inject
 class MyWeekStoreFactory(
     private val storeFactory: StoreFactory,
@@ -71,6 +88,9 @@ class MyWeekStoreFactory(
     private val observeHideCompleted: ObserveHideCompletedUseCase,
     private val setHideCompleted: SetHideCompletedUseCase,
     private val setCardDone: SetCardDoneUseCase,
+    private val observeBoard: ObserveBoardUseCase,
+    private val addCard: AddCardUseCase,
+    private val moveCard: MoveCardUseCase,
 ) {
     fun create(): MyWeekStore = object : MyWeekStore, Store<Intent, State, Label> by storeFactory.create(
         name = "MyWeekStore",
@@ -92,6 +112,10 @@ class MyWeekStoreFactory(
         data class Toggled(val projectId: ProjectId) : Message
         data class StatusSaving(val cardId: CardId) : Message
         data class StatusDone(val cardId: CardId, val failed: Boolean) : Message
+        data class ReviewStarted(val cardId: CardId) : Message
+        data class ReviewFinished(val cardId: CardId, val failed: Boolean) : Message
+        data class ReviewKept(val cardId: CardId) : Message
+        data object ClockTick : Message
     }
 
     private inner class Executor : CoroutineExecutor<Intent, Unit, State, Message, Label>(dispatchers.main) {
@@ -99,6 +123,12 @@ class MyWeekStoreFactory(
 
         override fun executeAction(action: Unit) {
             subscribeGroups()
+            scope.launch {
+                while (true) {
+                    delay(60_000L)
+                    dispatch(Message.ClockTick)
+                }
+            }
             scope.launch {
                 try { observeCurrentWeek().collect { dispatch(Message.Week(it)) } }
                 catch (error: CancellationException) { throw error }
@@ -142,7 +172,33 @@ class MyWeekStoreFactory(
                         dispatch(Message.FilterBusy(false))
                     }
                 }
+                is Intent.SplitReviewCard -> reviewAction(intent.cardId) { card ->
+                    val title = intent.title.trim()
+                    if (title.isEmpty()) return@reviewAction false
+                    val board = observeBoard(card.projectId).first() ?: return@reviewAction false
+                    val column = board.columns.firstOrNull { it.kind == ColumnKind.CurrentWeek } ?: return@reviewAction false
+                    addCard(column.id, title)
+                    true
+                }
+                is Intent.DeferReviewCard -> reviewAction(intent.cardId) { card ->
+                    val board = observeBoard(card.projectId).first() ?: return@reviewAction false
+                    val column = board.columns.firstOrNull { it.kind == ColumnKind.Later } ?: return@reviewAction false
+                    moveCard(card.id, column.id, beforeCardId = null)
+                }
+                is Intent.KeepReviewCard -> state().reviewableCard(intent.cardId)?.let { dispatch(Message.ReviewKept(intent.cardId)) }
                 Intent.Retry -> subscribeGroups()
+            }
+        }
+
+        private fun reviewAction(cardId: CardId, action: suspend (MyWeekCard) -> Boolean) {
+            if (cardId in state().reviewBusyCardIds) return
+            val card = state().reviewableCard(cardId) ?: return
+            dispatch(Message.ReviewStarted(cardId))
+            scope.launch {
+                val ok = try { action(card) }
+                catch (error: CancellationException) { throw error }
+                catch (_: Exception) { false }
+                dispatch(Message.ReviewFinished(cardId, failed = !ok))
             }
         }
 
@@ -182,6 +238,13 @@ class MyWeekStoreFactory(
             is Message.StatusSaving -> copy(savingStatuses = savingStatuses + msg.cardId, statusFailures = statusFailures - msg.cardId)
             is Message.StatusDone -> copy(savingStatuses = savingStatuses - msg.cardId,
                 statusFailures = if (msg.failed) statusFailures + msg.cardId else statusFailures - msg.cardId)
+            is Message.ReviewStarted -> copy(reviewBusyCardIds = reviewBusyCardIds + msg.cardId,
+                reviewFailureCardIds = reviewFailureCardIds - msg.cardId)
+            is Message.ReviewFinished -> copy(reviewBusyCardIds = reviewBusyCardIds - msg.cardId,
+                reviewFailureCardIds = if (msg.failed) reviewFailureCardIds + msg.cardId else reviewFailureCardIds - msg.cardId)
+            is Message.ReviewKept -> copy(reviewKeptCardIds = reviewKeptCardIds + msg.cardId,
+                reviewFailureCardIds = reviewFailureCardIds - msg.cardId)
+            Message.ClockTick -> copy(clockTick = clockTick + 1)
         }
 
         /** Выбор снимается, если карточка ушла из видимых строк. */

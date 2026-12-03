@@ -33,6 +33,9 @@ kotlin {
 }
 
 tasks.withType<Test>().configureEach {
+    val trelloExamples = rootProject.layout.projectDirectory.dir("testdata/trello")
+    inputs.dir(trelloExamples)
+    systemProperty("assister.trelloExamples", trelloExamples.asFile.absolutePath)
     systemProperty("assister.schemaV8", rootProject.file("shared/core/database/schemas/app.assister.core.database.AssisterDatabase/8.json").absolutePath)
     systemProperty("assister.schemaV7", rootProject.file("shared/core/database/schemas/app.assister.core.database.AssisterDatabase/7.json").absolutePath)
     systemProperty("assister.schemaV6", rootProject.file("shared/core/database/schemas/app.assister.core.database.AssisterDatabase/6.json").absolutePath)

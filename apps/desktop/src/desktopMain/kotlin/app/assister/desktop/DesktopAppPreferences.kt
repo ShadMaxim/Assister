@@ -31,6 +31,19 @@ internal class MacDesktopAppPreferences : DesktopAppPreferences {
     }
 }
 
+internal class WindowsDesktopAppPreferences : DesktopAppPreferences {
+    private val preferences = Preferences.userRoot().node("app/assister/desktop")
+    override fun backgroundModeEnabled(): Boolean = preferences.getBoolean(BACKGROUND_MODE, true)
+    override fun setBackgroundModeEnabled(enabled: Boolean) { preferences.putBoolean(BACKGROUND_MODE, enabled) }
+    override fun launchAtLoginEnabled(): Boolean = preferences.getBoolean(LAUNCH_AT_LOGIN, false)
+    override fun setLaunchAtLoginEnabled(enabled: Boolean) { preferences.putBoolean(LAUNCH_AT_LOGIN, enabled) }
+
+    private companion object {
+        const val BACKGROUND_MODE = "background_mode"
+        const val LAUNCH_AT_LOGIN = "launch_at_login"
+    }
+}
+
 internal enum class MainWindowCloseAction { Hide, Exit }
 
 internal fun mainWindowCloseAction(backgroundModeEnabled: Boolean): MainWindowCloseAction =

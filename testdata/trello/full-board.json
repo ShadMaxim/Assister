@@ -1,0 +1,52 @@
+{
+  "id": "board-42",
+  "name": "Команда",
+  "closed": false,
+  "lists": [
+    { "id": "list-todo", "name": "К выполнению", "closed": false, "pos": 10 },
+    { "id": "list-done", "name": "Готово", "closed": false, "pos": 20 }
+  ],
+  "cards": [
+    {
+      "id": "card-report", "name": "Подготовить отчёт", "desc": "Первая строка\nВторая строка",
+      "idList": "list-todo", "pos": 5, "dueComplete": false, "closed": false,
+      "due": "2026-12-10T12:00:00.000Z",
+      "labels": [{ "id": "label-blue", "name": "Важно", "color": "blue" }],
+      "attachments": [{ "id": "attachment-1", "name": "Требования.pdf" }]
+    },
+    {
+      "id": "card-release", "name": "Выпустить сборку", "desc": "",
+      "idList": "list-done", "pos": 15, "dueComplete": true, "closed": false,
+      "due": null, "labels": []
+    },
+    {
+      "id": "card-archived", "name": "Старая карточка", "desc": "",
+      "idList": "list-todo", "pos": 25, "dueComplete": false, "closed": true,
+      "due": null, "labels": []
+    }
+  ],
+  "checklists": [
+    {
+      "id": "check-release", "idCard": "card-release", "name": "Перед выпуском",
+      "checkItems": [
+        { "id": "item-test", "name": "Проверить сборку", "state": "complete", "pos": 1 },
+        { "id": "item-notes", "name": "Обновить заметки", "state": "incomplete", "pos": 2 }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "action-comment-2", "type": "commentCard", "date": "2026-12-02T10:00:00.000Z",
+      "idMemberCreator": "member-2", "data": { "card": { "id": "card-report" }, "text": "Второй комментарий" }
+    },
+    {
+      "id": "action-move", "type": "updateCard", "date": "2026-12-02T09:00:00.000Z",
+      "data": { "card": { "id": "card-report" } }
+    },
+    {
+      "id": "action-comment-1", "type": "commentCard", "date": "2026-12-01T10:00:00.000Z",
+      "idMemberCreator": "member-1", "data": { "card": { "id": "card-report" }, "text": "Первый комментарий" }
+    }
+  ],
+  "customFields": [{ "id": "field-estimate", "name": "Оценка" }]
+}

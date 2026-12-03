@@ -5,6 +5,8 @@ import app.assister.core.time.AccountTimeZoneProvider
 import app.assister.domain.api.model.MyWeekGroup
 import app.assister.domain.api.model.WeekPeriod
 import app.assister.week.api.MyWeekCardItem
+import app.assister.week.api.FridayReviewGroupItem
+import app.assister.week.api.FridayReviewItem
 import app.assister.week.api.MyWeekForecastItem
 import app.assister.week.api.MyWeekGroupItem
 import app.assister.week.api.MyWeekProjectBar
@@ -16,6 +18,7 @@ import dev.zacsweers.metro.Inject
 import kotlin.time.Clock
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
@@ -51,6 +54,12 @@ class MyWeekUiStateMapper(private val clock: Clock, private val timeZone: Accoun
             ),
             filterBusy = state.filterBusy,
             overdueCount = state.groups.sumOf { group -> group.cards.count { !it.isDone && it.deadline?.let { date -> date < today } == true } },
+            fridayReview = if (today.dayOfWeek == DayOfWeek.FRIDAY) {
+                FridayReviewItem(state.groups.filter { it.cards.isNotEmpty() }.map { group ->
+                    FridayReviewGroupItem(group.projectId.value, group.projectName, group.projectColor.toUi(),
+                        group.cards.map { cardItem(it, state, today) }.toImmutableList())
+                }.toImmutableList())
+            } else null,
         )
     }
 
@@ -62,26 +71,30 @@ class MyWeekUiStateMapper(private val clock: Clock, private val timeZone: Accoun
             name = group.projectName,
             color = group.projectColor.toUi(),
             progress = "${group.doneCount}/${group.cards.size}",
-            cards = visible.map { card ->
-                MyWeekCardItem(
-                    id = card.id.value,
-                    projectId = card.projectId.value,
-                    title = card.title,
-                    isDone = card.isDone,
-                    deadline = card.deadline?.let { "${it.day.twoDigits()}.${it.month.number.twoDigits()}.${it.year}" },
-                    isOverdue = card.deadline?.let { it < today && !card.isDone } == true,
-                    checklistDone = card.checklistDone,
-                    checklistTotal = card.checklistTotal,
-                    commentCount = card.commentCount,
-                    carryCount = card.carryCount,
-                    statusSaving = card.id in state.savingStatuses,
-                    statusError = card.id in state.statusFailures,
-                )
-            }.toImmutableList(),
+            cards = visible.map { card -> cardItem(card, state, today) }.toImmutableList(),
             hiddenDone = if (state.hideCompleted) group.doneCount else 0,
             expanded = expanded,
         )
     }
+
+    private fun cardItem(card: app.assister.domain.api.model.MyWeekCard, state: MyWeekStore.State, today: LocalDate) =
+        MyWeekCardItem(
+            id = card.id.value,
+            projectId = card.projectId.value,
+            title = card.title,
+            isDone = card.isDone,
+            deadline = card.deadline?.let { "${it.day.twoDigits()}.${it.month.number.twoDigits()}.${it.year}" },
+            isOverdue = card.deadline?.let { it < today && !card.isDone } == true,
+            checklistDone = card.checklistDone,
+            checklistTotal = card.checklistTotal,
+            commentCount = card.commentCount,
+            carryCount = card.carryCount,
+            statusSaving = card.id in state.savingStatuses,
+            statusError = card.id in state.statusFailures,
+            reviewBusy = card.id in state.reviewBusyCardIds,
+            reviewKeptInPlan = card.id in state.reviewKeptCardIds,
+            reviewError = card.id in state.reviewFailureCardIds,
+        )
 
     /** Блок прогноза: граница в поясе, который её задаёт, оставшееся время и итоги расчёта закрытия. */
     private fun forecastItem(forecast: app.assister.domain.api.model.week.WeekForecast): MyWeekForecastItem {

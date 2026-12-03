@@ -16,6 +16,8 @@ kotlin {
         named("desktopMain") {
             dependencies {
                 implementation(compose.desktop.currentOs)
+                implementation(libs.jna)
+                implementation(libs.jna.platform)
                 runtimeOnly(libs.coroutines.swing)
                 implementation(libs.decompose)
                 implementation(libs.decompose.compose)
@@ -54,9 +56,9 @@ compose.desktop {
         jvmArgs += "--enable-native-access=ALL-UNNAMED"
 
         nativeDistributions {
-            targetFormats(TargetFormat.Dmg)
+            targetFormats(TargetFormat.Dmg, TargetFormat.Msi)
             packageName = "Assister"
-    packageVersion = "1.0.0"
+            packageVersion = "1.0.0"
 
             macOS {
                 bundleID = "app.assister.desktop"
@@ -66,6 +68,11 @@ compose.desktop {
                         <key>NSSpeechRecognitionUsageDescription</key><string>Распознавание речи нужно для голосовых команд Assister.</string>
                     """
                 }
+            }
+
+            windows {
+                perUserInstall = true
+                upgradeUuid = "B2DAF712-8B62-4E4B-8E33-27DD8901A5DD"
             }
         }
     }

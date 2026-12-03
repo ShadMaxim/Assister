@@ -167,4 +167,25 @@ class CardDragUiTest {
         } finally { scene.close() }
     }
 
+    @Test fun dragUsesExpectedInsertionPointAndKeepsSourceCardAvailableForNextMove() {
+        val intents = mutableListOf<BoardIntent>()
+        val scene = ImageComposeScene(width = 1000, height = 600, density = Density(1.25f)) {
+            AssisterTheme(platform = AssisterPlatform.Desktop) { BoardScreen(state(), intents::add, Modifier.fillMaxSize()) }
+        }
+        try {
+            fun all() = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
+            fun text(label: String) = all().first { it.config.getOrNull(SemanticsProperties.Text)?.any { item -> item.text == label } == true }
+            scene.render()
+            val source = text("Карточка A").positionInRoot + Offset(25f, 8f)
+            val target = text("Карточка C").positionInRoot + Offset(15f, 1f)
+            scene.sendPointerEvent(PointerEventType.Press, source, buttons = PointerButtons(isPrimaryPressed = true))
+            scene.sendPointerEvent(PointerEventType.Move, source + Offset(20f, 0f), buttons = PointerButtons(isPrimaryPressed = true))
+            scene.sendPointerEvent(PointerEventType.Move, target, buttons = PointerButtons(isPrimaryPressed = true))
+            scene.render()
+            scene.sendPointerEvent(PointerEventType.Release, target, buttons = PointerButtons())
+            scene.render()
+            assertEquals(BoardIntent.MoveCard("a", "two", "c"), intents.single())
+        } finally { scene.close() }
+    }
+
 }

@@ -23,7 +23,7 @@ import kotlinx.datetime.TimeZone
             Text("Assister", style = type.screenTitle, color = colors.textPrimary)
             Text("Неделя, которая закрывается сама", style = type.heroTitle, color = colors.textPrimary)
             Text("В понедельник в 00:00 выполненное уходит в архив, а открытое переезжает на новую неделю.", style = type.body, color = colors.textSecondary)
-            Text("⌘K  поиск и команды\n⌥Space  голосовая команда\n⌥⌘N  быстро добавить", style = type.meta, color = colors.textSecondary)
+            Text(if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) "Ctrl+K  поиск и команды\nAlt+Space  голосовая команда\nWin+Alt+N  быстро добавить" else "⌘K  поиск и команды\n⌥Space  голосовая команда\n⌥⌘N  быстро добавить", style = type.meta, color = colors.textSecondary)
         }
         Column(Modifier.fillMaxHeight().weight(1f).padding(AssisterSpacing.xxl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.l)) {
             Text("КАК НАЧАТЬ", style = type.meta, color = colors.textSecondary)

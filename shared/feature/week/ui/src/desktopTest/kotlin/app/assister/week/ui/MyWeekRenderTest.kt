@@ -13,6 +13,8 @@ import app.assister.board.api.ProjectColor
 import app.assister.core.ui.theme.AssisterPlatform
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.week.api.MyWeekCardItem
+import app.assister.week.api.FridayReviewGroupItem
+import app.assister.week.api.FridayReviewItem
 import app.assister.week.api.MyWeekGroupItem
 import app.assister.week.api.MyWeekIntent
 import app.assister.week.api.MyWeekProjectBar
@@ -90,6 +92,38 @@ class MyWeekRenderTest {
             val checkbox = all.first { it.config.getOrNull(SemanticsProperties.ToggleableState) != null }
             requireNotNull(checkbox.config[SemanticsActions.OnClick].action)()
             assertEquals(listOf(MyWeekIntent.OpenCard("w1"), MyWeekIntent.SetCardDone("w1", true)), intents)
+        } finally { scene.close() }
+    }
+
+    @Test fun fridayReviewExplainsRepeatedCarryAndOffersExplicitActions() {
+        val repeated = MyWeekCardItem("repeat", "work", "Сверить список требований", false, carryCount = 3)
+        val review = FridayReviewItem(persistentListOf(FridayReviewGroupItem(
+            "work", "Работа", ProjectColor.Blue, persistentListOf(
+                MyWeekCardItem("done", "work", "Подготовить отчёт", true),
+                repeated,
+            ),
+        )))
+        val state = MyWeekUiState.Content(
+            "W49", false, persistentListOf(), summary = summary, fridayReview = review,
+        )
+        val intents = mutableListOf<MyWeekIntent>()
+        val scene = ImageComposeScene(width = 1100, height = 700, density = Density(1f)) {
+            AssisterTheme(platform = AssisterPlatform.Desktop) { MyWeekScreen(state, { intents += it }, Modifier.fillMaxSize()) }
+        }
+        try {
+            val image = requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG))
+            val output = File(requireNotNull(System.getProperty("assister.renderDir"))).apply { mkdirs() }
+            File(output, "my-week-friday-review.png").writeBytes(image.bytes)
+            val all = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
+            fun nodeWithText(text: String) = all.first { node ->
+                node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text }
+            }
+            assertTrue(all.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.any { it.text == "ПЯТНИЧНЫЙ ОБЗОР" })
+            assertTrue(all.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.any { it.text == "ГОТОВЫ К АРХИВУ · 1" })
+            assertTrue(all.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.any { it.text == "Переносили 3 раза — стоит пересмотреть план." })
+            val defer = nodeWithText("Отложить")
+            requireNotNull(defer.config[SemanticsActions.OnClick].action)()
+            assertEquals(MyWeekIntent.DeferReviewCard("repeat"), intents.single())
         } finally { scene.close() }
     }
 }
