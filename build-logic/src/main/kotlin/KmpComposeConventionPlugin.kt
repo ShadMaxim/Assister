@@ -14,6 +14,9 @@ class KmpComposeConventionPlugin : Plugin<Project> {
             implementation(library("compose-ui"))
             implementation(library("compose-ui-tooling-preview"))
         }
+        // Превью Android Studio рендерит через ComposeViewAdapter из ui-tooling: у плагина
+        // KMP-библиотеки AGP нет debugImplementation, поэтому артефакт идёт в runtime Android.
+        dependencies.add("androidRuntimeClasspath", library("compose-ui-tooling"))
         desktopTestDependencies {
             implementation(composeDesktopForCurrentOs())
         }
