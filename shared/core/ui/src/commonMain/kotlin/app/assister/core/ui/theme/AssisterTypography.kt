@@ -30,7 +30,7 @@ data class AssisterTypography(
     val number: TextStyle,
 )
 
-fun assisterTypography(platform: AssisterPlatform, fonts: AssisterFonts): AssisterTypography {
+fun assisterTypography(formFactor: AssisterFormFactor, fonts: AssisterFonts): AssisterTypography {
     val sans = fonts.sans
     val mono = fonts.mono
     val columnTitle = style(sans, FontWeight.SemiBold, 12, 16, letterSpacing = 0.04.em)
@@ -38,8 +38,8 @@ fun assisterTypography(platform: AssisterPlatform, fonts: AssisterFonts): Assist
     val meta = style(mono, FontWeight.Normal, 11, 14)
     val caption = style(sans, FontWeight.Normal, 12, 16)
     val heroTitle = style(sans, FontWeight.SemiBold, 26, 32)
-    return when (platform) {
-        AssisterPlatform.Desktop -> AssisterTypography(
+    return when (formFactor) {
+        AssisterFormFactor.Desktop -> AssisterTypography(
             body = style(sans, FontWeight.Normal, 13, 18),
             bodyStrong = style(sans, FontWeight.SemiBold, 13, 18),
             caption = caption,
@@ -54,7 +54,7 @@ fun assisterTypography(platform: AssisterPlatform, fonts: AssisterFonts): Assist
             meta = meta,
             number = style(mono, FontWeight.Normal, 22, 28),
         )
-        AssisterPlatform.Android -> AssisterTypography(
+        AssisterFormFactor.Mobile -> AssisterTypography(
             body = style(sans, FontWeight.Normal, 14, 20),
             bodyStrong = style(sans, FontWeight.SemiBold, 14, 20),
             caption = caption,

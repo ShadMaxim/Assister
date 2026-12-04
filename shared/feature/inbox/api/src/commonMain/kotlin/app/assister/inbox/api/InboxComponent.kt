@@ -14,11 +14,13 @@ interface InboxComponent {
     fun onIntent(intent: InboxIntent)
 
     fun interface Factory {
-        operator fun invoke(componentContext: ComponentContext): InboxComponent
+        /** [onShowArchive] открывает архив «Входящих» через корень навигации. */
+        operator fun invoke(componentContext: ComponentContext, onShowArchive: () -> Unit): InboxComponent
     }
 }
 
 sealed interface InboxIntent {
+    data object ShowArchive : InboxIntent
     data class EditDraft(val text: String) : InboxIntent
     data object Submit : InboxIntent
     data class SetDone(val cardId: String, val isDone: Boolean) : InboxIntent

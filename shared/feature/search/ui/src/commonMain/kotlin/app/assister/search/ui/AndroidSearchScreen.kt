@@ -36,17 +36,9 @@ import app.assister.search.api.*
 import kotlinx.coroutines.launch
 
 @Composable
-fun AndroidSearchContent(component: SearchComponent, onDismiss: () -> Unit, onEditCommand: (String) -> Unit, modifier: Modifier = Modifier) {
+fun AndroidSearchContent(component: SearchComponent, modifier: Modifier = Modifier) {
     val state by component.uiState.collectAsState()
-    AndroidSearchBackHandler(true) {
-        if (!state.saving) {
-            if (state.deadlineEditor != null) component.onIntent(SearchIntent.CancelDeadline) else onDismiss()
-        }
-    }
-    AndroidSearchScreen(state, { intent ->
-        if (intent == SearchIntent.EditTextCommand && state.textCommand != null) onEditCommand(state.query)
-        else component.onIntent(intent)
-    }, onDismiss, modifier)
+    AndroidSearchScreen(state, component::onIntent, { component.onIntent(SearchIntent.Dismiss) }, modifier)
 }
 
 @Composable

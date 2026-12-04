@@ -14,7 +14,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.*
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -34,7 +34,7 @@ class CardDeleteUiTest {
         val scene = ImageComposeScene(width = 1000, height = 800, density = Density(1f)) {
             val board = BoardItem("Проект", "0/1", persistentListOf(ColumnItem("one", "Текущая", "0/1", 0f,
                 if (card != null) persistentListOf(CardItem("a", "Задача", false)) else persistentListOf())), "p")
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 BoardScreen(BoardUiState.Content("", persistentListOf(ProjectItem("p", "Проект", true)), board, selectedCard = card), { intent ->
                     intents += intent
                     if (intent is BoardIntent.DeleteCard) { if (fail) card = card?.copy(deleteError = true) else card = null }

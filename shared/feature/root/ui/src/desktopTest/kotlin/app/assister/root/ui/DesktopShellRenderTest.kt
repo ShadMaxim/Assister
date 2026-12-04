@@ -23,7 +23,7 @@ import app.assister.board.api.ColumnItem
 import app.assister.board.api.ProjectItem
 import app.assister.board.api.ProjectColor
 import app.assister.board.ui.BoardContent
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.inbox.api.InboxCardItem
 import app.assister.inbox.api.InboxComponent
@@ -88,7 +88,7 @@ class DesktopShellRenderTest {
             override fun showBoard() { stack.value = ChildStack(active = boardChild) }
         }
         val scene = ImageComposeScene(width = 1440, height = 960, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { RootContent(root, Modifier.fillMaxSize()) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { RootContent(root, Modifier.fillMaxSize()) }
         }
         try {
             fun all() = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
@@ -133,7 +133,7 @@ class DesktopShellRenderTest {
     fun commandCommaOpensSettings() {
         var opened = 0
         val scene = ImageComposeScene(width = 1000, height = 700, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 DesktopShell(BoardUiState.Loading, {}, Modifier.fillMaxSize(), onShowSettings = { opened++ }) { }
             }
         }
@@ -156,7 +156,7 @@ class DesktopShellRenderTest {
         )
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 1440, height = 960, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 DesktopShell(state, intents::add, Modifier.fillMaxSize()) { }
             }
         }
@@ -209,7 +209,7 @@ class DesktopShellRenderTest {
             currentWeekDates = "23–29.11", nextWeekDates = "30.11–06.12")
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 1440, height = 960, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { DesktopShell(state, intents::add, Modifier.fillMaxSize()) {} }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { DesktopShell(state, intents::add, Modifier.fillMaxSize()) {} }
         }
         try {
             scene.render()
@@ -239,7 +239,7 @@ class DesktopShellRenderTest {
         val state = BoardUiState.Content("", persistentListOf(ProjectItem("one", "Один", true)), null, projectsError = true)
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 1000, height = 700, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { DesktopShell(state, intents::add, Modifier.fillMaxSize()) {} }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { DesktopShell(state, intents::add, Modifier.fillMaxSize()) {} }
         }
         try {
             scene.render()
@@ -289,7 +289,7 @@ class DesktopShellRenderTest {
         }
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 1440, height = 960, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 DesktopShell(state, intents::add, Modifier.fillMaxSize()) {
                     BoardContent(component, Modifier.fillMaxSize())
                 }

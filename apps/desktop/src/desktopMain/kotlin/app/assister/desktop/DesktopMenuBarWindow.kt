@@ -19,7 +19,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import app.assister.board.api.BoardUiState
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
@@ -35,7 +35,7 @@ internal fun DesktopMenuBarWindow(position: MenuBarClick, state: BoardUiState, s
         position = WindowPosition.Absolute(position.x.dp, position.y.dp),
     )
     Window(onCloseRequest = onDismiss, state = windowState, undecorated = true, transparent = true, alwaysOnTop = true, resizable = false) {
-        AssisterTheme(platform = AssisterPlatform.Desktop, shortcuts = shortcuts) { MenuContent(state, onQuickAdd, onVoice, onOpen, onSettings, onQuit) }
+        AssisterTheme(formFactor = AssisterFormFactor.Desktop, shortcuts = shortcuts) { MenuContent(state, onQuickAdd, onVoice, onOpen, onSettings, onQuit) }
     }
 }
 

@@ -81,12 +81,12 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
                         Text("Архив недели", Modifier.clickable { component.showActiveProjectWeekArchive() }
                             .padding(RootContentDimens.spacingS), style = AssisterTheme.typography.body, color = AssisterTheme.colors.textMuted)
                     }
-                    BoardContent(instance.component, Modifier.weight(1f).fillMaxWidth()) { draft, onText -> component.showCommentVoice(draft, onText) }
+                    BoardContent(instance.component, Modifier.weight(1f).fillMaxWidth())
                 }
                 is RootComponent.Child.Archive -> ArchiveContent(
-                    instance.component, component::showBoard, Modifier.fillMaxSize(), instance.selectedProjectId,
+                    instance.component, Modifier.fillMaxSize(), instance.selectedProjectId,
                 )
-                is RootComponent.Child.WeekArchive -> WeekArchiveContent(instance.component, component::closeWeekArchive, Modifier.fillMaxSize())
+                is RootComponent.Child.WeekArchive -> WeekArchiveContent(instance.component, Modifier.fillMaxSize())
                 is RootComponent.Child.MyWeek -> MyWeekContent(instance.component, Modifier.fillMaxSize())
                 is RootComponent.Child.Inbox -> Column(Modifier.fillMaxSize()) {
                     Text("Архив входящих", Modifier.clickable { component.showInboxArchive() }.padding(RootContentDimens.spacingS),
@@ -97,7 +97,7 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
         }
     }
     search.child?.instance?.let { searchComponent ->
-        SearchDialog(searchComponent, component::dismissSearch, component::editSearchCommand)
+        SearchDialog(searchComponent)
     }
     voice.child?.instance?.let { VoiceDialog(it) }
 }

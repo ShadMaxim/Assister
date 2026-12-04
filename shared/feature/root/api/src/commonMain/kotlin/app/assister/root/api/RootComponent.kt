@@ -46,7 +46,6 @@ interface RootComponent {
 
     /** Голосовая команда из строки меню — без проекта. */
     fun showGlobalVoice()
-    fun showCommentVoice(initialText: String, onText: (String) -> Unit)
     fun dismissVoice()
 
     fun showSearch()

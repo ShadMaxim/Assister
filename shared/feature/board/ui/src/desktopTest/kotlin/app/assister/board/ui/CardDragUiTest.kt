@@ -22,7 +22,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.*
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -44,7 +44,7 @@ class CardDragUiTest {
     @Test fun movesToTopEndEmptyAndReordersAndCheckboxRemainsSeparate() {
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 1000, height = 600, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { BoardScreen(state(), intents::add, Modifier.fillMaxSize()) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { BoardScreen(state(), intents::add, Modifier.fillMaxSize()) }
         }
         try {
             fun all() = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
@@ -83,7 +83,7 @@ class CardDragUiTest {
     @Test fun escapeAndOutsideCancelWithoutMove() {
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 1000, height = 600, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 val focus = remember { FocusRequester() }; LaunchedEffect(Unit) { focus.requestFocus() }
                 BoardScreen(state(), intents::add, Modifier.fillMaxSize().focusRequester(focus).focusable())
             }
@@ -112,7 +112,7 @@ class CardDragUiTest {
     @Test fun verticalEdgeScrollsTargetColumn() {
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 800, height = 300, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { BoardScreen(state(long = true), intents::add, Modifier.fillMaxSize()) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { BoardScreen(state(long = true), intents::add, Modifier.fillMaxSize()) }
         }
         try {
             fun all() = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
@@ -136,7 +136,7 @@ class CardDragUiTest {
     @Test fun horizontalEdgeScrollsBoardDuringCardDrag() {
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 520, height = 400, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { BoardScreen(state(), intents::add, Modifier.fillMaxSize()) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { BoardScreen(state(), intents::add, Modifier.fillMaxSize()) }
         }
         try {
             fun all() = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
@@ -157,7 +157,7 @@ class CardDragUiTest {
     @Test fun failedMoveIsVisibleOnOriginalCard() {
         val failed = state().copy(moveFailedCardIds = kotlinx.collections.immutable.persistentSetOf("a"))
         val scene = ImageComposeScene(width = 800, height = 500, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { BoardScreen(failed, {}, Modifier.fillMaxSize()) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { BoardScreen(failed, {}, Modifier.fillMaxSize()) }
         }
         try {
             scene.render()
@@ -170,7 +170,7 @@ class CardDragUiTest {
     @Test fun dragUsesExpectedInsertionPointAndKeepsSourceCardAvailableForNextMove() {
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 1000, height = 600, density = Density(1.25f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { BoardScreen(state(), intents::add, Modifier.fillMaxSize()) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { BoardScreen(state(), intents::add, Modifier.fillMaxSize()) }
         }
         try {
             fun all() = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }

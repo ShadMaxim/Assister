@@ -10,7 +10,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.inbox.api.InboxIntent
 import app.assister.inbox.api.InboxUiState
@@ -30,7 +30,7 @@ class AndroidInboxScreenTest {
     @Test fun listAndTriageEmitPhoneActions() {
         val intents = mutableListOf<InboxIntent>()
         val scene = ImageComposeScene(width = 320, height = 1400, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) { AndroidInboxScreen(previewInbox.copy(triage = previewInboxTriage), intents::add, {}) }
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) { AndroidInboxScreen(previewInbox.copy(triage = previewInboxTriage), intents::add, {}) }
         }
         try {
             var time = 0L
@@ -65,7 +65,7 @@ class AndroidInboxScreenTest {
         val cards = (0 until 30).map { InboxCardItem("id$it", "Task $it", "ручной ввод", false) }.toPersistentList()
         val state = InboxUiState(loading = false, openCount = 30, cards = cards, selectedCardId = "id29")
         val scene = ImageComposeScene(width = 320, height = 600, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) { AndroidInboxScreen(state, {}, {}) }
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) { AndroidInboxScreen(state, {}, {}) }
         }
         try {
             repeat(30) { scene.render(it * 16_000_000L) }
@@ -79,7 +79,7 @@ class AndroidInboxScreenTest {
         val cards = (0 until 30).map { InboxCardItem("id$it", "Task $it", "ручной ввод", false) }.toPersistentList()
         val state = InboxUiState(loading = false, openCount = 30, cards = cards, selectedCardId = "id29", triage = previewInboxTriage.copy(cardId = "id0"))
         val scene = ImageComposeScene(width = 320, height = 600, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) { AndroidInboxScreen(state, {}, {}) }
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) { AndroidInboxScreen(state, {}, {}) }
         }
         try {
             repeat(30) { scene.render(it * 16_000_000L) }
@@ -91,7 +91,7 @@ class AndroidInboxScreenTest {
     @Test fun destinationErrorCanBeRetried() {
         val intents = mutableListOf<InboxIntent>()
         val scene = ImageComposeScene(width = 320, height = 1400, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) {
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) {
                 AndroidInboxScreen(previewInbox.copy(triage = previewInboxTriage.copy(destinationsFailed = true, deadlineInvalid = true, canMove = false)), intents::add, {})
             }
         }
@@ -110,7 +110,7 @@ class AndroidInboxScreenTest {
 
     @Test fun emptyStateIsVisible() {
         val scene = ImageComposeScene(width = 320, height = 700, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) { AndroidInboxScreen(InboxUiState(loading = false, openCount = 0), {}, {}) }
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) { AndroidInboxScreen(InboxUiState(loading = false, openCount = 0), {}, {}) }
         }
         try {
             scene.render()

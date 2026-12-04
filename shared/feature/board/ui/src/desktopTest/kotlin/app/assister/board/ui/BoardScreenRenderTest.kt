@@ -10,7 +10,7 @@ import app.assister.board.api.BoardUiState
 import app.assister.board.api.CardItem
 import app.assister.board.api.ColumnItem
 import app.assister.board.api.ProjectItem
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -52,7 +52,7 @@ class BoardScreenRenderTest {
 
     private fun render(name: String, state: BoardUiState, density: Float = 1f) {
         val scene = ImageComposeScene(width = (1280 * density).toInt(), height = (720 * density).toInt(), density = Density(density)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 BoardScreen(state = state, onIntent = {}, modifier = Modifier.fillMaxSize())
             }
         }

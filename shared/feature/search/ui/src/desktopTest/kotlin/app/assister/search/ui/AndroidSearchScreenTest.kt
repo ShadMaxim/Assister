@@ -12,7 +12,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.ProjectColor
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.search.api.*
 import java.io.File
@@ -34,7 +34,7 @@ class AndroidSearchScreenTest {
         val intents = mutableListOf<SearchIntent>()
         var closed = false
         val scene = ImageComposeScene(width = 320, height = 900, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) {
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) {
                 AndroidSearchScreen(state, { intent ->
                     intents += intent
                     when (intent) {
@@ -78,7 +78,7 @@ class AndroidSearchScreenTest {
         val first = SearchItem("project:p", "Проект", persistentListOf(), "Проект", ProjectColor.Blue, true, false)
         val intents = mutableListOf<SearchIntent>()
         val scene = ImageComposeScene(width = 320, height = 700, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) { AndroidSearchScreen(SearchUiState(query = "Про", items = persistentListOf(first)), intents::add, {}) }
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) { AndroidSearchScreen(SearchUiState(query = "Про", items = persistentListOf(first)), intents::add, {}) }
         }
         try {
             scene.render()

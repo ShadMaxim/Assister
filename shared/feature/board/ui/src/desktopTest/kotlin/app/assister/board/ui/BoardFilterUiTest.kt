@@ -15,7 +15,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.*
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -37,7 +37,7 @@ class BoardFilterUiTest {
         val state = mutableStateOf(content)
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 900, height = 600, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 BoardScreen(state.value, { intent ->
                     intents.add(intent)
                     if (intent is BoardIntent.SetHideCompleted) {
@@ -80,7 +80,7 @@ class BoardFilterUiTest {
             persistentListOf(ColumnItem("one", "Текущая", "1/1", 1f, persistentListOf())), "p")
         val content = BoardUiState.Content("W48 · 23–29.11", persistentListOf(ProjectItem("p", "Проект", true)), board, hideCompleted = true)
         val scene = ImageComposeScene(width = 520, height = 350, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { BoardScreen(content, {}, Modifier.fillMaxSize()) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { BoardScreen(content, {}, Modifier.fillMaxSize()) }
         }
         try {
             val dir = File(requireNotNull(System.getProperty("assister.renderDir"))).apply { mkdirs() }

@@ -3,6 +3,7 @@ package app.assister.root.impl
 import app.assister.board.api.ArchiveComponent
 import app.assister.board.api.BoardComponent
 import app.assister.board.api.BoardIntent
+import app.assister.board.api.BoardNavigation
 import app.assister.board.api.BoardUiState
 import app.assister.board.api.ProjectItem
 import app.assister.inbox.api.InboxComponent
@@ -71,7 +72,7 @@ class DefaultRootComponent(
         serializer = null,
         key = "search",
         handleBackButton = true,
-        childFactory = { _, context -> searchFactory(context, ::openSearchResult) },
+        childFactory = { _, context -> searchFactory(context, ::openSearchResult, ::dismissSearch, ::editSearchCommand) },
     )
 
     override val quickAdd: Value<ChildSlot<*, QuickAddComponent>> = childSlot(
@@ -95,8 +96,16 @@ class DefaultRootComponent(
         },
     )
 
-    override val inbox = inboxFactory(childContext(key = "inbox"))
-    override val archive by lazy { archiveFactory(childContext(key = "archive")) }
+    override val inbox = inboxFactory(childContext(key = "inbox"), ::showInboxArchive)
+    override val archive by lazy { archiveFactory(childContext(key = "archive"), ::closeArchive) }
+
+    private val boardNavigation = object : BoardNavigation {
+        override fun showProjectList() = this@DefaultRootComponent.showProjectList()
+        override fun showSearch() = this@DefaultRootComponent.showSearch()
+        override fun showQuickAdd() = this@DefaultRootComponent.showQuickAdd()
+        override fun showCommentVoice(initialText: String, onText: (String) -> Unit) =
+            voiceNavigation.activate(VoiceConfig(null, VoiceInputTarget.Comment, initialText, onText))
+    }
 
     // Доска создаётся первой: она всегда на дне стека, поэтому экраны проектов при создании находят её готовой.
     private lateinit var boardComponent: BoardComponent
@@ -129,8 +138,6 @@ class DefaultRootComponent(
 
     override fun showVoice() = voiceNavigation.activate(VoiceConfig(activeProject()?.id))
     override fun showGlobalVoice() = voiceNavigation.activate(VoiceConfig(activeProjectId = null))
-    override fun showCommentVoice(initialText: String, onText: (String) -> Unit) =
-        voiceNavigation.activate(VoiceConfig(null, VoiceInputTarget.Comment, initialText, onText))
     override fun dismissVoice() = voiceNavigation.dismiss()
 
     override fun showSearch() = searchNavigation.activate(SearchConfig)
@@ -196,6 +203,8 @@ class DefaultRootComponent(
         }
     }
 
+    private fun closeArchive() = if (layout == RootLayout.Mobile) showProjectList() else showBoard()
+
     private fun openQuickAdd(projectId: String?, text: String) {
         quickAddNavigation.activate(QuickAddConfig(projectId))
         if (text.isNotEmpty()) quickAdd.value.child?.instance?.onIntent(QuickAddIntent.EditText(text))
@@ -241,12 +250,12 @@ class DefaultRootComponent(
                 Child.ProjectBoard(config.projectId)
             }
             Config.Settings -> Child.Settings(settingsFactory(componentContext))
-            Config.Board -> Child.Board(boardFactory(componentContext).also { boardComponent = it })
+            Config.Board -> Child.Board(boardFactory(componentContext, boardNavigation).also { boardComponent = it })
             is Config.Archive -> Child.Archive(archive, config.selectedProjectId)
             Config.MyWeek -> Child.MyWeek(myWeekFactory(componentContext, ::openCard))
             Config.Inbox -> Child.Inbox(inbox)
             is Config.WeekArchive -> Child.WeekArchive(
-                weekArchiveFactory.create(componentContext, config.projectId, config.projectName, config.weekStart, config.cardId),
+                weekArchiveFactory.create(componentContext, config.projectId, config.projectName, config.weekStart, config.cardId, ::closeWeekArchive),
             )
         }
 

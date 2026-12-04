@@ -10,7 +10,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.ProjectColor
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.week.api.*
 import java.io.File
@@ -35,7 +35,7 @@ class AndroidMyWeekScreenTest {
         val intents = mutableListOf<MyWeekIntent>()
         val state = MyWeekUiState.Content("W49 · 30.11–06.12", true, groups, summary = summary, overdueCount = 1)
         val scene = ImageComposeScene(width = 320, height = 750, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) { AndroidMyWeekScreen(state, intents::add) }
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) { AndroidMyWeekScreen(state, intents::add) }
         }
         try {
             var frame = 0L
@@ -68,7 +68,7 @@ class AndroidMyWeekScreenTest {
     @Test fun emptyWeekShowsMessage() {
         val state = MyWeekUiState.Content("W49", false, persistentListOf(), summary = summary)
         val scene = ImageComposeScene(width = 320, height = 700, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) { AndroidMyWeekScreen(state, {}) }
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) { AndroidMyWeekScreen(state, {}) }
         }
         try {
             scene.render()
@@ -85,7 +85,7 @@ class AndroidMyWeekScreenTest {
         val state = MyWeekUiState.Content("W49", false, persistentListOf(), summary = summary, fridayReview = review)
         val intents = mutableListOf<MyWeekIntent>()
         val scene = ImageComposeScene(width = 360, height = 800, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) { AndroidMyWeekScreen(state, intents::add) }
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) { AndroidMyWeekScreen(state, intents::add) }
         }
         try {
             repeat(20) { scene.render((it + 1L) * 16_000_000) }

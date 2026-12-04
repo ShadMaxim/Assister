@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.core.ui.theme.ShortcutLabels
 import app.assister.core.platform.HostOs
@@ -85,7 +85,7 @@ internal fun startApplication(onMonitorReady: (WeekBoundaryMonitor) -> Unit = {}
                     height = app.assister.core.ui.theme.AssisterSizes.Desktop.welcomeHeight,
                 ),
             ) {
-                AssisterTheme(platform = AssisterPlatform.Desktop, shortcuts = shortcuts) {
+                AssisterTheme(formFactor = AssisterFormFactor.Desktop, shortcuts = shortcuts) {
                     WelcomeScreen(
                         onContinue = { zone ->
                             onboardingBusy.value = true
@@ -150,7 +150,7 @@ internal fun startApplication(onMonitorReady: (WeekBoundaryMonitor) -> Unit = {}
                 val stopListening = listenForWeekRefresh(window, weekMonitor::requestRefresh)
                 onDispose(stopListening)
             }
-            AssisterTheme(platform = AssisterPlatform.Desktop, shortcuts = shortcuts) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop, shortcuts = shortcuts) {
                 RootContent(component = root, modifier = Modifier.fillMaxSize())
             }
         }

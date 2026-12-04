@@ -18,7 +18,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.*
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.domain.api.link.isValidWebAddress
 import java.io.File
@@ -47,7 +47,7 @@ class CardLinksUiTest {
         val scene = ImageComposeScene(width = 1000, height = 720, density = Density(1f)) {
             val board = BoardItem("Проект", "0/1", persistentListOf(ColumnItem("one", "Текущая", "0/1", 0f, persistentListOf(CardItem("card", "Задача", false)))), "p")
             CompositionLocalProvider(LocalUriHandler provides handler) {
-                AssisterTheme(platform = AssisterPlatform.Desktop) { BoardScreen(BoardUiState.Content("", persistentListOf(ProjectItem("p", "Проект", true)), board, selectedCard = card), { intent ->
+                AssisterTheme(formFactor = AssisterFormFactor.Desktop) { BoardScreen(BoardUiState.Content("", persistentListOf(ProjectItem("p", "Проект", true)), board, selectedCard = card), { intent ->
                     intents += intent
                     when (intent) {
                         is BoardIntent.AddCardLink -> if (failSave) card = card.copy(linkAddError = true) else card = card.copy(links = (card.links + CardLinkEntry("link", intent.title, intent.url)).toPersistentList(), linkAddError = false, linkAddVersion = card.linkAddVersion + 1)

@@ -3,7 +3,7 @@ package app.assister.desktop
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -13,7 +13,7 @@ import org.jetbrains.skia.EncodedImageFormat
 class WelcomeScreenRenderTest {
     @Test fun rendersFirstLaunchWelcome() {
         val scene = ImageComposeScene(width = 960, height = 640, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 WelcomeScreen(onContinue = {}, error = null, busy = false)
             }
         }

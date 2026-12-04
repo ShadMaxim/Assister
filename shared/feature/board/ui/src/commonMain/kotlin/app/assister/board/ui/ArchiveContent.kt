@@ -17,13 +17,12 @@ import app.assister.core.ui.preview.AssisterPreview
 @Composable
 fun ArchiveContent(
     component: ArchiveComponent,
-    onBack: () -> Unit,
     modifier: Modifier = Modifier,
     selectedProjectId: String? = null,
 ) {
     val state by component.uiState.collectAsState()
     ArchiveScreen(
-        state, component::restore, onBack, modifier, component::requestDelete, component::cancelDelete, component::confirmDelete,
+        state, component::restore, component::close, modifier, component::requestDelete, component::cancelDelete, component::confirmDelete,
         selectedProjectId = selectedProjectId,
     )
 }
@@ -32,7 +31,7 @@ fun ArchiveContent(
 @Preview(name = "Архив проектов", widthDp = 690, heightDp = 440)
 private fun ArchiveContent_ProjectsPreview() {
     AssisterPreview(padding = 0.dp) {
-        ArchiveContent(remember { previewArchiveComponent(previewArchive) }, {}, Modifier.fillMaxSize())
+        ArchiveContent(remember { previewArchiveComponent(previewArchive) }, Modifier.fillMaxSize())
     }
 }
 
@@ -40,6 +39,6 @@ private fun ArchiveContent_ProjectsPreview() {
 @Preview(name = "Пустой архив", widthDp = 690, heightDp = 440)
 private fun ArchiveContent_EmptyPreview() {
     AssisterPreview(padding = 0.dp) {
-        ArchiveContent(remember { previewArchiveComponent(ArchiveUiState(projects = emptyList())) }, {}, Modifier.fillMaxSize())
+        ArchiveContent(remember { previewArchiveComponent(ArchiveUiState(projects = emptyList())) }, Modifier.fillMaxSize())
     }
 }

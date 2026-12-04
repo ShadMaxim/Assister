@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 
@@ -14,10 +14,10 @@ import app.assister.core.ui.theme.AssisterTheme
 fun AssisterPreview(
     modifier: Modifier = Modifier,
     padding: Dp = AssisterSpacing.xl,
-    platform: AssisterPlatform = AssisterPlatform.Desktop,
+    formFactor: AssisterFormFactor = AssisterFormFactor.Desktop,
     content: @Composable () -> Unit,
 ) {
-    AssisterTheme(platform) {
+    AssisterTheme(formFactor) {
         Box(Modifier.background(AssisterTheme.colors.bgBase).then(modifier).padding(padding)) {
             content()
         }

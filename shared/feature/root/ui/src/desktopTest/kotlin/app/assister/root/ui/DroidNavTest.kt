@@ -10,7 +10,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Density
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -23,7 +23,7 @@ import org.jetbrains.skia.EncodedImageFormat
 class DroidNavTest {
     @Test fun narrowPhoneKeepsMinimumTouchTargets() {
         val scene = ImageComposeScene(width = 320, height = 80, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) { DroidNav(DroidTab.Week, 0, false, {}, {}) }
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) { DroidNav(DroidTab.Week, 0, false, {}, {}) }
         }
         try {
             scene.render()
@@ -41,7 +41,7 @@ class DroidNavTest {
         val recording = mutableStateOf(false)
         var voiceClicks = 0
         val scene = ImageComposeScene(width = 412, height = 80, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) {
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) {
                 DroidNav(selected.value, count.value, recording.value, { selected.value = it }, { voiceClicks++ })
             }
         }

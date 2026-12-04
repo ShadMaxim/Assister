@@ -8,7 +8,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.unit.Density
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.quickadd.api.QuickAddChip
 import app.assister.quickadd.api.QuickAddChipKind
@@ -48,7 +48,7 @@ class QuickAddScreenTest {
         val intents = mutableListOf<QuickAddIntent>()
         val current = mutableStateOf(state)
         val scene = ImageComposeScene(width = 720, height = 320, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { QuickAddScreen(current.value, onIntent = { intents += it }) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { QuickAddScreen(current.value, onIntent = { intents += it }) }
         }
         try {
             scene.render()

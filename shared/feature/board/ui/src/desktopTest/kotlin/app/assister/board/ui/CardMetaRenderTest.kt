@@ -14,7 +14,7 @@ import app.assister.board.api.CardItem
 import app.assister.board.api.ColumnItem
 import app.assister.board.api.ProjectItem
 import app.assister.core.ui.components.cardMetaParts
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -55,7 +55,7 @@ class CardMetaRenderTest {
         val state = BoardUiState.Content("W49 · 30.11–06.12", persistentListOf(ProjectItem("p", "Проект", true)),
             BoardItem("Проект", "0/7", persistentListOf(ColumnItem("c", "Текущая неделя", "0/7", 0f, cards)), "p"))
         val scene = ImageComposeScene(width = 900, height = 900, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { BoardScreen(state, {}, Modifier.fillMaxSize()) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { BoardScreen(state, {}, Modifier.fillMaxSize()) }
         }
         try {
             val data = requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG))

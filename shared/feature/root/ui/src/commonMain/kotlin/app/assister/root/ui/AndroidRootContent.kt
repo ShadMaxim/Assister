@@ -66,24 +66,24 @@ fun AndroidRootContent(component: RootComponent, modifier: Modifier = Modifier) 
                     when (val instance = child.instance) {
                         RootComponent.Child.ProjectList -> AndroidProjectsScreen(boardState, archiveState?.projects?.size, board::onIntent, component::showProject, component::showArchive, component::showSettings)
                         is RootComponent.Child.ProjectBoard -> boardStates.SaveableStateProvider(instance.projectId) {
-                            AndroidBoardContent(board, component::showProjectList, component::showSearch, component::showQuickAdd, { draft, onText -> component.showCommentVoice(draft, onText) }, Modifier.fillMaxSize())
+                            AndroidBoardContent(board, Modifier.fillMaxSize())
                         }
                         is RootComponent.Child.MyWeek -> AndroidMyWeekContent(instance.component, Modifier.fillMaxSize())
-                        is RootComponent.Child.Inbox -> AndroidInboxContent(instance.component, component::showInboxArchive, Modifier.fillMaxSize())
-                        is RootComponent.Child.Archive -> ArchiveContent(instance.component, component::showProjectList, Modifier.fillMaxSize(), instance.selectedProjectId)
-                        is RootComponent.Child.WeekArchive -> AndroidWeekArchiveContent(instance.component, component::closeWeekArchive, Modifier.fillMaxSize())
+                        is RootComponent.Child.Inbox -> AndroidInboxContent(instance.component, Modifier.fillMaxSize())
+                        is RootComponent.Child.Archive -> ArchiveContent(instance.component, Modifier.fillMaxSize(), instance.selectedProjectId)
+                        is RootComponent.Child.WeekArchive -> AndroidWeekArchiveContent(instance.component, Modifier.fillMaxSize())
                         is RootComponent.Child.Settings -> AndroidSettingsContent(instance.component, Modifier.fillMaxSize())
                         is RootComponent.Child.Board -> {
                             val id = projectId
                             if (id == null) AndroidProjectsScreen(boardState, archiveState?.projects?.size, board::onIntent, component::showProject, component::showArchive, component::showSettings)
                             else boardStates.SaveableStateProvider(id) {
-                                AndroidBoardContent(board, component::showProjectList, component::showSearch, component::showQuickAdd, { draft, onText -> component.showCommentVoice(draft, onText) }, Modifier.fillMaxSize())
+                                AndroidBoardContent(board, Modifier.fillMaxSize())
                             }
                         }
                     }
                 }
             search.child?.instance?.let { searchComponent ->
-                AndroidSearchContent(searchComponent, component::dismissSearch, component::editSearchCommand, Modifier.fillMaxSize())
+                AndroidSearchContent(searchComponent, Modifier.fillMaxSize())
             }
         }
         if (search.child != null || (boardState as? BoardUiState.Content)?.selectedCard == null || (active !is RootComponent.Child.ProjectBoard && active !is RootComponent.Child.Board)) DroidNav(

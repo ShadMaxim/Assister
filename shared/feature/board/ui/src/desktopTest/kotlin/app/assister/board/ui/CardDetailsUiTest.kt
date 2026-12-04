@@ -20,7 +20,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.*
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -40,7 +40,7 @@ class CardDetailsUiTest {
                 persistentListOf(CardItem("a", "Карточка A", false)))), "p")))
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 1000, height = 600, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 BoardScreen(state, { intent ->
                     intents += intent
                     when (intent) {

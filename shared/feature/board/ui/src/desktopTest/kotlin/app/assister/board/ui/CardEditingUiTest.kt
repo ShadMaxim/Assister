@@ -18,7 +18,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.*
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -38,7 +38,7 @@ class CardEditingUiTest {
         val scene = ImageComposeScene(width = 1000, height = 650, density = Density(1f)) {
             val state = BoardUiState.Content("", persistentListOf(ProjectItem("p", "Проект", true)),
                 BoardItem("Проект", "0/1", persistentListOf(ColumnItem("one", "Текущая", "0/1", 0f, persistentListOf(CardItem("a", card.title, false)))), "p"), selectedCard = card)
-            AssisterTheme(platform = AssisterPlatform.Desktop) { BoardScreen(state, { intent ->
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { BoardScreen(state, { intent ->
                 intents += intent
                 when (intent) {
                     is BoardIntent.SetCardTitle -> if (reject) card = card.copy(titleError = true) else card = card.copy(title = intent.title, titleError = false)
@@ -81,7 +81,7 @@ class CardEditingUiTest {
         val scene = ImageComposeScene(width = 1000, height = 650, density = Density(1f)) {
             val board = BoardItem("Проект", "0/2", persistentListOf(ColumnItem("one", "Текущая", "0/2", 0f,
                 persistentListOf(CardItem("a", "Первая", false), CardItem("b", "Вторая", false)))), "p")
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 BoardScreen(BoardUiState.Content("", persistentListOf(ProjectItem("p", "Проект", true)), board, selectedCard = current), { intent ->
                     if (intent is BoardIntent.SetCardTitle) current = current.copy(titleSaving = true)
                 }, Modifier.fillMaxSize())

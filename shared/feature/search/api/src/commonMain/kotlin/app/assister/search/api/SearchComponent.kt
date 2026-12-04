@@ -13,8 +13,16 @@ interface SearchComponent {
     fun onIntent(intent: SearchIntent)
 
     fun interface Factory {
-        /** [onOpen] открывает выбранный результат; навигацией владеет родитель. */
-        operator fun invoke(componentContext: ComponentContext, onOpen: (SearchDestination) -> Unit): SearchComponent
+        /**
+         * Навигацией владеет родитель: [onOpen] открывает выбранный результат, [onDismiss] закрывает поиск,
+         * [onEditCommand] переносит текстовую команду в быстрый ввод.
+         */
+        operator fun invoke(
+            componentContext: ComponentContext,
+            onOpen: (SearchDestination) -> Unit,
+            onDismiss: () -> Unit,
+            onEditCommand: (String) -> Unit,
+        ): SearchComponent
     }
 }
 
@@ -35,6 +43,8 @@ sealed interface SearchDestination {
 }
 
 sealed interface SearchIntent {
+    /** Esc, «Назад» или щелчок вне поиска: сначала закрывает редактор дедлайна, во время сохранения ничего не делает. */
+    data object Dismiss : SearchIntent
     data class EditQuery(val text: String) : SearchIntent
     data object ToggleArchive : SearchIntent
     data object Retry : SearchIntent

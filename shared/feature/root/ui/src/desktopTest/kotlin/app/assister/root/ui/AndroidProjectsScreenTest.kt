@@ -8,7 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.ProjectItem
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.root.ui.preview.previewRootBoard
 import java.io.File
@@ -26,7 +26,7 @@ class AndroidProjectsScreenTest {
             ProjectItem("pinned", "Assister", false, isPinned = true, progressDone = 2, progressTotal = 5),
         ))
         val scene = ImageComposeScene(width = 412, height = 800, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) { AndroidProjectsScreen(state, 1, {}, {}, {}, {}) }
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) { AndroidProjectsScreen(state, 1, {}, {}, {}, {}) }
         }
         try {
             val image = scene.render()

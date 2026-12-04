@@ -16,7 +16,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.*
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -37,7 +37,7 @@ class BoardColumnsTest {
         val state = mutableStateOf<BoardUiState>(BoardUiState.Content("", persistentListOf(ProjectItem("p", "Проект", true)), board))
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 520, height = 400, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { BoardScreen(state.value, intents::add, Modifier.fillMaxSize()) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { BoardScreen(state.value, intents::add, Modifier.fillMaxSize()) }
         }
         try {
             fun all() = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }

@@ -112,7 +112,7 @@ class SearchStoreFactory(
                 is SearchIntent.EditQuery -> if (intent.text != current.query.text) {
                     request(current.query.copy(text = intent.text), debounce = true)
                 }
-                SearchIntent.EditTextCommand -> Unit
+                SearchIntent.EditTextCommand, SearchIntent.Dismiss -> Unit
                 SearchIntent.ToggleArchive -> request(current.query.copy(includeArchive = !current.query.includeArchive))
                 SearchIntent.Retry -> if (current.failed) request(current.query)
                 is SearchIntent.MoveSelection -> if (hits.isNotEmpty()) {

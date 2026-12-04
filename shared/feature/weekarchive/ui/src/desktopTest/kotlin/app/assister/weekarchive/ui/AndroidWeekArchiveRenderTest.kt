@@ -7,7 +7,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.weekarchive.api.WeekArchiveCard
 import app.assister.weekarchive.api.WeekArchiveItem
@@ -32,7 +32,7 @@ class AndroidWeekArchiveRenderTest {
             returnHint = "Карточка вернётся в текущую неделю. Прошлое выполнение останется в истории.",
         )
         val scene = ImageComposeScene(width = 412, height = 915, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) {
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) {
                 AndroidWeekArchiveScreen(state, {}, {}, {}, {}, Modifier)
             }
         }

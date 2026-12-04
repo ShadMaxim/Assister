@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.Density
 import app.assister.board.api.ProjectColor
 import app.assister.board.api.ProjectItem
 import app.assister.board.api.UndoNoticeItem
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.inbox.api.InboxCardItem
 import app.assister.inbox.api.InboxColumnItem
@@ -42,7 +42,7 @@ class InboxRenderTest {
         val state = mutableStateOf(InboxUiState(loading = false, openCount = 0))
         val intents = mutableListOf<InboxIntent>()
         val scene = ImageComposeScene(width = 1232, height = 930, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 InboxScreen(state.value, { intent ->
                     intents += intent
                     if (intent is InboxIntent.EditDraft) state.value = state.value.copy(draft = intent.text)
@@ -108,7 +108,7 @@ class InboxRenderTest {
         val state = mutableStateOf(initial)
         val intents = mutableListOf<InboxIntent>()
         val scene = ImageComposeScene(width = 1232, height = 930, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 InboxScreen(state.value, { intent ->
                     intents += intent
                     val ui = state.value

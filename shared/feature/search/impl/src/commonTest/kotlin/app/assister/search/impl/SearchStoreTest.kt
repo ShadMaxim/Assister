@@ -20,6 +20,8 @@ import app.assister.domain.api.usecase.UndoActionUseCase
 import app.assister.search.api.SearchCommand
 import app.assister.search.api.SearchIntent
 import app.assister.search.impl.SearchStoreFactory
+import com.arkivanov.essenty.lifecycle.destroy
+import com.arkivanov.essenty.lifecycle.resume
 import com.arkivanov.mvikotlin.core.utils.isAssertOnMainThreadEnabled
 import com.arkivanov.mvikotlin.extensions.coroutines.labels
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
@@ -223,6 +225,44 @@ class SearchStoreTest {
         } finally {
             gate.complete(Unit)
             store.dispose()
+            isAssertOnMainThreadEnabled = previous
+        }
+    }
+
+    @Test fun componentSendsDismissBackAndTextCommandToParent() = runTest {
+        val previous = isAssertOnMainThreadEnabled
+        isAssertOnMainThreadEnabled = false
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val dispatchers = object : AppDispatchers {
+            override val main = dispatcher
+            override val mainImmediate = dispatcher
+            override val default = dispatcher
+            override val io = dispatcher
+        }
+        val lifecycle = com.arkivanov.essenty.lifecycle.LifecycleRegistry()
+        lifecycle.resume()
+        val back = com.arkivanov.essenty.backhandler.BackDispatcher()
+        var dismissed = 0
+        val edited = mutableListOf<String>()
+        val component = DefaultSearchComponent(
+            factory(dispatcher, search = { SearchResult(emptyList()) }), dispatchers,
+            com.arkivanov.decompose.DefaultComponentContext(lifecycle = lifecycle, backHandler = back),
+            onOpen = {}, onDismiss = { dismissed++ }, onEditCommand = { edited += it },
+        )
+        try {
+            component.onIntent(SearchIntent.EditTextCommand)
+            assertTrue(edited.isEmpty())
+            component.onIntent(SearchIntent.EditQuery("Добавь проверить авторизацию"))
+            advanceUntilIdle()
+            component.onIntent(SearchIntent.EditTextCommand)
+            assertEquals(listOf("Добавь проверить авторизацию"), edited)
+            // «Назад» на телефоне закрывает поиск так же, как Esc.
+            assertTrue(back.back())
+            assertEquals(1, dismissed)
+            component.onIntent(SearchIntent.Dismiss)
+            assertEquals(2, dismissed)
+        } finally {
+            lifecycle.destroy()
             isAssertOnMainThreadEnabled = previous
         }
     }

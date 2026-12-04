@@ -14,7 +14,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -29,7 +29,7 @@ class DeskCommandBarTest {
     @Test fun unavailableActionsAreDisabledAndBarHandlesLongHint() {
         val hint = mutableStateOf("Найти или скомандовать…")
         val scene = ImageComposeScene(width = 340, height = 100, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { DeskCommandBar(hint.value, null, null, Modifier.fillMaxWidth()) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { DeskCommandBar(hint.value, null, null, Modifier.fillMaxWidth()) }
         }
         try {
             fun all() = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
@@ -53,7 +53,7 @@ class DeskCommandBarTest {
         var searches = 0
         var voices = 0
         val scene = ImageComposeScene(width = 600, height = 100, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { DeskCommandBar("Найти", { searches++ }, { voices++ }, Modifier.fillMaxWidth()) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { DeskCommandBar("Найти", { searches++ }, { voices++ }, Modifier.fillMaxWidth()) }
         }
         try {
             fun all() = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }

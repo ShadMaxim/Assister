@@ -18,7 +18,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.*
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -38,7 +38,7 @@ class ChecklistUiTest {
         val scene = ImageComposeScene(width = 1000, height = 720, density = Density(1f)) {
             val board = BoardItem("Проект", "0/1", persistentListOf(ColumnItem("one", "Текущая", "0/1", 0f,
                 persistentListOf(CardItem("card", "Задача", false, checklistDone = card.checklist.count { it.isDone }, checklistTotal = card.checklist.size)))), "p")
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 BoardScreen(BoardUiState.Content("", persistentListOf(ProjectItem("p", "Проект", true)), board, selectedCard = card), { intent ->
                     intents += intent
                     when (intent) {

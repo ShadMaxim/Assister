@@ -11,6 +11,9 @@ interface WeekArchiveComponent {
     fun moveCard(offset: Int)
     /** Вернуть выбранную карточку в работу (кнопка и ⇧R). */
     fun returnCard()
+
+    /** Закрыть архив: родитель решает, куда вернуться. */
+    fun close()
     fun interface Factory {
         fun create(
             componentContext: ComponentContext,
@@ -18,6 +21,7 @@ interface WeekArchiveComponent {
             projectName: String,
             initialWeek: String?,
             initialCardId: String?,
+            onClose: () -> Unit,
         ): WeekArchiveComponent
     }
 }

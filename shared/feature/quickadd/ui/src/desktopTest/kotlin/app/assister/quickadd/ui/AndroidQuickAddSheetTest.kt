@@ -11,7 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.quickadd.api.*
 import java.io.File
@@ -33,7 +33,7 @@ class AndroidQuickAddSheetTest {
         var state by mutableStateOf(QuickAddUiState(chips = chips, message = "Без проекта задача уйдёт во «Входящие»."))
         val intents = mutableListOf<QuickAddIntent>()
         val scene = ImageComposeScene(width = 320, height = 700, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) {
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) {
                 AndroidQuickAddSheet(state, { intent ->
                     intents += intent
                     when (intent) {
@@ -69,7 +69,7 @@ class AndroidQuickAddSheetTest {
         var state by mutableStateOf(QuickAddUiState())
         val intents = mutableListOf<QuickAddIntent>()
         val scene = ImageComposeScene(width = 320, height = 700, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) { AndroidQuickAddSheet(state, intents::add) }
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) { AndroidQuickAddSheet(state, intents::add) }
         }
         try {
             var time = 0L
@@ -92,7 +92,7 @@ class AndroidQuickAddSheetTest {
     @Test fun compactHeightKeepsInputAndSubmitVisible() {
         val state = QuickAddUiState(text = "Текст", chips = chips, message = "Подсказка")
         val scene = ImageComposeScene(width = 320, height = 320, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) { AndroidQuickAddSheet(state, {}) }
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) { AndroidQuickAddSheet(state, {}) }
         }
         try {
             repeat(20) { scene.render(it * 16_000_000L) }
@@ -108,7 +108,7 @@ class AndroidQuickAddSheetTest {
         val intents = mutableListOf<QuickAddIntent>()
         val state = QuickAddUiState(result = QuickAddResult("Добавлено", "Входящие", 7))
         val scene = ImageComposeScene(width = 320, height = 700, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) { AndroidQuickAddSheet(state, intents::add) }
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) { AndroidQuickAddSheet(state, intents::add) }
         }
         try {
             repeat(10) { scene.render(it * 16_000_000L) }

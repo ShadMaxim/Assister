@@ -38,15 +38,15 @@ import org.jetbrains.skia.EncodedImageFormat
 @OptIn(ExperimentalComposeUiApi::class)
 class ThemeRenderTest {
     @Test
-    fun desktopShowcase() = render("desktop", AssisterPlatform.Desktop, width = 720, height = 560)
+    fun desktopShowcase() = render("desktop", AssisterFormFactor.Desktop, width = 720, height = 560)
 
     @Test
-    fun androidShowcase() = render("android", AssisterPlatform.Android, width = 412, height = 640)
+    fun androidShowcase() = render("android", AssisterFormFactor.Mobile, width = 412, height = 640)
 
-    private fun render(name: String, platform: AssisterPlatform, width: Int, height: Int) {
+    private fun render(name: String, formFactor: AssisterFormFactor, width: Int, height: Int) {
         val scale = 2
         val scene = ImageComposeScene(width * scale, height * scale, Density(scale.toFloat())) {
-            AssisterTheme(platform = platform) { Showcase() }
+            AssisterTheme(formFactor = formFactor) { Showcase() }
         }
         try {
             val image = scene.render()

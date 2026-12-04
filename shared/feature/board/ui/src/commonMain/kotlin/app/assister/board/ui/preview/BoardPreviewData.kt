@@ -95,4 +95,5 @@ internal fun previewArchiveComponent(state: ArchiveUiState) = object : ArchiveCo
     override fun requestDelete(projectId: String) = Unit
     override fun cancelDelete() = Unit
     override fun confirmDelete() = Unit
+    override fun close() = Unit
 }

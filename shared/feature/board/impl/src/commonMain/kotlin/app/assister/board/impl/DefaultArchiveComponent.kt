@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 @ContributesBinding(AppScope::class)
 @AssistedFactory
 interface DefaultArchiveComponentFactory : ArchiveComponent.Factory {
-    override fun invoke(componentContext: ComponentContext): DefaultArchiveComponent
+    override fun invoke(componentContext: ComponentContext, onClose: () -> Unit): DefaultArchiveComponent
 }
 
 @AssistedInject
@@ -35,6 +35,7 @@ class DefaultArchiveComponent(
     dispatchers: AppDispatchers,
     timeZoneProvider: AccountTimeZoneProvider,
     @Assisted componentContext: ComponentContext,
+    @Assisted private val onClose: () -> Unit,
 ) : ArchiveComponent, ComponentContext by componentContext {
     private val store = instanceKeeper.getStore { storeFactory.create() }
     override val uiState: StateFlow<ArchiveUiState> = store.mapStateIn(componentScope(dispatchers)) { state ->
@@ -51,6 +52,7 @@ class DefaultArchiveComponent(
             deleteError = state.deleteError,
         )
     }
+    override fun close() = onClose()
     override fun restore(projectId: String) { store.accept(ArchiveStore.Intent.Restore(ProjectId(projectId))) }
     override fun requestDelete(projectId: String) { store.accept(ArchiveStore.Intent.RequestDelete(ProjectId(projectId))) }
     override fun cancelDelete() { store.accept(ArchiveStore.Intent.CancelDelete) }

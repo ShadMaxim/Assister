@@ -74,7 +74,7 @@ class TokensSyncTest {
 
     @Test
     fun typographyMatchesTokens() {
-        listOf(AssisterPlatform.Desktop to "desktop", AssisterPlatform.Android to "android").forEach { (platform, key) ->
+        listOf(AssisterFormFactor.Desktop to "desktop", AssisterFormFactor.Mobile to "android").forEach { (platform, key) ->
             val t = assisterTypography(platform, AssisterFonts.System)
             val styles = mapOf(
                 "body" to t.body,

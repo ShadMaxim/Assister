@@ -15,7 +15,7 @@ import androidx.compose.ui.text.AnnotatedString
 import app.assister.core.ui.components.AssisterTextField
 import androidx.compose.ui.unit.Density
 import app.assister.core.ui.theme.AssisterTheme
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -53,7 +53,7 @@ class ProjectShortcutTest {
         val state = BoardUiState.Content("", persistentListOf(ProjectItem("a", "A", true)), null)
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 800, height = 600, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { DesktopShell(state, intents::add, Modifier.fillMaxSize()) {} }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { DesktopShell(state, intents::add, Modifier.fillMaxSize()) {} }
         }
         try {
             scene.render()
@@ -68,7 +68,7 @@ class ProjectShortcutTest {
         val intents = mutableListOf<BoardIntent>()
         var draft by mutableStateOf("")
         val scene = ImageComposeScene(width = 800, height = 600, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 DesktopShell(state, intents::add, Modifier.fillMaxSize()) {
                     AssisterTextField(draft, { draft = it }, "Черновик", {})
                 }

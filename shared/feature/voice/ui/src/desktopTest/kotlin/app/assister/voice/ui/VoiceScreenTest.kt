@@ -17,7 +17,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.voice.api.VoiceIntent
 import app.assister.voice.api.VoiceStage
@@ -35,7 +35,7 @@ class VoiceScreenTest {
         val intents = mutableListOf<VoiceIntent>()
         val state = VoiceUiState(VoiceStage.Ready, "Голосовая команда", "Локальный режим ru-RU недоступен. Распознавание может использовать сеть Apple.")
         val scene = ImageComposeScene(width = 720, height = 460, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { VoiceScreen(state, intents::add) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { VoiceScreen(state, intents::add) }
         }
         try {
             val dir = File(requireNotNull(System.getProperty("assister.renderDir"))).apply { mkdirs() }
@@ -51,7 +51,7 @@ class VoiceScreenTest {
 
     @Test fun unavailableStateKeepsTextFallback() {
         val scene = ImageComposeScene(width = 720, height = 460, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 VoiceScreen(VoiceUiState(VoiceStage.Unavailable, "Голосовой ввод недоступен", "Нет доступа к микрофону."), {})
             }
         }
@@ -73,7 +73,7 @@ class VoiceScreenTest {
             fields = persistentListOf(VoiceField("действие", "Добавить карточку"), VoiceField("заголовок", "Подготовить демо"), VoiceField("проект", "Android"), VoiceField("колонка", "Следующая неделя")),
         ))
         val scene = ImageComposeScene(width = 720, height = 460, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { VoiceScreen(state.value, intents::add) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { VoiceScreen(state.value, intents::add) }
         }
         try {
             val dir = File(requireNotNull(System.getProperty("assister.renderDir"))).apply { mkdirs() }
@@ -99,7 +99,7 @@ class VoiceScreenTest {
         val intents = mutableListOf<VoiceIntent>()
         val state = mutableStateOf(VoiceUiState(stage = VoiceStage.Editing, title = "Изменить команду", text = "Добавь задачу"))
         val scene = ImageComposeScene(width = 720, height = 460, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { VoiceScreen(state.value, intents::add) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { VoiceScreen(state.value, intents::add) }
         }
         try {
             scene.render()

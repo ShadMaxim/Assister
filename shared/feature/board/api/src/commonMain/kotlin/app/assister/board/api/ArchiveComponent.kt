@@ -9,7 +9,11 @@ interface ArchiveComponent {
     fun requestDelete(projectId: String)
     fun cancelDelete()
     fun confirmDelete()
-    fun interface Factory { operator fun invoke(componentContext: ComponentContext): ArchiveComponent }
+
+    /** Закрыть архив проектов: родитель решает, куда вернуться. */
+    fun close()
+
+    fun interface Factory { operator fun invoke(componentContext: ComponentContext, onClose: () -> Unit): ArchiveComponent }
 }
 
 data class ArchiveUiState(

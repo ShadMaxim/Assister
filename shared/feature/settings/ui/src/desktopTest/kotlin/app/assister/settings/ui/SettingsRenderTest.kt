@@ -10,7 +10,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.InternalComposeUiApi
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.settings.api.SettingsComponent
 import app.assister.settings.api.SettingsState
@@ -31,7 +31,7 @@ class SettingsRenderTest {
             override fun setLaunchAtLogin(value: Boolean) = Unit
             override fun retry() = Unit
         }
-        val scene = ImageComposeScene(width = 1100, height = 700, density = Density(1f)) { AssisterTheme(platform = AssisterPlatform.Desktop) { SettingsContent(component) } }
+        val scene = ImageComposeScene(width = 1100, height = 700, density = Density(1f)) { AssisterTheme(formFactor = AssisterFormFactor.Desktop) { SettingsContent(component) } }
         try {
             val dir = File(System.getProperty("assister.renderDir")); dir.mkdirs()
             File(dir, "settings.png").writeBytes(requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG)).bytes)
@@ -48,7 +48,7 @@ class SettingsRenderTest {
             override fun setLaunchAtLogin(value: Boolean) = Unit
             override fun retry() = Unit
         }
-        val scene = ImageComposeScene(width = 1100, height = 700, density = Density(1f)) { AssisterTheme(platform = AssisterPlatform.Desktop) { SettingsContent(component) } }
+        val scene = ImageComposeScene(width = 1100, height = 700, density = Density(1f)) { AssisterTheme(formFactor = AssisterFormFactor.Desktop) { SettingsContent(component) } }
         fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
         fun all() = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
         try {

@@ -17,7 +17,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.*
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -40,7 +40,7 @@ class CardMoveMenuUiTest {
     @Test fun menuOffersOtherColumnsAndMovesToEnd() {
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 1000, height = 600, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { BoardScreen(state(), intents::add, Modifier.fillMaxSize()) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { BoardScreen(state(), intents::add, Modifier.fillMaxSize()) }
         }
         try {
             fun all() = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
@@ -62,7 +62,7 @@ class CardMoveMenuUiTest {
         val intents = mutableListOf<BoardIntent>()
         var state by mutableStateOf(state(CardDetailsItem("a", "Карточка A", "Проект", "Текущая", false, "one")))
         val scene = ImageComposeScene(width = 1000, height = 600, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { BoardScreen(state, intents::add, Modifier.fillMaxSize()) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { BoardScreen(state, intents::add, Modifier.fillMaxSize()) }
         }
         try {
             fun key() { scene.sendKeyEvent(KeyEvent(Key.DirectionRight, KeyEventType.KeyDown, isShiftPressed = true)); scene.render() }

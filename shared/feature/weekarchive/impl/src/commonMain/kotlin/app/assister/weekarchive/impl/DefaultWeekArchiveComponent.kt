@@ -31,6 +31,7 @@ interface DefaultWeekArchiveComponentFactory : WeekArchiveComponent.Factory {
         projectName: String,
         initialWeek: String?,
         initialCardId: String?,
+        onClose: () -> Unit,
     ): DefaultWeekArchiveComponent
 }
 
@@ -44,6 +45,7 @@ class DefaultWeekArchiveComponent(
     @Assisted projectName: String,
     @Assisted initialWeek: String?,
     @Assisted initialCardId: String?,
+    @Assisted private val onClose: () -> Unit,
 ) : WeekArchiveComponent, ComponentContext by componentContext {
     private val store = instanceKeeper.getStore {
         factory.create(ProjectId(projectId), initialWeek?.let(LocalDate::parse), initialCardId?.let(::CardId))
@@ -88,6 +90,7 @@ class DefaultWeekArchiveComponent(
     override fun moveWeek(offset: Int) { store.accept(WeekArchiveStore.Intent.Move(offset)) }
     override fun selectCard(id: String) { store.accept(WeekArchiveStore.Intent.SelectCard(CardId(id))) }
     override fun moveCard(offset: Int) { store.accept(WeekArchiveStore.Intent.MoveCard(offset)) }
+    override fun close() = onClose()
     override fun returnCard() { store.accept(WeekArchiveStore.Intent.ReturnCard) }
 
     private fun Int.pad() = toString().padStart(2, '0')

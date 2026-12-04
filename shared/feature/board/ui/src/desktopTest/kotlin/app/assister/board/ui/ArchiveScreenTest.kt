@@ -12,7 +12,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.ArchiveUiState
 import app.assister.board.api.ArchivedProjectItem
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -28,7 +28,7 @@ class ArchiveScreenTest {
         val restored = mutableListOf<String>()
         var backs = 0
         val scene = ImageComposeScene(width = 1000, height = 700, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { ArchiveScreen(state.value, restored::add, { backs++ }, Modifier.fillMaxSize()) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { ArchiveScreen(state.value, restored::add, { backs++ }, Modifier.fillMaxSize()) }
         }
         try {
             fun all() = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
@@ -59,7 +59,7 @@ class ArchiveScreenTest {
         val requested = mutableListOf<String>()
         var deletes = 0
         val scene = ImageComposeScene(width = 1000, height = 700, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 ArchiveScreen(state.value, {}, {}, Modifier.fillMaxSize(),
                     { requested.add(it); state.value = state.value.copy(deleteTarget = project) },
                     { state.value = state.value.copy(deleteTarget = null) }, { deletes++ })

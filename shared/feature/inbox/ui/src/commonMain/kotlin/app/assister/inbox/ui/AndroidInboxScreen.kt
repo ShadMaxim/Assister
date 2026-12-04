@@ -40,12 +40,9 @@ import app.assister.core.ui.theme.AssisterTheme
 import app.assister.inbox.api.*
 
 @Composable
-fun AndroidInboxContent(component: InboxComponent, onArchive: () -> Unit, modifier: Modifier = Modifier) {
+fun AndroidInboxContent(component: InboxComponent, modifier: Modifier = Modifier) {
     val state by component.uiState.collectAsState()
-    AndroidInboxBackHandler(state.triage != null) {
-        if (state.triage?.saving == false) component.onIntent(InboxIntent.CancelTriage)
-    }
-    AndroidInboxScreen(state, component::onIntent, onArchive, modifier)
+    AndroidInboxScreen(state, component::onIntent, { component.onIntent(InboxIntent.ShowArchive) }, modifier)
 }
 
 @Composable

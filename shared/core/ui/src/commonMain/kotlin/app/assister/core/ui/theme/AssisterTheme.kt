@@ -16,14 +16,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import app.assister.core.ui.components.AssisterStateMessage
 import app.assister.core.ui.preview.AssisterPreview
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 
-/** Платформа определяет размеры текста; цвета и формы общие. */
-enum class AssisterPlatform { Desktop, Android }
+/** Форм-фактор определяет размеры текста: desktop или телефон. Цвета и формы общие. */
+enum class AssisterFormFactor { Desktop, Mobile }
 
 private val LocalAssisterColors = staticCompositionLocalOf { DarkAssisterColors }
 private val LocalAssisterTypography = staticCompositionLocalOf {
-    assisterTypography(AssisterPlatform.Desktop, AssisterFonts.System)
+    assisterTypography(AssisterFormFactor.Desktop, AssisterFonts.System)
 }
 private val LocalAssisterShapes = staticCompositionLocalOf { DefaultAssisterShapes }
 
@@ -34,13 +34,13 @@ private val LocalAssisterShapes = staticCompositionLocalOf { DefaultAssisterShap
  */
 @Composable
 fun AssisterTheme(
-    platform: AssisterPlatform,
+    formFactor: AssisterFormFactor,
     fonts: AssisterFonts = rememberAssisterFonts(),
     shortcuts: ShortcutLabels = ShortcutLabels.MacOs,
     content: @Composable () -> Unit,
 ) {
     val colors = DarkAssisterColors
-    val typography = remember(platform, fonts) { assisterTypography(platform, fonts) }
+    val typography = remember(formFactor, fonts) { assisterTypography(formFactor, fonts) }
     val shapes = DefaultAssisterShapes
     CompositionLocalProvider(
         LocalAssisterColors provides colors,
@@ -143,7 +143,7 @@ private fun materialShapes() = Shapes(
 @Composable
 @Preview(name = "Desktop")
 private fun AssisterTheme_DesktopPreview() {
-    AssisterPreview(platform = AssisterPlatform.Desktop) {
+    AssisterPreview(formFactor = AssisterFormFactor.Desktop) {
         AssisterStateMessage("Подготовить релиз Compose")
     }
 }
@@ -151,7 +151,7 @@ private fun AssisterTheme_DesktopPreview() {
 @Composable
 @Preview(name = "Android")
 private fun AssisterTheme_AndroidPreview() {
-    AssisterPreview(platform = AssisterPlatform.Android) {
+    AssisterPreview(formFactor = AssisterFormFactor.Mobile) {
         AssisterStateMessage("Подготовить релиз Compose")
     }
 }

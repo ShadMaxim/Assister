@@ -38,6 +38,7 @@ include(":shared:core:files:impl")
 include(":shared:core:system:api")
 include(":shared:core:system:impl")
 include(":shared:core:startup")
+include(":shared:core:render")
 
 include(":shared:domain:api")
 include(":shared:domain:impl")

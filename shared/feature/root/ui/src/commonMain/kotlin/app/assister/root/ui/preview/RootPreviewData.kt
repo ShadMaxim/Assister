@@ -71,7 +71,6 @@ internal open class PreviewRootComponent(
     override fun onBoardIntent(intent: BoardIntent) = Unit
     override fun showVoice() = Unit
     override fun showGlobalVoice() = Unit
-    override fun showCommentVoice(initialText: String, onText: (String) -> Unit) = Unit
     override fun dismissVoice() = Unit
     override fun showSearch() = Unit
     override fun dismissSearch() = Unit

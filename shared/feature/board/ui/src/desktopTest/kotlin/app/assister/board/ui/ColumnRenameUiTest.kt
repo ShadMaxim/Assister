@@ -16,7 +16,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.*
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -34,7 +34,7 @@ class ColumnRenameUiTest {
             BoardItem("Проект", "0/0", persistentListOf(column), "p")))
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 900, height = 600, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 BoardScreen(state.value, { intent ->
                     intents.add(intent)
                     if (intent is BoardIntent.RenameColumn) {
@@ -88,7 +88,7 @@ class ColumnRenameUiTest {
             BoardItem("Проект", "0/0", persistentListOf(column), "p")))
         var attempts = 0
         val scene = ImageComposeScene(width = 900, height = 600, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 BoardScreen(state.value, { intent ->
                     if (intent is BoardIntent.RenameColumn) {
                         attempts++

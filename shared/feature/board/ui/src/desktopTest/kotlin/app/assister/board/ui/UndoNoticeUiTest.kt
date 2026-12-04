@@ -19,7 +19,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.*
 import app.assister.core.ui.components.UndoNoticeButtonTag
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -55,7 +55,7 @@ class UndoNoticeUiTest {
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 1200, height = 700, density = Density(1f)) {
             val state = BoardUiState.Content("", persistentListOf(ProjectItem("p", "Android", true)), board(), selectedCard = selected, undoNotice = notice)
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 BoardScreen(state, { intent ->
                     intents += intent
                     if (intent is BoardIntent.OpenCard) selected = CardDetailsItem("a", "Карточка A", "Android", "Текущая неделя", false, "one")
@@ -104,7 +104,7 @@ class UndoNoticeUiTest {
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 1000, height = 600, density = Density(1f), coroutineContext = UnconfinedTestDispatcher(scheduler)) {
             val state = BoardUiState.Content("", persistentListOf(ProjectItem("p", "Android", true)), board(), undoNotice = notice)
-            AssisterTheme(platform = AssisterPlatform.Desktop) { BoardScreen(state, intents::add, Modifier.fillMaxSize()) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { BoardScreen(state, intents::add, Modifier.fillMaxSize()) }
         }
         try {
             scene.render()
@@ -130,7 +130,7 @@ class UndoNoticeUiTest {
         ).forEach { (file, notice) ->
             val scene = ImageComposeScene(width = 1440, height = 960, density = Density(1f)) {
                 val state = BoardUiState.Content("Неделя 48", persistentListOf(ProjectItem("p", "Android", true)), board(), undoNotice = notice)
-                AssisterTheme(platform = AssisterPlatform.Desktop) { BoardScreen(state, {}, Modifier.fillMaxSize()) }
+                AssisterTheme(formFactor = AssisterFormFactor.Desktop) { BoardScreen(state, {}, Modifier.fillMaxSize()) }
             }
             try {
                 val image = scene.render()

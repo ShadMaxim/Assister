@@ -51,13 +51,16 @@ import app.assister.core.ui.theme.AssisterRadius
 import kotlinx.coroutines.delay
 
 @Composable
-fun AndroidBoardContent(component: BoardComponent, onProjects: () -> Unit, onSearch: () -> Unit, onQuickAdd: () -> Unit, onCommentVoice: ((String, (String) -> Unit) -> Unit)? = null, modifier: Modifier = Modifier) {
+fun AndroidBoardContent(component: BoardComponent, modifier: Modifier = Modifier) {
     val state by component.uiState.collectAsState()
-    val selected = (state as? BoardUiState.Content)?.selectedCard
-    AndroidCardBackHandler(selected != null) {
-        if (selected != null && !selected.titleSaving && !selected.descriptionSaving) component.onIntent(BoardIntent.CloseCard)
-    }
-    AndroidBoardScreen(state, component::onIntent, onProjects, onSearch, onQuickAdd, onCommentVoice, modifier)
+    AndroidBoardScreen(
+        state, component::onIntent,
+        onProjects = { component.onIntent(BoardIntent.ShowProjectList) },
+        onSearch = { component.onIntent(BoardIntent.ShowSearch) },
+        onQuickAdd = { component.onIntent(BoardIntent.ShowQuickAdd) },
+        onCommentVoice = { draft, onText -> component.onIntent(BoardIntent.DictateComment(draft, onText)) },
+        modifier = modifier,
+    )
 }
 
 @Composable

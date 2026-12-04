@@ -10,14 +10,30 @@ interface BoardComponent {
     fun onIntent(intent: BoardIntent)
 
     fun interface Factory {
-        operator fun invoke(componentContext: ComponentContext): BoardComponent
+        operator fun invoke(componentContext: ComponentContext, navigation: BoardNavigation): BoardComponent
     }
+}
+
+/** Переходы, которые экран доски запрашивает у корня навигации. */
+interface BoardNavigation {
+    fun showProjectList()
+    fun showSearch()
+    fun showQuickAdd()
+
+    /** Диктовка комментария: [onText] получает распознанный текст для черновика. */
+    fun showCommentVoice(initialText: String, onText: (String) -> Unit)
 }
 
 sealed interface BoardIntent {
     data class OpenCard(val cardId: String) : BoardIntent
 
     data object CloseCard : BoardIntent
+
+    /** Переходы через корень навигации — см. [BoardNavigation]. */
+    data object ShowProjectList : BoardIntent
+    data object ShowSearch : BoardIntent
+    data object ShowQuickAdd : BoardIntent
+    class DictateComment(val initialText: String, val onText: (String) -> Unit) : BoardIntent
 
     /** Выбрать проект и открыть его карточку после загрузки доски. */
     data class OpenProjectCard(val projectId: String, val cardId: String) : BoardIntent

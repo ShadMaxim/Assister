@@ -10,15 +10,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.assister.board.api.BoardComponent
+import app.assister.board.api.BoardIntent
 import app.assister.board.ui.preview.previewBoardComponent
 import app.assister.board.ui.preview.previewBoardState
 import app.assister.board.ui.preview.previewCardDetails
 import app.assister.core.ui.preview.AssisterPreview
 
 @Composable
-fun BoardContent(component: BoardComponent, modifier: Modifier = Modifier, onCommentVoice: ((String, (String) -> Unit) -> Unit)? = null) {
+fun BoardContent(component: BoardComponent, modifier: Modifier = Modifier) {
     val state by component.uiState.collectAsState()
-    BoardScreen(state = state, onIntent = component::onIntent, onCommentVoice = onCommentVoice, modifier = modifier)
+    BoardScreen(
+        state = state,
+        onIntent = component::onIntent,
+        onCommentVoice = { draft, onText -> component.onIntent(BoardIntent.DictateComment(draft, onText)) },
+        modifier = modifier,
+    )
 }
 
 @Composable

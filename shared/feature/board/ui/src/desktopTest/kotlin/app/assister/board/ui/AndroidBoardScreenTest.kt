@@ -19,7 +19,7 @@ import app.assister.board.api.BoardUiState
 import app.assister.board.api.ColumnItem
 import kotlinx.collections.immutable.persistentListOf
 import app.assister.board.ui.preview.previewBoardState
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -37,7 +37,7 @@ class AndroidBoardScreenTest {
             ColumnItem("one", "Current", "3", null, cards), ColumnItem("two", "Later", "0", null, persistentListOf())), "p")
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 320, height = 700, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) {
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) {
                 AndroidBoardScreen(previewBoardState.copy(board = board), intents::add, {}, {}, {})
             }
         }
@@ -66,7 +66,7 @@ class AndroidBoardScreenTest {
     @Test fun returningFromCardKeepsSelectedColumn() {
         var state by androidx.compose.runtime.mutableStateOf(previewBoardState)
         val scene = ImageComposeScene(width = 320, height = 700, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) {
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) {
                 AndroidBoardScreen(state, { intent ->
                     if (intent is BoardIntent.OpenCard) state = state.copy(selectedCard = app.assister.board.ui.preview.previewCardDetails)
                     if (intent == BoardIntent.CloseCard) state = state.copy(selectedCard = null)
@@ -97,7 +97,7 @@ class AndroidBoardScreenTest {
         val columns = board.columns.mapIndexed { index, column -> if (index == 0) column.copy(cards = cards, allCards = cards) else column }.toImmutableList()
         val project = mutableStateOf("first")
         val scene = ImageComposeScene(width = 320, height = 400, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) {
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) {
                 val holder = rememberSaveableStateHolder()
                 holder.SaveableStateProvider(project.value) {
                     AndroidBoardScreen(initial.copy(board = board.copy(projectId = project.value, columns = columns)), {}, {}, {}, {})
@@ -136,7 +136,7 @@ class AndroidBoardScreenTest {
     @Test fun tabsAndCompletedCardsWorkOnNarrowScreen() {
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 320, height = 700, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) {
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) {
                 AndroidBoardScreen(previewBoardState.copy(hideCompleted = true), intents::add, {}, {}, {})
             }
         }

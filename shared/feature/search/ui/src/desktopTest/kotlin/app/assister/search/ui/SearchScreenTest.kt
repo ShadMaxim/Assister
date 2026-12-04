@@ -13,7 +13,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.ProjectColor
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.search.api.SearchCommand
 import app.assister.search.api.SearchCommandItem
@@ -51,7 +51,7 @@ class SearchScreenTest {
         val actions = mutableListOf<SearchIntent.RunCommand>()
         var closed = false
         val scene = ImageComposeScene(width = 720, height = 560, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 val current = state.value
                 SearchScreen(current, onIntent = { intent ->
                     when (intent) {
@@ -152,7 +152,7 @@ class SearchScreenTest {
     @Test fun textCommandShowsActionAndEnterStartsEditing() {
         val intents = mutableListOf<SearchIntent>()
         val scene = ImageComposeScene(width = 720, height = 560, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 SearchScreen(SearchUiState(query = "Добавь задачу", textCommand = "Добавить карточку"), intents::add, {})
             }
         }

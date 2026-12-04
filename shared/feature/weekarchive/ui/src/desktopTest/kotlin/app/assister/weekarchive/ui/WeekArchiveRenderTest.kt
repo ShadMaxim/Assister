@@ -8,7 +8,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.weekarchive.api.WeekArchiveCard
 import app.assister.weekarchive.api.WeekArchiveItem
@@ -24,7 +24,7 @@ class WeekArchiveRenderTest {
     @Test fun rendersWeeksAndEmptyArchive() {
         fun render(state: WeekArchiveState, filename: String) {
             val scene = ImageComposeScene(width = 900, height = 600, density = Density(1f)) {
-                AssisterTheme(platform = AssisterPlatform.Desktop) {
+                AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                     WeekArchiveScreen(state, {}, {}, Modifier.fillMaxSize())
                 }
             }

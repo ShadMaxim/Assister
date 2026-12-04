@@ -26,11 +26,17 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.collections.immutable.toImmutableList
+import com.arkivanov.essenty.backhandler.BackCallback
 
 @AssistedFactory
 @ContributesBinding(AppScope::class)
 interface DefaultSearchComponentFactory : SearchComponent.Factory {
-    override fun invoke(componentContext: ComponentContext, onOpen: (SearchDestination) -> Unit): DefaultSearchComponent
+    override fun invoke(
+        componentContext: ComponentContext,
+        onOpen: (SearchDestination) -> Unit,
+        onDismiss: () -> Unit,
+        onEditCommand: (String) -> Unit,
+    ): DefaultSearchComponent
 }
 
 @AssistedInject
@@ -39,15 +45,32 @@ class DefaultSearchComponent(
     dispatchers: AppDispatchers,
     @Assisted componentContext: ComponentContext,
     @Assisted onOpen: (SearchDestination) -> Unit,
+    @Assisted private val onDismiss: () -> Unit,
+    @Assisted private val onEditCommand: (String) -> Unit,
 ) : SearchComponent, ComponentContext by componentContext {
     private val store = instanceKeeper.getStore(factory::create)
     private val scope = componentScope(dispatchers)
 
     override val uiState = store.mapStateIn(scope, SearchStore.State::toUiState)
 
-    init { store.consumeLabels(scope) { target -> onOpen(target.toDestination()) } }
+    init {
+        store.consumeLabels(scope) { target -> onOpen(target.toDestination()) }
+        // «Назад» на телефоне работает как Esc: закрывает редактор дедлайна, затем поиск.
+        backHandler.register(BackCallback { onIntent(SearchIntent.Dismiss) })
+    }
 
-    override fun onIntent(intent: SearchIntent) = store.accept(intent)
+    override fun onIntent(intent: SearchIntent) {
+        val state = uiState.value
+        when {
+            intent == SearchIntent.Dismiss -> when {
+                state.saving -> Unit
+                state.deadlineEditor != null -> store.accept(SearchIntent.CancelDeadline)
+                else -> onDismiss()
+            }
+            intent == SearchIntent.EditTextCommand && state.textCommand != null -> onEditCommand(state.query)
+            else -> store.accept(intent)
+        }
+    }
 }
 
 private fun SearchStore.State.toUiState() = SearchUiState(

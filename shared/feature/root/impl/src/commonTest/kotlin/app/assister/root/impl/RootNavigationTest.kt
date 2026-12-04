@@ -69,6 +69,7 @@ class RootNavigationTest {
             override fun requestDelete(projectId: String) = Unit
             override fun cancelDelete() = Unit
             override fun confirmDelete() = Unit
+            override fun close() = Unit
         }
         val search = object : SearchComponent {
             override val uiState = MutableStateFlow(SearchUiState())
@@ -98,15 +99,15 @@ class RootNavigationTest {
 
         val root = DefaultRootComponent(
             settingsFactory = SettingsComponent.Factory { settings },
-            boardFactory = BoardComponent.Factory { board },
-            archiveFactory = ArchiveComponent.Factory { archive },
-            weekArchiveFactory = WeekArchiveComponent.Factory { _, project, name, week, card ->
+            boardFactory = BoardComponent.Factory { _, _ -> board },
+            archiveFactory = ArchiveComponent.Factory { _, _ -> archive },
+            weekArchiveFactory = WeekArchiveComponent.Factory { _, project, name, week, card, _ ->
                 weekArchiveArguments = listOf(project, name, week, card)
                 weekArchive(name)
             },
             myWeekFactory = MyWeekComponent.Factory { _, onOpenCard -> myWeekOpenCard = onOpenCard; myWeek },
-            inboxFactory = InboxComponent.Factory { inbox },
-            searchFactory = SearchComponent.Factory { _, onOpen -> searchOpen = onOpen; search },
+            inboxFactory = InboxComponent.Factory { _, _ -> inbox },
+            searchFactory = SearchComponent.Factory { _, onOpen, _, _ -> searchOpen = onOpen; search },
             quickAddFactory = QuickAddComponent.Factory { _, projectId, _ -> quickAddProject = projectId; quickAdd },
             voiceFactory = VoiceComponent.Factory { _, projectId, _, _, _, onText -> voiceProject = projectId; voiceText = onText; voice },
             componentContext = DefaultComponentContext(LifecycleRegistry(), stateKeeper),
@@ -131,6 +132,7 @@ class RootNavigationTest {
             override fun selectCard(id: String) = Unit
             override fun moveCard(offset: Int) = Unit
             override fun returnCard() = Unit
+            override fun close() = Unit
         }
     }
 

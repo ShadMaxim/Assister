@@ -18,7 +18,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.*
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -43,7 +43,7 @@ class BoardKeyboardUiTest {
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 1000, height = 600, density = Density(1f)) {
             val state = BoardUiState.Content("", persistentListOf(ProjectItem("p", "Проект", true)), board, selectedCard = selected)
-            AssisterTheme(platform = AssisterPlatform.Desktop) { BoardScreen(state, { intent ->
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { BoardScreen(state, { intent ->
                 intents += intent
                 when (intent) {
                     is BoardIntent.OpenCard -> {
@@ -95,7 +95,7 @@ class BoardKeyboardUiTest {
         val intents = mutableListOf<BoardIntent>()
         val empty = board().copy(columns = board().columns.map { it.copy(cards = persistentListOf()) }.toPersistentList())
         val scene = ImageComposeScene(width = 800, height = 500, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { BoardScreen(BoardUiState.Content("", persistentListOf(ProjectItem("p", "Проект", true)), empty), intents::add, Modifier.fillMaxSize()) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { BoardScreen(BoardUiState.Content("", persistentListOf(ProjectItem("p", "Проект", true)), empty), intents::add, Modifier.fillMaxSize()) }
         }
         try {
             scene.render()
@@ -112,7 +112,7 @@ class BoardKeyboardUiTest {
         val source = board()
         val withCustom = source.copy(columns = source.columns.mapIndexed { index, col -> if (index == 0) col.copy(isCustom = true) else col }.toPersistentList())
         val scene = ImageComposeScene(width = 520, height = 400, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { BoardScreen(BoardUiState.Content("", persistentListOf(ProjectItem("p", "Проект", true)), withCustom), intents::add, Modifier.fillMaxSize()) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { BoardScreen(BoardUiState.Content("", persistentListOf(ProjectItem("p", "Проект", true)), withCustom), intents::add, Modifier.fillMaxSize()) }
         }
         try {
             fun all() = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }

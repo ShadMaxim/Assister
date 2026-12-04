@@ -11,7 +11,7 @@ import app.assister.board.api.ProjectColor
 import app.assister.board.api.WeekSummaryItem
 import app.assister.board.api.WeekSummaryProjectItem
 import app.assister.board.api.WeekSummaryCardItem
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.test.Test
@@ -31,7 +31,7 @@ class AndroidWeekSummaryRenderTest {
 
     private fun render(summary: WeekSummaryItem, filename: String) {
         val scene = ImageComposeScene(width = 412, height = 915, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) { AndroidWeekSummaryScreen(summary, {}, {}, {}, Modifier) }
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) { AndroidWeekSummaryScreen(summary, {}, {}, {}, Modifier) }
         }
         try {
             val data = assertNotNull(scene.render().encodeToData(EncodedImageFormat.PNG))

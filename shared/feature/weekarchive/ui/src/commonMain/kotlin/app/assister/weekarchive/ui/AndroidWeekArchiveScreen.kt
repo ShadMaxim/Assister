@@ -27,9 +27,9 @@ import app.assister.weekarchive.api.WeekArchiveComponent
 import app.assister.weekarchive.api.WeekArchiveState
 
 @Composable
-fun AndroidWeekArchiveContent(component: WeekArchiveComponent, onProjects: () -> Unit, modifier: Modifier = Modifier) {
+fun AndroidWeekArchiveContent(component: WeekArchiveComponent, modifier: Modifier = Modifier) {
     val state by component.uiState.collectAsState()
-    AndroidWeekArchiveScreen(state, component::selectWeek, component::selectCard, component::returnCard, onProjects, modifier)
+    AndroidWeekArchiveScreen(state, component::selectWeek, component::selectCard, component::returnCard, component::close, modifier)
 }
 
 @Composable

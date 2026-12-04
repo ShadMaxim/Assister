@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.Density
 import app.assister.board.api.BoardItem
 import app.assister.board.api.BoardUiState
 import app.assister.board.api.ProjectItem
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -32,7 +32,7 @@ class DeskStatusTest {
         val state = mutableStateOf<BoardUiState>(board)
         val archive = mutableStateOf(false)
         val scene = ImageComposeScene(width = 800, height = 600, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 DesktopShell(state.value, {}, Modifier.fillMaxSize(), archiveSelected = archive.value) { }
             }
         }
@@ -57,7 +57,7 @@ class DeskStatusTest {
     }
     @Test fun narrowStatusKeepsLocalModeVisible() {
         val scene = ImageComposeScene(width = 260, height = 30, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 DeskStatus("Tab — переход между действиями · ⌘1…5 — проекты", Modifier.fillMaxWidth())
             }
         }

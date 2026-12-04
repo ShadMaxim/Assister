@@ -10,7 +10,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.ProjectColor
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.week.api.MyWeekCardItem
 import app.assister.week.api.FridayReviewGroupItem
@@ -41,7 +41,7 @@ class MyWeekRenderTest {
 
     private fun render(name: String, state: MyWeekUiState, height: Int = 700, onIntent: (MyWeekIntent) -> Unit = {}): List<String> {
         val scene = ImageComposeScene(width = 1100, height = height, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { MyWeekScreen(state, onIntent, Modifier.fillMaxSize()) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { MyWeekScreen(state, onIntent, Modifier.fillMaxSize()) }
         }
         try {
             val data = requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG))
@@ -80,7 +80,7 @@ class MyWeekRenderTest {
         val group = MyWeekGroupItem("work", "Работа", ProjectColor.Blue, "0/1", persistentListOf(MyWeekCardItem("w1", "work", "Карточка", false)))
         val state = MyWeekUiState.Content("W49", false, persistentListOf(group), summary = summary)
         val scene = ImageComposeScene(width = 1100, height = 700, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { MyWeekScreen(state, { intents += it }, Modifier.fillMaxSize()) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { MyWeekScreen(state, { intents += it }, Modifier.fillMaxSize()) }
         }
         try {
             scene.render()
@@ -108,7 +108,7 @@ class MyWeekRenderTest {
         )
         val intents = mutableListOf<MyWeekIntent>()
         val scene = ImageComposeScene(width = 1100, height = 700, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) { MyWeekScreen(state, { intents += it }, Modifier.fillMaxSize()) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { MyWeekScreen(state, { intents += it }, Modifier.fillMaxSize()) }
         }
         try {
             val image = requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG))

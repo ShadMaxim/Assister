@@ -17,7 +17,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.*
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -36,7 +36,7 @@ class CardStatusUiTest {
         val scene = ImageComposeScene(width = 1000, height = 700, density = Density(1f)) {
             val board = BoardItem("Проект", if (card.isDone) "1/1" else "0/1", persistentListOf(ColumnItem("one", "Текущая", "0/1", 0f,
                 persistentListOf(CardItem("a", "Задача", card.isDone, statusSaving = card.statusSaving, statusError = card.statusError)))), "p")
-            AssisterTheme(platform = AssisterPlatform.Desktop) { BoardScreen(BoardUiState.Content("", persistentListOf(ProjectItem("p", "Проект", true)), board, selectedCard = card), { intent ->
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { BoardScreen(BoardUiState.Content("", persistentListOf(ProjectItem("p", "Проект", true)), board, selectedCard = card), { intent ->
                 intents += intent
                 if (intent is BoardIntent.SetCardDone) card = if (fail) card.copy(statusError = true) else card.copy(isDone = intent.isDone, statusError = false)
             }, Modifier.fillMaxSize()) }

@@ -24,4 +24,5 @@ internal fun previewWeekArchiveComponent(state: WeekArchiveState) = object : Wee
     override fun selectCard(id: String) = Unit
     override fun moveCard(offset: Int) = Unit
     override fun returnCard() = Unit
+    override fun close() = Unit
 }

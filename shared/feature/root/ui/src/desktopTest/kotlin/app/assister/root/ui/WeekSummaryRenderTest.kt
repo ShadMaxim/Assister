@@ -16,7 +16,7 @@ import app.assister.board.api.WeekSummaryProjectItem
 import app.assister.board.api.WeekSummaryCardItem
 import app.assister.board.api.ProjectColor
 import kotlinx.collections.immutable.persistentListOf
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -32,7 +32,7 @@ class WeekSummaryRenderTest {
         var dismissals = 0
         var archivesOpened = 0
         val scene = ImageComposeScene(width = 640, height = 520, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     WeekSummaryContent(WeekSummaryItem(
                         "2026-11-23", "23–29.11", 2, 3, 4,

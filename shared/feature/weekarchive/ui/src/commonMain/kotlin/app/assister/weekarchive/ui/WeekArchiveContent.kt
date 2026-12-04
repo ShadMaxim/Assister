@@ -14,16 +14,16 @@ import app.assister.weekarchive.ui.preview.previewWeekArchive
 import app.assister.weekarchive.ui.preview.previewWeekArchiveComponent
 
 @Composable
-fun WeekArchiveContent(component: WeekArchiveComponent, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun WeekArchiveContent(component: WeekArchiveComponent, modifier: Modifier = Modifier) {
     val state by component.uiState.collectAsState()
-    WeekArchiveScreen(state, component::selectWeek, onBack, modifier, component::selectCard, component::returnCard)
+    WeekArchiveScreen(state, component::selectWeek, component::close, modifier, component::selectCard, component::returnCard)
 }
 
 @Composable
 @Preview(name = "Архив недели", widthDp = 900, heightDp = 590)
 private fun WeekArchiveContent_ProjectPreview() {
     AssisterPreview(padding = 0.dp) {
-        WeekArchiveContent(remember { previewWeekArchiveComponent(previewWeekArchive) }, {}, Modifier.fillMaxSize())
+        WeekArchiveContent(remember { previewWeekArchiveComponent(previewWeekArchive) }, Modifier.fillMaxSize())
     }
 }
 
@@ -31,6 +31,6 @@ private fun WeekArchiveContent_ProjectPreview() {
 @Preview(name = "Архив Входящих", widthDp = 900, heightDp = 590)
 private fun WeekArchiveContent_InboxPreview() {
     AssisterPreview(padding = 0.dp) {
-        WeekArchiveContent(remember { previewWeekArchiveComponent(previewWeekArchive.copy(projectName = "Входящие", isInbox = true)) }, {}, Modifier.fillMaxSize())
+        WeekArchiveContent(remember { previewWeekArchiveComponent(previewWeekArchive.copy(projectName = "Входящие", isInbox = true)) }, Modifier.fillMaxSize())
     }
 }

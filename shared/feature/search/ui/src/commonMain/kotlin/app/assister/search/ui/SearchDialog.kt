@@ -10,19 +10,12 @@ import app.assister.search.api.SearchComponent
 import app.assister.search.api.SearchIntent
 
 @Composable
-fun SearchDialog(component: SearchComponent, onDismiss: () -> Unit, onEditCommand: (String) -> Unit) {
+fun SearchDialog(component: SearchComponent) {
     val state by component.uiState.collectAsState()
     Dialog(
-        onDismissRequest = {
-            if (!state.saving) {
-                if (state.deadlineEditor != null) component.onIntent(SearchIntent.CancelDeadline) else onDismiss()
-            }
-        },
+        onDismissRequest = { component.onIntent(SearchIntent.Dismiss) },
         properties = DialogProperties(dismissOnBackPress = !state.saving, usePlatformDefaultWidth = false),
     ) {
-        SearchScreen(state, { intent ->
-            if (intent == SearchIntent.EditTextCommand && state.textCommand != null) onEditCommand(state.query)
-            else component.onIntent(intent)
-        }, onDismiss)
+        SearchScreen(state, component::onIntent) { component.onIntent(SearchIntent.Dismiss) }
     }
 }

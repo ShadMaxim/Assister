@@ -20,7 +20,7 @@ import app.assister.board.api.BoardItem
 import app.assister.board.api.BoardUiState
 import app.assister.board.api.ColumnItem
 import app.assister.board.api.ProjectItem
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -41,7 +41,7 @@ class BoardStateRenderTest {
         val state = mutableStateOf<BoardUiState>(BoardUiState.Loading)
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 1000, height = 650, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Desktop) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
                 BoardScreen(state.value, { intent ->
                     intents.add(intent)
                     if (intent == BoardIntent.RetryBoard) state.value = content

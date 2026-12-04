@@ -16,7 +16,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import app.assister.core.ui.preview.AssisterPreview
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterRadius
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterTheme
@@ -98,7 +98,7 @@ private fun AssisterCheckbox_DisabledPreview() {
 @Composable
 @Preview(name = "Android")
 private fun AssisterCheckbox_AndroidPreview() {
-    AssisterPreview(platform = AssisterPlatform.Android) {
+    AssisterPreview(formFactor = AssisterFormFactor.Mobile) {
         AssisterCheckbox(checked = true, onCheckedChange = {}, size = AssisterSizes.Android.checkbox)
     }
 }

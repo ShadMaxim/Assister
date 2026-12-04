@@ -9,7 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.quickadd.api.QuickAddComponent
@@ -34,7 +34,7 @@ fun QuickAddWindow(component: QuickAddComponent, focusRequest: Int, onDismiss: (
         alwaysOnTop = true,
     ) {
         DisposableEffect(component) { onDispose(onClosed) }
-        AssisterTheme(platform = AssisterPlatform.Desktop) {
+        AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
             QuickAddScreen(state, component::onIntent)
         }
         LaunchedEffect(focusRequest) {

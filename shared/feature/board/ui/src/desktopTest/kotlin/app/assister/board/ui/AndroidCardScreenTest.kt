@@ -14,7 +14,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.BoardIntent
 import app.assister.board.ui.preview.previewCardDetails
-import app.assister.core.ui.theme.AssisterPlatform
+import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
@@ -28,7 +28,7 @@ class AndroidCardScreenTest {
         var card by mutableStateOf(previewCardDetails)
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 412, height = 915, density = Density(1f)) {
-            AssisterTheme(platform = AssisterPlatform.Android) {
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) {
                 AndroidCardScreen(card, { intent ->
                     intents += intent
                     when (intent) {
