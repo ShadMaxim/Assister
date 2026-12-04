@@ -1,5 +1,6 @@
 package app.assister.board.api
 
+import app.assister.core.render.Renderer
 import com.arkivanov.decompose.ComponentContext
 import kotlinx.coroutines.flow.StateFlow
 
@@ -28,6 +29,9 @@ sealed interface BoardIntent {
     data class OpenCard(val cardId: String) : BoardIntent
 
     data object CloseCard : BoardIntent
+
+    /** Системное «назад» на телефоне: закрывает открытую карточку, если она не сохраняется. */
+    data object Back : BoardIntent
 
     /** Переходы через корень навигации — см. [BoardNavigation]. */
     data object ShowProjectList : BoardIntent
@@ -102,3 +106,6 @@ sealed interface BoardIntent {
 
     data class SetCardDone(val cardId: String, val isDone: Boolean) : BoardIntent
 }
+
+/** Экран доски: реализации для desktop и телефона лежат в `board:ui-desktop` и `board:ui-mobile`. */
+interface BoardUi : Renderer<BoardComponent>

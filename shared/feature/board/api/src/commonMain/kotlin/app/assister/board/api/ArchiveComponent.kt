@@ -1,5 +1,6 @@
 package app.assister.board.api
 
+import app.assister.core.render.RendererWithOptions
 import com.arkivanov.decompose.ComponentContext
 import kotlinx.coroutines.flow.StateFlow
 
@@ -26,3 +27,6 @@ data class ArchiveUiState(
 )
 
 data class ArchivedProjectItem(val id: String, val name: String, val archivedDate: String)
+
+/** Архив проектов; параметр — проект, который выделить при открытии. */
+interface ArchiveUi : RendererWithOptions<ArchiveComponent, String?>

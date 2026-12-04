@@ -25,8 +25,6 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
-import com.arkivanov.essenty.backhandler.BackCallback
 import kotlinx.datetime.LocalDate
 
 @ContributesBinding(AppScope::class)
@@ -50,24 +48,16 @@ class DefaultBoardComponent(
     override val uiState: StateFlow<BoardUiState> =
         store.mapStateIn(scope = componentScope(dispatchers), transform = mapper::map)
 
-    // «Назад» на телефоне закрывает открытую карточку, пока заголовок и описание не сохраняются.
-    private val closeCardOnBack = BackCallback(isEnabled = false) {
-        val card = (uiState.value as? BoardUiState.Content)?.selectedCard
-        if (card != null && !card.titleSaving && !card.descriptionSaving) onIntent(BoardIntent.CloseCard)
-    }
-
-    init {
-        backHandler.register(closeCardOnBack)
-        componentScope(dispatchers).launch {
-            uiState.collect { closeCardOnBack.isEnabled = (it as? BoardUiState.Content)?.selectedCard != null }
-        }
-    }
-
     override fun onIntent(intent: BoardIntent) {
         when (intent) {
             BoardIntent.ShowProjectList -> navigation.showProjectList()
             BoardIntent.ShowSearch -> navigation.showSearch()
             BoardIntent.ShowQuickAdd -> navigation.showQuickAdd()
+            BoardIntent.Back -> {
+                // Открытая карточка закрывается, только когда заголовок и описание не сохраняются.
+                val card = (uiState.value as? BoardUiState.Content)?.selectedCard
+                if (card != null && !card.titleSaving && !card.descriptionSaving) store.accept(BoardStore.Intent.CloseCard)
+            }
             is BoardIntent.DictateComment -> navigation.showCommentVoice(intent.initialText, intent.onText)
             else -> store.accept(intent.toStoreIntent())
         }
@@ -77,7 +67,7 @@ class DefaultBoardComponent(
         when (this) {
             is BoardIntent.OpenCard -> BoardStore.Intent.OpenCard(CardId(cardId))
             BoardIntent.CloseCard -> BoardStore.Intent.CloseCard
-            BoardIntent.ShowProjectList, BoardIntent.ShowSearch, BoardIntent.ShowQuickAdd, is BoardIntent.DictateComment ->
+            BoardIntent.ShowProjectList, BoardIntent.ShowSearch, BoardIntent.ShowQuickAdd, BoardIntent.Back, is BoardIntent.DictateComment ->
                 error("Переходы обрабатывает компонент, а не Store")
             is BoardIntent.OpenProjectCard -> BoardStore.Intent.OpenProjectCard(ProjectId(projectId), CardId(cardId))
             is BoardIntent.Undo -> BoardStore.Intent.Undo(id)

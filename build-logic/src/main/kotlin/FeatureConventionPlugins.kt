@@ -12,6 +12,8 @@ class FeatureApiConventionPlugin : Plugin<Project> {
             api(library("coroutines-core"))
             api(library("compose-runtime"))
             api(library("kotlinx-collections-immutable"))
+            // Контракт экрана XxxUi : Renderer<XxxComponent> лежит в api, реализации — в ui-desktop и ui-mobile.
+            api(project(":shared:core:render"))
         }
         forbidImplDependencies()
     }
@@ -43,13 +45,17 @@ class FeatureImplConventionPlugin : Plugin<Project> {
 class FeatureUiConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
         pluginManager.apply("assister.kmp.compose")
+        // Реализации XxxUi привязываются к контрактам через @ContributesBinding.
+        pluginManager.apply("assister.metro")
         commonMainDependencies {
             implementation(project(":shared:core:ui"))
+            implementation(project(":shared:core:render"))
             implementation(library("decompose"))
             implementation(library("decompose-compose"))
             implementation(library("kotlinx-collections-immutable"))
         }
         forbidImplDependencies()
+        forbidForeignUiDependencies()
         // Рендер-тесты сохраняют PNG экранов сюда; по ним проверяется внешний вид без окна.
         tasks.withType<Test>().configureEach {
             systemProperty("assister.renderDir", layout.buildDirectory.dir("screen-preview").get().asFile.absolutePath)

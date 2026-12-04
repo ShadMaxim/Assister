@@ -1,5 +1,6 @@
 package app.assister.inbox.api
 
+import app.assister.core.render.Renderer
 import androidx.compose.runtime.Immutable
 import app.assister.board.api.ProjectItem
 import app.assister.board.api.UndoNoticeItem
@@ -21,6 +22,9 @@ interface InboxComponent {
 
 sealed interface InboxIntent {
     data object ShowArchive : InboxIntent
+
+    /** Системное «назад» на телефоне: отменяет разбор карточки, если он не сохраняется. */
+    data object Back : InboxIntent
     data class EditDraft(val text: String) : InboxIntent
     data object Submit : InboxIntent
     data class SetDone(val cardId: String, val isDone: Boolean) : InboxIntent
@@ -84,3 +88,6 @@ data class InboxTriageItem(
 
 @Immutable
 data class InboxColumnItem(val id: String, val title: String, val selected: Boolean)
+
+/** «Входящие». */
+interface InboxUi : Renderer<InboxComponent>

@@ -1,5 +1,6 @@
 package app.assister.quickadd.api
 
+import app.assister.core.render.Renderer
 import androidx.compose.runtime.Immutable
 import com.arkivanov.decompose.ComponentContext
 import kotlinx.collections.immutable.ImmutableList
@@ -71,3 +72,6 @@ data class QuickAddUiState(
     val result: QuickAddResult? = null,
     val submitting: Boolean = false,
 )
+
+/** «Быстро добавить» на телефоне; на desktop это отдельное окно приложения. */
+interface QuickAddUi : Renderer<QuickAddComponent>

@@ -1,5 +1,6 @@
 package app.assister.search.api
 
+import app.assister.core.render.Renderer
 import androidx.compose.runtime.Immutable
 import app.assister.board.api.ProjectColor
 import app.assister.board.api.UndoNoticeItem
@@ -95,3 +96,6 @@ data class SearchItem(
     val isProject: Boolean,
     val isDone: Boolean,
 )
+
+/** Поиск и команды. */
+interface SearchUi : Renderer<SearchComponent>

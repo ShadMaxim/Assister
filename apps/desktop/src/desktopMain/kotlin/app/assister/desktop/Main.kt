@@ -17,8 +17,7 @@ import app.assister.core.platform.HostOs
 import app.assister.core.system.GlobalHotKeyEvent
 import app.assister.core.system.impl.macos.runMacLoginItemCommand
 import app.assister.root.api.RootLayout
-import app.assister.root.ui.RootContent
-import app.assister.root.ui.QuickAddWindow
+import app.assister.quickadd.ui.desktop.QuickAddWindow
 import app.assister.board.api.BoardUiState
 import app.assister.core.startup.StartupResult
 import app.assister.domain.impl.week.WeekBoundaryMonitor
@@ -151,7 +150,7 @@ internal fun startApplication(onMonitorReady: (WeekBoundaryMonitor) -> Unit = {}
                 onDispose(stopListening)
             }
             AssisterTheme(formFactor = AssisterFormFactor.Desktop, shortcuts = shortcuts) {
-                RootContent(component = root, modifier = Modifier.fillMaxSize())
+                graph.rootUi.Content(root, Modifier.fillMaxSize())
             }
         }
         val quickAdd by root.quickAdd.subscribeAsState()

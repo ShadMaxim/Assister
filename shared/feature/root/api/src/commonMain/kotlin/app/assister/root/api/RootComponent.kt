@@ -1,5 +1,6 @@
 package app.assister.root.api
 
+import app.assister.core.render.Renderer
 import app.assister.board.api.ArchiveComponent
 import app.assister.board.api.BoardComponent
 import app.assister.board.api.BoardIntent
@@ -105,3 +106,6 @@ interface RootComponent {
         operator fun invoke(componentContext: ComponentContext, layout: RootLayout): RootComponent
     }
 }
+
+/** Оболочка приложения: desktop — `root:ui-desktop`, телефон — `root:ui-mobile`. */
+interface RootUi : Renderer<RootComponent>

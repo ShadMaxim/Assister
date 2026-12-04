@@ -20,8 +20,6 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
-import com.arkivanov.essenty.backhandler.BackCallback
 
 @ContributesBinding(AppScope::class)
 @AssistedFactory
@@ -43,21 +41,16 @@ class DefaultInboxComponent(
     override val uiState: StateFlow<InboxUiState> =
         store.mapStateIn(scope = componentScope(dispatchers), transform = mapper::map)
 
-    // «Назад» на телефоне отменяет разбор карточки, если он не сохраняется.
-    private val cancelTriageOnBack = BackCallback(isEnabled = false) {
-        if (uiState.value.triage?.saving == false) onIntent(InboxIntent.CancelTriage)
-    }
-
-    init {
-        backHandler.register(cancelTriageOnBack)
-        componentScope(dispatchers).launch { uiState.collect { cancelTriageOnBack.isEnabled = it.triage != null } }
-    }
-
     override fun onIntent(intent: InboxIntent) {
         if (intent == InboxIntent.ShowArchive) return onShowArchive()
+        // Системное «назад» отменяет разбор карточки, если он не сохраняется.
+        if (intent == InboxIntent.Back) {
+            if (uiState.value.triage?.saving == false) store.accept(InboxStore.Intent.CancelTriage)
+            return
+        }
         store.accept(
             when (intent) {
-                InboxIntent.ShowArchive -> error("Переход обрабатывает компонент, а не Store")
+                InboxIntent.ShowArchive, InboxIntent.Back -> error("Переход обрабатывает компонент, а не Store")
                 is InboxIntent.EditDraft -> InboxStore.Intent.EditDraft(intent.text)
                 InboxIntent.Submit -> InboxStore.Intent.Submit
                 is InboxIntent.SetDone -> InboxStore.Intent.SetDone(CardId(intent.cardId), intent.isDone)

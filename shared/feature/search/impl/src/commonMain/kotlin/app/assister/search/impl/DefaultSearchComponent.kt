@@ -26,7 +26,6 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.collections.immutable.toImmutableList
-import com.arkivanov.essenty.backhandler.BackCallback
 
 @AssistedFactory
 @ContributesBinding(AppScope::class)
@@ -55,8 +54,6 @@ class DefaultSearchComponent(
 
     init {
         store.consumeLabels(scope) { target -> onOpen(target.toDestination()) }
-        // «Назад» на телефоне работает как Esc: закрывает редактор дедлайна, затем поиск.
-        backHandler.register(BackCallback { onIntent(SearchIntent.Dismiss) })
     }
 
     override fun onIntent(intent: SearchIntent) {

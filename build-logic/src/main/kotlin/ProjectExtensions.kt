@@ -61,3 +61,29 @@ internal fun Project.forbidImplDependencies() {
 
 internal fun Project.version(alias: String): String =
     libs.findVersion(alias).orElseThrow { IllegalStateException("В libs.versions.toml нет версии $alias") }.requiredVersion
+
+/**
+ * Правила UI-модулей фичи: `ui-desktop` и `ui-mobile` не зависят друг от друга, `ui-shared` — только
+ * от своей фичи без форм-фактора, экраны другой фичи подключаются через её контракт `XxxUi` в api.
+ * Тестам можно подключать UI других фич: например, рендер оболочки с настоящими экранами.
+ */
+internal fun Project.forbidForeignUiDependencies() {
+    val layer = name
+    val feature = parent?.path
+    afterEvaluate {
+        configurations.filterNot { it.name.contains("test", ignoreCase = true) }.forEach { configuration ->
+            configuration.dependencies.withType(ProjectDependency::class.java).forEach { dependency ->
+                val target = dependency.path
+                val targetLayer = target.substringAfterLast(':')
+                if (!target.startsWith(":shared:feature:") || !targetLayer.startsWith("ui")) return@forEach
+                check(target.substringBeforeLast(':') == feature) {
+                    "Модуль $path не может зависеть от $target: экраны другой фичи подключаются через её контракт XxxUi в api."
+                }
+                check(layer == targetLayer || targetLayer == "ui-shared") {
+                    "Модуль $path не может зависеть от $target: $layer видит только ui-shared своей фичи."
+                }
+            }
+        }
+    }
+}
+

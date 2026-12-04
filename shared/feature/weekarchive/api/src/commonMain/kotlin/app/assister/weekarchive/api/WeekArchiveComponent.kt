@@ -1,5 +1,6 @@
 package app.assister.weekarchive.api
 
+import app.assister.core.render.Renderer
 import com.arkivanov.decompose.ComponentContext
 import kotlinx.coroutines.flow.StateFlow
 
@@ -44,3 +45,6 @@ data class WeekArchiveState(
 
 data class WeekArchiveItem(val start: String, val dates: String, val archived: Int, val carried: Int, val raised: Int)
 data class WeekArchiveCard(val id: String, val title: String, val doneAt: String?, val carryCount: Int)
+
+/** Архив закрытых недель. */
+interface WeekArchiveUi : Renderer<WeekArchiveComponent>

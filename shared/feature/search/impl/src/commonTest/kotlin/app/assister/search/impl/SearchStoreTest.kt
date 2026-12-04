@@ -229,7 +229,7 @@ class SearchStoreTest {
         }
     }
 
-    @Test fun componentSendsDismissBackAndTextCommandToParent() = runTest {
+    @Test fun componentSendsDismissAndTextCommandToParent() = runTest {
         val previous = isAssertOnMainThreadEnabled
         isAssertOnMainThreadEnabled = false
         val dispatcher = StandardTestDispatcher(testScheduler)
@@ -241,12 +241,11 @@ class SearchStoreTest {
         }
         val lifecycle = com.arkivanov.essenty.lifecycle.LifecycleRegistry()
         lifecycle.resume()
-        val back = com.arkivanov.essenty.backhandler.BackDispatcher()
         var dismissed = 0
         val edited = mutableListOf<String>()
         val component = DefaultSearchComponent(
             factory(dispatcher, search = { SearchResult(emptyList()) }), dispatchers,
-            com.arkivanov.decompose.DefaultComponentContext(lifecycle = lifecycle, backHandler = back),
+            com.arkivanov.decompose.DefaultComponentContext(lifecycle = lifecycle),
             onOpen = {}, onDismiss = { dismissed++ }, onEditCommand = { edited += it },
         )
         try {
@@ -256,11 +255,9 @@ class SearchStoreTest {
             advanceUntilIdle()
             component.onIntent(SearchIntent.EditTextCommand)
             assertEquals(listOf("Добавь проверить авторизацию"), edited)
-            // «Назад» на телефоне закрывает поиск так же, как Esc.
-            assertTrue(back.back())
-            assertEquals(1, dismissed)
+            // Esc, «назад» и щелчок вне поиска приходят одним интентом.
             component.onIntent(SearchIntent.Dismiss)
-            assertEquals(2, dismissed)
+            assertEquals(1, dismissed)
         } finally {
             lifecycle.destroy()
             isAssertOnMainThreadEnabled = previous

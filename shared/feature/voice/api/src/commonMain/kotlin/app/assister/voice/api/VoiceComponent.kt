@@ -1,5 +1,6 @@
 package app.assister.voice.api
 
+import app.assister.core.render.Renderer
 import androidx.compose.runtime.Immutable
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -64,3 +65,6 @@ data class VoiceUiState(
     val canUndo: Boolean = false,
     val target: VoiceInputTarget = VoiceInputTarget.Command,
 )
+
+/** Голосовая команда. */
+interface VoiceUi : Renderer<VoiceComponent>

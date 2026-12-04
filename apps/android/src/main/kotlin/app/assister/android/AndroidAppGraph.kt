@@ -9,6 +9,7 @@ import app.assister.core.startup.AppStartup
 import app.assister.domain.api.usecase.LoadAccountTimeZoneUseCase
 import app.assister.domain.impl.week.WeekBoundaryMonitor
 import app.assister.root.api.RootComponent
+import app.assister.root.api.RootUi
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
@@ -17,6 +18,9 @@ import dev.zacsweers.metro.Provides
 @DependencyGraph(AppScope::class)
 interface AndroidAppGraph {
     val rootComponentFactory: RootComponent.Factory
+
+    /** Телефонная оболочка из `root:ui-mobile` с экранами фич из их `ui-mobile`. */
+    val rootUi: RootUi
 
     /** Подготовка профиля: пояс, закрытие пропущенных недель, поисковый индекс. */
     val appStartup: AppStartup

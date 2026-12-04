@@ -1,5 +1,6 @@
 package app.assister.week.api
 
+import app.assister.core.render.Renderer
 import androidx.compose.runtime.Immutable
 import app.assister.board.api.ProjectColor
 import com.arkivanov.decompose.ComponentContext
@@ -118,3 +119,5 @@ data class MyWeekStat(val value: String, val label: String)
 @Immutable
 data class MyWeekProjectBar(val name: String, val color: ProjectColor, val value: String, val progress: Float)
 
+/** «Моя неделя». */
+interface MyWeekUi : Renderer<MyWeekComponent>

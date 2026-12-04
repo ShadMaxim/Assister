@@ -13,3 +13,10 @@ interface Renderer<in C : Any> {
     @Composable
     fun Content(component: C, modifier: Modifier = Modifier)
 }
+
+/** [Renderer] с параметрами отображения, которые не входят в состояние компонента. */
+@Stable
+interface RendererWithOptions<in C : Any, in O> {
+    @Composable
+    fun Content(component: C, options: O, modifier: Modifier = Modifier)
+}

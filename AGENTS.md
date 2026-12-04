@@ -39,20 +39,23 @@ shared/core/files/{api,impl}    FilePicker, FileWriter
 shared/core/speech/{api,impl}   SpeechRecognizer; impl/native/macos — Swift-помощник распознавания
 shared/core/system/{api,impl}   запуск при входе, фоновый режим, глобальное сочетание; impl/native/macos — помощники
 shared/core/startup/            AppStartup и StartupStep: подготовка профиля при запуске, порядок — StartupOrder
-shared/core/ui/                 тема AssisterTheme, шрифты, общие компоненты
+shared/core/ui/                 тема AssisterTheme (AssisterFormFactor, shortcuts), шрифты, общие компоненты
+shared/core/render/             Renderer: контракт экрана XxxUi в api фичи
 shared/domain/api/              модели, контракты репозиториев и use case
 shared/domain/impl/             use case и календарь недель
 shared/data/board/              BoardRepository на Room, ключи сортировки, перенос данных прототипа
-shared/feature/root/{api,impl,ui}         корень навигации (ChildStack, RootLayout) и оболочка: боковая панель, нижняя навигация
-shared/feature/board/{api,impl,ui}        доска проекта и архив проектов
-shared/feature/week/{api,impl,ui}         «Моя неделя»
-shared/feature/inbox/{api,impl,ui}        «Входящие»
-shared/feature/quickadd/{api,impl,ui}     «Быстро добавить»
-shared/feature/search/{api,impl,ui}       поиск и команды
-shared/feature/settings/{api,impl,ui}     настройки
-shared/feature/voice/{api,impl,ui}        голосовые команды
-shared/feature/weekarchive/{api,impl,ui}  архив закрытых недель проекта и «Входящих»
+shared/feature/root/{api,impl,ui-*}       корень навигации (ChildStack, RootLayout) и оболочка: боковая панель, нижняя навигация
+shared/feature/board/{api,impl,ui-*}      доска проекта и архив проектов
+shared/feature/week/{api,impl,ui-*}       «Моя неделя»
+shared/feature/inbox/{api,impl,ui-*}      «Входящие»
+shared/feature/quickadd/{api,impl,ui-*}   «Быстро добавить»
+shared/feature/search/{api,impl,ui-*}     поиск и команды
+shared/feature/settings/{api,impl,ui-*}   настройки
+shared/feature/voice/{api,impl,ui-*}      голосовые команды
+shared/feature/weekarchive/{api,impl,ui-*} архив закрытых недель проекта и «Входящих»
 ```
+
+`ui-*` — UI по форм-фактору: `ui-desktop` подключает только desktop-приложение, `ui-mobile` — только Android, `ui-shared` — общие части экранов фичи (есть у `board`, `week`, `inbox`, `quickadd`, `search`, `root`).
 
 Новый модуль — каталог с `build.gradle.kts` и строка `include(...)` в `settings.gradle.kts`. Модули подключаются типобезопасно: `implementation(projects.shared.core.ui)`. В KMP-модулях зависимости объявляются в source set (`commonMain`, `desktopMain`, `androidMain`): конфигураций `implementation` и `api` вне source set у них нет. Модуль применяет один convention plugin по слою:
 
@@ -72,14 +75,16 @@ shared/feature/weekarchive/{api,impl,ui}  архив закрытых недел
 
 - `api` — интерфейс `XxxComponent` с `uiState: StateFlow<XxxUiState>`, `onIntent(...)` и `fun interface Factory`; `@Immutable` UI-состояние со списками `ImmutableList`; интенты. Никаких реализаций и доменных типов в контракте.
 - `impl` — `DefaultXxxComponent` (`@AssistedInject`, фабрика `@AssistedFactory` с `@ContributesBinding(AppScope::class)`), MVIKotlin Store в `store/` (`Intent → Executor → Message → Reducer → State`, `State.Initial`), маппер `State → UiState` в `mapper/`. Store вызывает use case, не репозиторий.
-- `ui` — `XxxContent(component, modifier)` собирает `uiState` и передаёт интенты. Внутренний `XxxScreen(state, onIntent)` рендерится в тестах.
-- Новый раздел — отдельная фича `shared/feature/<name>`; в корень он подключается отдельным `Child` в `RootComponent` и веткой в `RootContent` и `AndroidRootContent`. В `root` остаются только навигация и оболочка.
+- `api` содержит и контракт экрана `XxxUi : Renderer<XxxComponent>`. Реализации `DesktopXxxUi` и `MobileXxxUi` с `@ContributesBinding(AppScope::class)` лежат в `ui-desktop` и `ui-mobile`, общие части — в `ui-shared`. Пакеты: `app.assister.<фича>.ui.desktop`, `.ui.mobile`, общие — `app.assister.<фича>.ui`. Префиксов `Android`/`Desktop` в именах нет.
+- `XxxContent(component, modifier)` собирает `uiState` и передаёт интенты. Внутренний `XxxScreen(state, onIntent)` рендерится в тестах.
+- Переходы экрана не передаются колбэками в UI: родитель отдаёт их в фабрику компонента (`BoardNavigation`, `onClose`, `onDismiss`), экран отправляет интент или вызывает метод компонента. Системное «назад» на телефоне ловит экран `ui-mobile` через `BackHandler` из `ui-backhandler` и отправляет интент; когда можно закрыть, решает компонент.
+- Новый раздел — отдельная фича `shared/feature/<name>`; в корень он подключается отдельным `Child` в `RootComponent`, а его `XxxUi` внедряется в конструкторы `DesktopRootUi` и `MobileRootUi`. В `root` остаются только навигация и оболочка. Граф приложения отдаёт `RootUi`.
 - Навигация общая для desktop и телефона: экраны вызывают методы `RootComponent`, а какой стек строить, решает `RootLayout`, переданный фабрике корня. Переходы, выбор активного проекта и возврат «назад» не пишутся в UI.
 - Образец — фича `board`. Если в Assister нет ответа, как что-то сделать, образцом служит проект android-native (подробности — в скиле `dev-assister`).
 
 ## Правила
 
-- `api` и `ui` не зависят от `impl`: convention plugins роняют сборку при такой зависимости.
+- `api` и `ui-*` не зависят от `impl`; `ui-desktop` и `ui-mobile` не зависят друг от друга и от UI других фич — только от своего `ui-shared` и контрактов `XxxUi`. Convention plugins роняют сборку при нарушении; тестам можно подключать UI других фич.
 - Репозиторий внедряется только в use case. Компоненты и сторы получают use case.
 - Каждый контракт use case размещается в отдельном Kotlin-файле с тем же именем: один файл — один интерфейс use case.
 - В интерфейсе только токены `AssisterTheme`, `AssisterSpacing`, `AssisterSizes`, `AssisterRadius`. Нет нужного значения — добавь токен в `design/tokens.json` и в `shared/core/ui`; `TokensSyncTest` проверит, что они совпадают.
@@ -97,5 +102,5 @@ shared/feature/weekarchive/{api,impl,ui}  архив закрытых недел
 ## Проверка
 
 - `./gradlew desktopTest` — юнит-тесты, сверка токенов и рендер экранов без окна.
-- Снимки рендера: `shared/core/ui/build/theme-preview/` и `shared/feature/board/ui/build/screen-preview/`. Снимок экрана запущенного приложения может быть недоступен без разрешения на запись экрана, поэтому внешний вид проверяется по этим PNG.
+- Снимки рендера: `shared/core/ui/build/theme-preview/` и `shared/feature/<фича>/ui-*/build/screen-preview/`. Снимок экрана запущенного приложения может быть недоступен без разрешения на запись экрана, поэтому внешний вид проверяется по этим PNG.
 - На машине могут работать другие экземпляры приложения: свой процесс определяй по запущенной задаче Gradle, а не по имени класса.

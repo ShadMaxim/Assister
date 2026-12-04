@@ -1,5 +1,6 @@
 package app.assister.settings.api
 
+import app.assister.core.render.Renderer
 import com.arkivanov.decompose.ComponentContext
 import kotlinx.coroutines.flow.StateFlow
 
@@ -28,3 +29,6 @@ interface SettingsComponent {
     fun retry()
     fun interface Factory { operator fun invoke(context: ComponentContext): SettingsComponent }
 }
+
+/** Настройки. */
+interface SettingsUi : Renderer<SettingsComponent>

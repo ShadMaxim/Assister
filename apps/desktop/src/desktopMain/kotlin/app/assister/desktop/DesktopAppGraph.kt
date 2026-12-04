@@ -9,6 +9,7 @@ import app.assister.core.system.GlobalHotKey
 import app.assister.domain.api.usecase.LoadAccountTimeZoneUseCase
 import app.assister.domain.impl.week.WeekBoundaryMonitor
 import app.assister.root.api.RootComponent
+import app.assister.root.api.RootUi
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
 
@@ -19,6 +20,9 @@ import dev.zacsweers.metro.DependencyGraph
 @DependencyGraph(AppScope::class)
 interface DesktopAppGraph {
     val rootComponentFactory: RootComponent.Factory
+
+    /** Оболочка desktop из `root:ui-desktop` с экранами фич из их `ui-desktop`. */
+    val rootUi: RootUi
 
     val hostOs: HostOs
     val appDirectories: AppDirectories
