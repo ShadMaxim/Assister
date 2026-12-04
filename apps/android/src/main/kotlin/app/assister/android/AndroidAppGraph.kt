@@ -2,11 +2,12 @@ package app.assister.android
 
 import android.content.Context
 import app.assister.core.coroutines.AppDispatchers
-import app.assister.data.board.SearchIndexer
-import app.assister.domain.api.usecase.LoadAccountTimeZoneUseCase
 import app.assister.core.files.impl.AndroidFilePicker
 import app.assister.core.platform.AppDirectories
 import app.assister.core.speech.impl.AndroidSpeechRecognizer
+import app.assister.core.startup.AppStartup
+import app.assister.domain.api.usecase.LoadAccountTimeZoneUseCase
+import app.assister.domain.impl.week.WeekBoundaryMonitor
 import app.assister.root.api.RootComponent
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
@@ -17,10 +18,15 @@ import dev.zacsweers.metro.Provides
 interface AndroidAppGraph {
     val rootComponentFactory: RootComponent.Factory
 
-    /** Заполнение поискового индекса после миграций. */
-    val searchIndexer: SearchIndexer
+    /** Подготовка профиля: пояс, закрытие пропущенных недель, поисковый индекс. */
+    val appStartup: AppStartup
 
+    /** Закрытие недель на границе, пока приложение на экране. */
+    val weekBoundaryMonitor: WeekBoundaryMonitor
+
+    /** Сохраняет пояс, выбранный при первом запуске. */
     val loadAccountTimeZone: LoadAccountTimeZoneUseCase
+
     val dispatchers: AppDispatchers
     val appDirectories: AppDirectories
 

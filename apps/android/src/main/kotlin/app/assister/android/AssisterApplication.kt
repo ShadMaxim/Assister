@@ -2,38 +2,57 @@ package app.assister.android
 
 import android.app.Application
 import android.util.Log
+import app.assister.core.startup.StartupResult
 import dev.zacsweers.metro.createGraphFactory
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
 
 /** Владеет графом на время жизни процесса: Activity пересоздаётся, база и синглтоны остаются. */
 class AssisterApplication : Application() {
     lateinit var graph: AndroidAppGraph
         private set
 
+    internal lateinit var firstLaunch: AndroidFirstLaunchState
+        private set
+
+    // Область живёт столько же, сколько процесс, поэтому отменять её некому.
+    private val scope by lazy { CoroutineScope(SupervisorJob() + graph.dispatchers.io) }
+    private val profilePreparing = AtomicBoolean(false)
+    private val mutableProfileReady = MutableStateFlow(false)
+
+    /** Основные шаги запуска выполнены: пояс загружен, пропущенные недели закрыты. */
+    val profileReady: StateFlow<Boolean> = mutableProfileReady.asStateFlow()
+
     override fun onCreate() {
         super.onCreate()
         graph = createGraphFactory<AndroidAppGraph.Factory>().create(this)
-        initializeProfile(graph)
+        firstLaunch = AndroidFirstLaunchState(this, graph.appDirectories)
+        // При первом запуске профиль готовится после онбординга, чтобы не записать пояс устройства раньше выбранного.
+        if (!firstLaunch.shouldShowWelcome()) prepareProfile()
     }
 
-    /**
-     * Пояс аккаунта и поисковый индекс загружаются вне UI-потока. Ошибка не мешает работе:
-     * до следующего запуска действует пояс устройства, индекс перестроится при следующем запуске.
-     */
-    private fun initializeProfile(graph: AndroidAppGraph) {
-        // Область живёт столько же, сколько процесс, поэтому отменять её некому.
-        CoroutineScope(SupervisorJob() + graph.dispatchers.io).launch {
-            runCatching { graph.loadAccountTimeZone(TimeZone.currentSystemDefault()) }
-                .onFailure { Log.e(TAG, "Не удалось загрузить пояс аккаунта, используется пояс устройства", it) }
-            runCatching { graph.searchIndexer.rebuildIfNeeded() }
-                .onFailure { Log.e(TAG, "Не удалось перестроить поисковый индекс", it) }
+    /** Запускает подготовку профиля один раз за процесс. Ошибка шага не мешает работе: шаг повторится при следующем запуске. */
+    fun prepareProfile() {
+        if (!profilePreparing.compareAndSet(false, true)) return
+        scope.launch {
+            graph.appStartup.run(scope, ::logStartup)
+            mutableProfileReady.value = true
         }
     }
 
-    private companion object {
+    private fun logStartup(result: StartupResult) {
+        when (result) {
+            is StartupResult.Completed -> Log.i(TAG, "${result.step}: ${result.summary}")
+            is StartupResult.Failed -> Log.e(TAG, "${result.step}: не удалось, шаг повторится при следующем запуске", result.error)
+        }
+    }
+
+    internal companion object {
         const val TAG = "Assister"
     }
 }

@@ -1,5 +1,7 @@
 package app.assister.desktop
 
+import app.assister.core.coroutines.AppDispatchers
+import app.assister.domain.impl.week.WeekBoundaryMonitor
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.assister.core.database.AssisterDatabase
@@ -53,7 +55,13 @@ class WeekDebugFlowTest {
                 override suspend fun invoke(): List<CloseWeekResult.Closed> =
                     real().also { results -> closed += results.size to repo.lastClosedWeek(); checks += clock.now() }
             }
-            val monitor = DesktopWeekMonitor(clock, DefaultGetCurrentWeekUseCase(clock) { zone }, catchUp, Dispatchers.IO)
+            val dispatchers = object : AppDispatchers {
+                override val main = Dispatchers.Default
+                override val mainImmediate = Dispatchers.Default
+                override val io = Dispatchers.IO
+                override val default = Dispatchers.Default
+            }
+            val monitor = WeekBoundaryMonitor(clock, DefaultGetCurrentWeekUseCase(clock) { zone }, catchUp, dispatchers)
             val job = launch(Dispatchers.Default) { monitor.run() }
             suspend fun refreshAt(instant: Instant) {
                 val before = checks.size

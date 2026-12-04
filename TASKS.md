@@ -4,15 +4,15 @@
 
 ## Прогресс
 
-**Выполнено 133 из 183 (73%). В работе 0. Открыто 50.**
+**Выполнено 134 из 183 (73%). В работе 0. Открыто 49.**
 
-- **Текущая задача** — `R03` (следующая, планирование не начато). Архитектурный рефакторинг идёт отдельно в ветке `refactor/architecture`: следующая — `K03`.
+- **Текущая задача** — `R03` (следующая, планирование не начато). Архитектурный рефакторинг идёт отдельно в ветке `refactor/architecture`: следующая — `K04`.
 - **Отложенные решения** — Windows-задачи `N03`–`N08` отложены до самого конца: сейчас нет устройства Windows для проверки. `A21`, облачный вход Android, остаётся в завершающем этапе после локальных клиентов. `T06` и `T07` сохранены открытыми как подготовка к этому этапу; `T12` ждёт проверки SpeechAnalyzer на macOS 26, офлайн-режима и поведения без локали.
 
 | Раздел | Выполнено | Всего |
 | --- | ---: | ---: |
 | Основа проекта | 11 | 11 |
-| Архитектура под CMP | 2 | 7 |
+| Архитектура под CMP | 3 | 7 |
 | Этап 0. Технические проверки | 12 | 13 |
 | Этап 1. Проекты и навигация desktop | 10 | 10 |
 | Этап 1. Доска, колонки и действия | 13 | 13 |
@@ -27,7 +27,7 @@
 | Этап 6. Синхронизация и серверное закрытие недели | 0 | 16 |
 | Этап 7. Межплатформенные приёмки с сервером | 0 | 4 |
 | После первой версии | 2 | 8 |
-| **Итого** | **133** | **183** |
+| **Итого** | **134** | **183** |
 
 ## Как вести бэклог
 
@@ -153,10 +153,12 @@
   - **Решения** — Реализации автозапуска, фонового режима и сочетания живут в `core/system/impl` (`macos/`, `windows/`); приложение собирает только мост `.app` из `core/system/impl/native/macos/LoginItemBridge.m`. Room 3 не даёт `databaseBuilder` в общем коде, поэтому платформенной осталась одна функция `roomDatabaseBuilder`. На Windows речь до `N06` — «ru-RU · недоступно» вместо ошибки проверки. `isValidWebAddress` — чистый Kotlin, повторяющий `java.net.URI`. Попутно: `AndroidFilePicker` и `AndroidSpeechRecognizer` стали `@SingleIn` — раньше `MainActivity` регистрировала лаунчер у одного экземпляра, а сторы получали другой, без лаунчера (выгрузка отменялась, микрофон не запрашивался). Без значка трея закрытие окна завершает приложение; сообщение «трей недоступен» перенесено со статуса автозапуска на строку фонового режима. Подпись сочетания в настройках на Windows — `Win+Alt+N`.
   - **Результат** — Новые модули `core/platform`, `core/files`, `core/system`; `core/speech` разделён на `api` и `impl`; `DesktopSettingsRuntime` и проверки `os.name` в UI и `Main.kt` удалены. Тесты: `DesktopAppDirectoriesTest`, `DesktopFileWriterTest`, `DesktopLaunchAtLoginTest`, `LoginItemServiceTest`, `MacGlobalHotKeyTest`, `DesktopSpeechBindingsTest`, `AssisterMigrationsTest`, `SystemIntegrationLabelsTest`, расширенный `SettingsStoreTest`; `WebAddressTest` сверяет с `java.net.URI` около 110 адресов и 20 000 случайных строк. `desktopTest`, `:apps:desktop:compileKotlinDesktop`, `:apps:desktop:createDistributable`, `:apps:android:assembleDebug` на JDK 21 — `BUILD SUCCESSFUL`; 94 PNG совпали с эталоном. Пробный запуск `runDesktopDebug` на временном профиле: база создана в профиле, прототип пропущен, недели закрыты, помощник сочетания запущен и остановлен вместе с приложением. Windows и Android на устройствах не проверялись.
 
-- [ ] **K03 · Общий запуск приложения**
+- [x] **K03 · Общий запуск приложения**
   - Зависимости — `K02`.
   - Общий `AppStartup` с шагами через `@ContributesIntoSet` (импорт прототипа — только desktop), монитор границы недели в shared. Android начинает закрывать пропущенные недели при запуске.
   - **Приёмка** — Порядок шагов запуска покрыт тестом; на Android вызывается `CatchUpWeeksUseCase`.
+  - **Решения** — `shared/core/startup`: `StartupStep`, `StartupOrder` (прототип → пояс → недели → индекс) и `AppStartup`; шаги лежат рядом с кодом: `AccountTimeZoneStep` и `CatchUpWeeksStep` в `domain/impl`, `SearchIndexStep` (в фоне) и `PrototypeImportStep` (только desktop) в `data/board`. `WeekBoundaryMonitor` перенесён из `apps/desktop` в `domain/impl`. Интерфейс на обеих платформах показывается после основных шагов. Android проверяет границу, пока приложение на экране, и при каждом возврате; WorkManager не нужен — неделя закрывается при первом открытии после границы. Попутно исправлена гонка первого запуска Android: `Application` сохранял пояс устройства до онбординга, и выбранный пояс терялся. Теперь подготовка профиля начинается после онбординга. На desktop ошибка сохранения пояса при онбординге показывается, а не проглатывается.
+  - **Результат** — Тесты `AppStartupTest`, `StartupStepsTest`, `DataStartupStepsTest`, `WeekBoundaryMonitorTest` (перенесён из `DesktopWeekMonitorTest`, добавлен повтор после сбоя), обновлён `WeekDebugFlowTest`. `desktopTest`, `:apps:desktop:compileKotlinDesktop`, `:apps:desktop:createDistributable`, `:apps:android:assembleDebug` на JDK 21 — `BUILD SUCCESSFUL`; 94 PNG совпали с эталоном. `runDesktopDebug` на временном профиле: шаги в логе идут по порядку. Эмулятор `Assister_Test` (Android 17): существующий профиль — пояс, закрытие недель (`закрыто 0`), индекс, затем «Проекты»; первый запуск с поясом Asia/Tokyo при поясе устройства Europe/Minsk сохраняет Asia/Tokyo и после перезапуска процесса. Данные приложения на эмуляторе восстановлены. Само закрытие недели на Android не проверено переводом часов: образы Play Store без root; алгоритм закрытия общий и покрыт тестами на Room.
 
 - [ ] **K04 · Разделение root**
   - Зависимости — `K03`.

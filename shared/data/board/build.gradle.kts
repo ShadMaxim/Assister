@@ -13,6 +13,8 @@ kotlin {
             implementation(projects.shared.core.database)
             implementation(projects.shared.core.coroutines)
             implementation(projects.shared.core.time)
+            implementation(projects.shared.core.startup)
+            implementation(projects.shared.core.platform.api)
             implementation(libs.kotlinx.serialization.json)
         }
         named("desktopMain") {

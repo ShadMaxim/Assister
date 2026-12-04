@@ -38,6 +38,7 @@ shared/core/platform/{api,impl} HostOs, AppDirectories (каталог проф�
 shared/core/files/{api,impl}    FilePicker, FileWriter
 shared/core/speech/{api,impl}   SpeechRecognizer; impl/native/macos — Swift-помощник распознавания
 shared/core/system/{api,impl}   запуск при входе, фоновый режим, глобальное сочетание; impl/native/macos — помощники
+shared/core/startup/            AppStartup и StartupStep: подготовка профиля при запуске, порядок — StartupOrder
 shared/core/ui/                 тема AssisterTheme, шрифты, общие компоненты
 shared/domain/api/              модели, контракты репозиториев и use case
 shared/domain/impl/             use case и календарь недель
@@ -83,6 +84,7 @@ shared/feature/week/{api,impl,ui}   «Моя неделя»
 - Изменение схемы — новая `version` в `AssisterDatabase`, экспортированный JSON в `shared/core/database/schemas/`, миграция и тест на неё. Данные при миграции не удаляются.
 - Платформенный код — в `desktopMain` и `androidMain`; `commonMain` не использует API только одной платформы (например, `onPointerEvent`).
 - Платформенная возможность — пара модулей `shared/core/<x>/api` (интерфейс в `commonMain`) и `shared/core/<x>/impl` (реализации в `desktopMain` и `androidMain`), как в android-native. Фичи и домен зависят только от `api`, приложения подключают `impl`.
+- Подготовка профиля при запуске — шаги `StartupStep` с `@ContributesIntoSet(AppScope::class)` рядом со своим кодом; `AppStartup` выполняет их по `StartupOrder` на обеих платформах. Новый шаг запуска не пишется в `Main.kt` или `Application`. Недели на границе, пока приложение открыто, закрывает `WeekBoundaryMonitor`.
 - ОС определяется один раз — внедряемым `HostOs`. macOS и Windows различаются привязкой в `desktopMain` по `HostOs`, а не проверками `os.name`; подписи сочетаний — `AssisterTheme.shortcuts`. Синхронизация и речь на Android ещё не подключены: открытые решения этапа 0 перечислены в `PRODUCT_SPEC.md`, без решения пользователя их не выбирай.
 
 ## Проверка

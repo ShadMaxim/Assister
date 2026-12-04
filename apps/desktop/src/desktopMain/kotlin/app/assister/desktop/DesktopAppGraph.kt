@@ -3,17 +3,14 @@ package app.assister.desktop
 import app.assister.core.coroutines.AppDispatchers
 import app.assister.core.platform.AppDirectories
 import app.assister.core.platform.HostOs
+import app.assister.core.startup.AppStartup
 import app.assister.core.system.BackgroundMode
 import app.assister.core.system.GlobalHotKey
-import app.assister.data.board.SearchIndexer
-import app.assister.data.board.prototype.PrototypeImport
-import app.assister.domain.api.usecase.CatchUpWeeksUseCase
-import app.assister.domain.api.usecase.GetCurrentWeekUseCase
 import app.assister.domain.api.usecase.LoadAccountTimeZoneUseCase
+import app.assister.domain.impl.week.WeekBoundaryMonitor
 import app.assister.root.api.RootComponent
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
-import kotlin.time.Clock
 
 /**
  * Граф зависимостей desktop-приложения. Metro собирает в него все привязки `AppScope`
@@ -30,18 +27,14 @@ interface DesktopAppGraph {
     val backgroundMode: BackgroundMode
     val globalHotKey: GlobalHotKey
 
-    /** Однократный перенос данных первого прототипа в базу Room до показа интерфейса. */
-    val prototypeImport: PrototypeImport
+    /** Подготовка профиля: перенос прототипа, пояс, закрытие пропущенных недель, поисковый индекс. */
+    val appStartup: AppStartup
 
-    /** Заполнение поискового индекса после переноса и миграций. */
-    val searchIndexer: SearchIndexer
+    /** Закрытие недель на границе, пока приложение открыто. */
+    val weekBoundaryMonitor: WeekBoundaryMonitor
 
-    val clock: Clock
-    val dispatchers: AppDispatchers
-    val getCurrentWeek: GetCurrentWeekUseCase
-
-    /** Закрытие пропущенных недель. */
-    val catchUpWeeks: CatchUpWeeksUseCase
-
+    /** Сохраняет пояс, выбранный при первом запуске. */
     val loadAccountTimeZone: LoadAccountTimeZoneUseCase
+
+    val dispatchers: AppDispatchers
 }

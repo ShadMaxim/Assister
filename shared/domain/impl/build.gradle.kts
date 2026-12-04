@@ -10,6 +10,8 @@ kotlin {
             implementation(projects.shared.core.time)
             implementation(projects.shared.core.files.api)
             implementation(projects.shared.core.platform.api)
+            implementation(projects.shared.core.startup)
+            implementation(projects.shared.core.coroutines)
         }
 
         named("desktopTest") {

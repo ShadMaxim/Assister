@@ -27,6 +27,7 @@ kotlin {
                 implementation(projects.shared.core.platform.impl)
                 implementation(projects.shared.core.files.impl)
                 implementation(projects.shared.core.system.impl)
+                implementation(projects.shared.core.startup)
                 implementation(projects.shared.domain.api)
                 implementation(projects.shared.domain.impl)
                 implementation(projects.shared.data.board)

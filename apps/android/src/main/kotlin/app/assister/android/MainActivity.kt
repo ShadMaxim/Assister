@@ -1,17 +1,24 @@
 package app.assister.android
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import app.assister.core.ui.theme.AssisterPlatform
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.root.ui.AndroidRootContent
 import com.arkivanov.decompose.defaultComponentContext
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -20,25 +27,36 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val graph = (application as AssisterApplication).graph
+        val app = application as AssisterApplication
+        val graph = app.graph
         graph.filePicker.register(this)
         graph.speechRecognizer.register(this)
-        val firstLaunch = AndroidFirstLaunchState(applicationContext, graph.appDirectories)
-        val showWelcome = firstLaunch.shouldShowWelcome()
+        val showWelcome = app.firstLaunch.shouldShowWelcome()
+        // Пока приложение на экране, монитор закрывает недели на границе и проверяет её при каждом возврате.
+        lifecycleScope.launch {
+            app.profileReady.first { it }
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                graph.weekBoundaryMonitor.run { error ->
+                    Log.e(AssisterApplication.TAG, "Не удалось обработать границу недели. Проверка повторится.", error)
+                }
+            }
+        }
         setContent {
             AssisterTheme(platform = AssisterPlatform.Android) {
                 var onboarding by remember { mutableStateOf(showWelcome) }
                 var busy by remember { mutableStateOf(false) }
                 var error by remember { mutableStateOf<String?>(null) }
+                val profileReady by app.profileReady.collectAsState()
                 val scope = rememberCoroutineScope()
-                if (onboarding) {
-                    AndroidWelcomeScreen(
+                when {
+                    onboarding -> AndroidWelcomeScreen(
                         onContinue = { zone ->
                             busy = true
                             error = null
                             scope.launch {
+                                // Выбранный пояс сохраняется до подготовки профиля: шаг пояса его не перезапишет.
                                 runCatching { withContext(graph.dispatchers.io) { graph.loadAccountTimeZone(zone) } }
-                                    .onSuccess { firstLaunch.complete(); onboarding = false }
+                                    .onSuccess { app.firstLaunch.complete(); app.prepareProfile(); onboarding = false }
                                     .onFailure { error = "Не удалось сохранить профиль: ${it.message ?: "неизвестная ошибка"}" }
                                 busy = false
                             }
@@ -47,9 +65,12 @@ class MainActivity : ComponentActivity() {
                         busy = busy,
                         modifier = Modifier.fillMaxSize().safeDrawingPadding(),
                     )
-                } else {
-                    val root = remember { graph.rootComponentFactory(defaultComponentContext()).also { if (savedInstanceState == null) it.showProjects() } }
-                    AndroidRootContent(component = root, modifier = Modifier.fillMaxSize().safeDrawingPadding())
+                    // Доска показывается после закрытия пропущенных недель, как на desktop.
+                    !profileReady -> Box(Modifier.fillMaxSize().background(AssisterTheme.colors.bgBase))
+                    else -> {
+                        val root = remember { graph.rootComponentFactory(defaultComponentContext()).also { if (savedInstanceState == null) it.showProjects() } }
+                        AndroidRootContent(component = root, modifier = Modifier.fillMaxSize().safeDrawingPadding())
+                    }
                 }
             }
         }
