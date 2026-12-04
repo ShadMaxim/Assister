@@ -9,6 +9,10 @@ kotlin {
             api(projects.shared.feature.week.api)
             api(projects.shared.feature.inbox.api)
             api(projects.shared.feature.quickadd.api)
+            api(projects.shared.feature.search.api)
+            api(projects.shared.feature.settings.api)
+            api(projects.shared.feature.voice.api)
+            api(projects.shared.feature.weekarchive.api)
         }
     }
 }

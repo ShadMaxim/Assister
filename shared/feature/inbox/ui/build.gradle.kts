@@ -10,7 +10,3 @@ kotlin {
         androidMain.dependencies { implementation(libs.androidx.activity.compose) }
     }
 }
-
-tasks.withType<Test>().configureEach {
-    systemProperty("assister.renderDir", layout.buildDirectory.dir("screen-preview").get().asFile.absolutePath)
-}

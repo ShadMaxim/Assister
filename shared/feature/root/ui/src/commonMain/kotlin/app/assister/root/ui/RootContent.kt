@@ -15,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import app.assister.board.api.BoardIntent
 import app.assister.board.api.BoardUiState
 import app.assister.board.ui.ArchiveContent
 import app.assister.board.ui.BoardContent
@@ -24,6 +23,10 @@ import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.inbox.ui.InboxContent
 import app.assister.root.api.RootComponent
+import app.assister.search.ui.SearchDialog
+import app.assister.settings.ui.SettingsContent
+import app.assister.voice.ui.VoiceDialog
+import app.assister.weekarchive.ui.WeekArchiveContent
 import app.assister.root.ui.preview.previewRootBoard
 import app.assister.root.ui.preview.previewRootComponent
 import app.assister.week.ui.MyWeekContent
@@ -41,25 +44,21 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
     val search by component.search.subscribeAsState()
     val quickAdd by component.quickAdd.subscribeAsState()
     val voice by component.voice.subscribeAsState()
-    val board = (stack.items.first { it.instance is RootComponent.Child.Board }.instance as RootComponent.Child.Board).component
+    val board = component.board
     val state by board.uiState.collectAsState()
     val archiveSelected = stack.active.instance is RootComponent.Child.Archive
     val inboxSelected = stack.active.instance is RootComponent.Child.Inbox
     val inboxState = component.inbox.uiState.collectAsState()
     val inboxOpenCount by remember(inboxState) { derivedStateOf { inboxState.value.openCount } }
-    val onBoardIntent: (BoardIntent) -> Unit = { intent ->
-        if (intent is BoardIntent.SelectProject || intent == BoardIntent.OpenProjectDialog) component.showBoard()
-        board.onIntent(intent)
-    }
     val activeWeekArchive = (stack.active.instance as? RootComponent.Child.WeekArchive)?.component
     val activeMyWeek = (stack.active.instance as? RootComponent.Child.MyWeek)?.component
     val selectedProject = (state as? BoardUiState.Content)?.projects?.firstOrNull { it.isSelected }
     DesktopShell(
-        state, onBoardIntent, modifier.fillMaxSize(), archiveSelected, component::showArchive,
+        state, component::onBoardIntent, modifier.fillMaxSize(), archiveSelected, component::showArchive,
         onSearch = component::showSearch,
-        onVoice = { component.showVoice(selectedProject?.id) },
-        onQuickAdd = { component.showQuickAdd(selectedProject?.id) },
-        onShowWeekArchive = selectedProject?.let { project -> { week -> component.showWeekArchive(project.id, project.name, week) } },
+        onVoice = component::showVoice,
+        onQuickAdd = component::showQuickAdd,
+        onShowWeekArchive = selectedProject?.let { { week -> component.showActiveProjectWeekArchive(week) } },
         onMoveWeek = activeWeekArchive?.let { archive -> { offset -> archive.moveWeek(offset) } },
         onMoveArchiveCard = activeWeekArchive?.let { archive -> { offset -> archive.moveCard(offset) } },
         onReturnArchiveCard = activeWeekArchive?.let { archive -> { archive.returnCard() } },
@@ -75,11 +74,11 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
     ) {
         Children(stack = stack, modifier = Modifier.fillMaxSize()) { child ->
             when (val instance = child.instance) {
-                RootComponent.Child.Projects, is RootComponent.Child.AndroidBoard -> Unit
+                RootComponent.Child.ProjectList, is RootComponent.Child.ProjectBoard -> Unit
                 is RootComponent.Child.Settings -> SettingsContent(instance.component)
                 is RootComponent.Child.Board -> Column(Modifier.fillMaxSize()) {
                     if (selectedProject != null) {
-                        Text("Архив недели", Modifier.clickable { component.showWeekArchive(selectedProject.id, selectedProject.name) }
+                        Text("Архив недели", Modifier.clickable { component.showActiveProjectWeekArchive() }
                             .padding(RootContentDimens.spacingS), style = AssisterTheme.typography.body, color = AssisterTheme.colors.textMuted)
                     }
                     BoardContent(instance.component, Modifier.weight(1f).fillMaxWidth()) { draft, onText -> component.showCommentVoice(draft, onText) }
@@ -87,7 +86,7 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
                 is RootComponent.Child.Archive -> ArchiveContent(
                     instance.component, component::showBoard, Modifier.fillMaxSize(), instance.selectedProjectId,
                 )
-                is RootComponent.Child.WeekArchive -> WeekArchiveContent(instance.component, { if (instance.component.uiState.value.isInbox) component.showInbox() else component.showBoard() }, Modifier.fillMaxSize())
+                is RootComponent.Child.WeekArchive -> WeekArchiveContent(instance.component, component::closeWeekArchive, Modifier.fillMaxSize())
                 is RootComponent.Child.MyWeek -> MyWeekContent(instance.component, Modifier.fillMaxSize())
                 is RootComponent.Child.Inbox -> Column(Modifier.fillMaxSize()) {
                     Text("Архив входящих", Modifier.clickable { component.showInboxArchive() }.padding(RootContentDimens.spacingS),
@@ -98,11 +97,7 @@ fun RootContent(component: RootComponent, modifier: Modifier = Modifier) {
         }
     }
     search.child?.instance?.let { searchComponent ->
-        SearchDialog(searchComponent, component::dismissSearch) { text ->
-            component.dismissSearch()
-            component.showQuickAdd(selectedProject?.id)
-            component.quickAdd.value.child?.instance?.onIntent(app.assister.quickadd.api.QuickAddIntent.EditText(text))
-        }
+        SearchDialog(searchComponent, component::dismissSearch, component::editSearchCommand)
     }
     voice.child?.instance?.let { VoiceDialog(it) }
 }

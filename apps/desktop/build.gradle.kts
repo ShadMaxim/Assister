@@ -43,6 +43,10 @@ kotlin {
                 implementation(projects.shared.feature.inbox.impl)
                 implementation(projects.shared.feature.quickadd.impl)
                 implementation(projects.shared.feature.quickadd.ui)
+                implementation(projects.shared.feature.search.impl)
+                implementation(projects.shared.feature.settings.impl)
+                implementation(projects.shared.feature.voice.impl)
+                implementation(projects.shared.feature.weekarchive.impl)
             }
         }
     }

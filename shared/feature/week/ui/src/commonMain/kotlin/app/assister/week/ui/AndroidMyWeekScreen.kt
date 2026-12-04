@@ -35,18 +35,11 @@ import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.week.api.*
 
-/** Телефонная версия использует тот же Store и отправляет открытие карточки в Android-навигацию. */
+/** Телефонная «Моя неделя»: карточку открывает корень навигации по событию компонента. */
 @Composable
-fun AndroidMyWeekContent(component: MyWeekComponent, onOpenCard: (String, String) -> Unit, modifier: Modifier = Modifier) {
+fun AndroidMyWeekContent(component: MyWeekComponent, modifier: Modifier = Modifier) {
     val state by component.uiState.collectAsState()
-    AndroidMyWeekScreen(state, { intent ->
-        if (intent is MyWeekIntent.OpenCard && intent.cardId != null) {
-            val content = state as? MyWeekUiState.Content
-            val card = content?.groups?.firstNotNullOfOrNull { group -> group.cards.firstOrNull { it.id == intent.cardId } }
-                ?: content?.fridayReview?.groups?.firstNotNullOfOrNull { group -> group.cards.firstOrNull { it.id == intent.cardId } }
-            if (card != null) onOpenCard(card.projectId, card.id)
-        } else component.onIntent(intent)
-    }, modifier)
+    AndroidMyWeekScreen(state, component::onIntent, modifier)
 }
 
 @Composable

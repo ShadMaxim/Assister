@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import app.assister.core.ui.theme.AssisterPlatform
 import app.assister.core.ui.theme.AssisterTheme
+import app.assister.root.api.RootLayout
 import app.assister.root.ui.AndroidRootContent
 import com.arkivanov.decompose.defaultComponentContext
 import kotlinx.coroutines.flow.first
@@ -68,7 +69,7 @@ class MainActivity : ComponentActivity() {
                     // Доска показывается после закрытия пропущенных недель, как на desktop.
                     !profileReady -> Box(Modifier.fillMaxSize().background(AssisterTheme.colors.bgBase))
                     else -> {
-                        val root = remember { graph.rootComponentFactory(defaultComponentContext()).also { if (savedInstanceState == null) it.showProjects() } }
+                        val root = remember { graph.rootComponentFactory(defaultComponentContext(), RootLayout.Mobile) }
                         AndroidRootContent(component = root, modifier = Modifier.fillMaxSize().safeDrawingPadding())
                     }
                 }

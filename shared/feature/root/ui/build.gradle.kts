@@ -10,11 +10,11 @@ kotlin {
             implementation(projects.shared.feature.week.ui)
             implementation(projects.shared.feature.inbox.ui)
             implementation(projects.shared.feature.quickadd.ui)
+            implementation(projects.shared.feature.search.ui)
+            implementation(projects.shared.feature.settings.ui)
+            implementation(projects.shared.feature.voice.ui)
+            implementation(projects.shared.feature.weekarchive.ui)
         }
         androidMain.dependencies { implementation(libs.androidx.activity.compose) }
     }
-}
-
-tasks.withType<Test>().configureEach {
-    systemProperty("assister.renderDir", layout.buildDirectory.dir("screen-preview").get().asFile.absolutePath)
 }

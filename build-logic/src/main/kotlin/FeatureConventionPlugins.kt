@@ -1,5 +1,7 @@
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.tasks.testing.Test
+import org.gradle.kotlin.dsl.withType
 
 /** `feature/<name>/api`: интерфейс компонента, `UiState`, интенты и фабрика. Без реализаций. */
 class FeatureApiConventionPlugin : Plugin<Project> {
@@ -48,5 +50,9 @@ class FeatureUiConventionPlugin : Plugin<Project> {
             implementation(library("kotlinx-collections-immutable"))
         }
         forbidImplDependencies()
+        // Рендер-тесты сохраняют PNG экранов сюда; по ним проверяется внешний вид без окна.
+        tasks.withType<Test>().configureEach {
+            systemProperty("assister.renderDir", layout.buildDirectory.dir("screen-preview").get().asFile.absolutePath)
+        }
     }
 }

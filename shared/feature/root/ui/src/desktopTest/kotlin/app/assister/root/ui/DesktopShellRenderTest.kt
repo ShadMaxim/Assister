@@ -30,7 +30,8 @@ import app.assister.inbox.api.InboxComponent
 import app.assister.inbox.api.InboxIntent
 import app.assister.inbox.api.InboxUiState
 import app.assister.root.api.RootComponent
-import app.assister.root.api.SearchComponent
+import app.assister.root.ui.preview.PreviewRootComponent
+import app.assister.search.api.SearchComponent
 import com.arkivanov.decompose.router.slot.ChildSlot
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -75,34 +76,16 @@ class DesktopShellRenderTest {
         }
         val boardChild = Child.Created<String, RootComponent.Child>("board", RootComponent.Child.Board(board))
         var searches = 0
-        val root = object : RootComponent {
-            override val inbox = inboxComponent
-            override val search = MutableValue(ChildSlot<String, SearchComponent>())
-            override val voice = MutableValue(ChildSlot<String, app.assister.root.api.VoiceComponent>())
-    override fun showVoice(activeProjectId: String?) = Unit
-    override fun showCommentVoice(initialText: String, onText: (String) -> Unit) = Unit
-    override fun dismissVoice() = Unit
-    override val quickAdd = MutableValue(ChildSlot<String, app.assister.quickadd.api.QuickAddComponent>())
-            override fun showQuickAdd(activeProjectId: String?) = Unit
-            override fun dismissQuickAdd() = Unit
-            override fun showSearch() { searches++ }
-            override fun dismissSearch() = Unit
+        val root = object : PreviewRootComponent(board, inboxComponent) {
             override val stack = MutableValue(ChildStack(active = boardChild))
+            override fun showSearch() { searches++ }
             override fun showInbox() {
                 stack.value = ChildStack(
                     active = Child.Created("inbox", RootComponent.Child.Inbox(inbox)),
                     backStack = listOf(boardChild),
                 )
             }
-            override fun showInboxArchive() = Unit
-            override fun showProjects() = Unit
-            override fun showAndroidProject(projectId: String) = Unit
-            override fun openAndroidWeekCard(projectId: String, cardId: String) = Unit
             override fun showBoard() { stack.value = ChildStack(active = boardChild) }
-            override fun showSettings() = Unit
-            override fun showArchive() = Unit
-            override fun showMyWeek() = Unit
-            override fun showWeekArchive(projectId: String, projectName: String, weekStart: String?) = Unit
         }
         val scene = ImageComposeScene(width = 1440, height = 960, density = Density(1f)) {
             AssisterTheme(platform = AssisterPlatform.Desktop) { RootContent(root, Modifier.fillMaxSize()) }

@@ -16,6 +16,7 @@ import app.assister.core.ui.theme.ShortcutLabels
 import app.assister.core.platform.HostOs
 import app.assister.core.system.GlobalHotKeyEvent
 import app.assister.core.system.impl.macos.runMacLoginItemCommand
+import app.assister.root.api.RootLayout
 import app.assister.root.ui.RootContent
 import app.assister.root.ui.QuickAddWindow
 import app.assister.board.api.BoardUiState
@@ -57,7 +58,7 @@ internal fun startApplication(onMonitorReady: (WeekBoundaryMonitor) -> Unit = {}
     }
     val lifecycle = LifecycleRegistry()
     val root = runOnUiThread {
-        graph.rootComponentFactory(DefaultComponentContext(lifecycle = lifecycle))
+        graph.rootComponentFactory(DefaultComponentContext(lifecycle = lifecycle), RootLayout.Desktop)
     }
     var previousApplicationId: Int? = null
     val quickAddFocusRequest = MutableStateFlow(0)
@@ -111,7 +112,7 @@ internal fun startApplication(onMonitorReady: (WeekBoundaryMonitor) -> Unit = {}
                     is GlobalHotKeyEvent.QuickAdd -> {
                         previousApplicationId = event.sourceProcessId
                         quickAddFocusRequest.value += 1
-                        root.showQuickAdd(activeProjectId = null)
+                        root.showGlobalQuickAdd()
                     }
                     is GlobalHotKeyEvent.MenuBarClicked -> menuBarClick.value = MenuBarClick(event.x, event.y)
                 }
@@ -126,7 +127,7 @@ internal fun startApplication(onMonitorReady: (WeekBoundaryMonitor) -> Unit = {}
             if (graph.hostOs != HostOs.Windows || !onboardingDone) return@DisposableEffect onDispose {}
             val tray = WindowsSystemTray(
                 open = { mainWindowVisible.value = true; windowState.isMinimized = false },
-                quickAdd = { mainWindowVisible.value = true; root.showQuickAdd(null) },
+                quickAdd = { mainWindowVisible.value = true; root.showGlobalQuickAdd() },
                 settings = { mainWindowVisible.value = true; windowState.isMinimized = false; root.showSettings() },
                 quit = ::exitApplication,
             )
@@ -156,9 +157,7 @@ internal fun startApplication(onMonitorReady: (WeekBoundaryMonitor) -> Unit = {}
         val quickAdd by root.quickAdd.subscribeAsState()
         val focusRequest by quickAddFocusRequest.collectAsState()
         val menuClick by menuBarClick.collectAsState()
-        val stack by root.stack.subscribeAsState()
-        val board = (stack.items.first { it.instance is app.assister.root.api.RootComponent.Child.Board }.instance as app.assister.root.api.RootComponent.Child.Board).component
-        val boardState by board.uiState.collectAsState()
+        val boardState by root.board.uiState.collectAsState()
         quickAdd.child?.instance?.let { component ->
             QuickAddWindow(component, focusRequest, root::dismissQuickAdd) {
                 globalHotKey.restoreFocus(previousApplicationId)
@@ -168,8 +167,8 @@ internal fun startApplication(onMonitorReady: (WeekBoundaryMonitor) -> Unit = {}
         menuClick?.let { click ->
             DesktopMenuBarWindow(
                 click, boardState, shortcuts,
-                onQuickAdd = { menuBarClick.value = null; root.showQuickAdd(null) },
-                onVoice = { menuBarClick.value = null; mainWindowVisible.value = true; windowState.isMinimized = false; root.showVoice(null) },
+                onQuickAdd = { menuBarClick.value = null; root.showGlobalQuickAdd() },
+                onVoice = { menuBarClick.value = null; mainWindowVisible.value = true; windowState.isMinimized = false; root.showGlobalVoice() },
                 onOpen = { menuBarClick.value = null; mainWindowVisible.value = true; windowState.isMinimized = false },
                 onSettings = { menuBarClick.value = null; mainWindowVisible.value = true; windowState.isMinimized = false; root.showSettings() },
                 onQuit = ::exitApplication,

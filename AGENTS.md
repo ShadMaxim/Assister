@@ -43,9 +43,15 @@ shared/core/ui/                 тема AssisterTheme, шрифты, общие
 shared/domain/api/              модели, контракты репозиториев и use case
 shared/domain/impl/             use case и календарь недель
 shared/data/board/              BoardRepository на Room, ключи сортировки, перенос данных прототипа
-shared/feature/root/{api,impl,ui}   корень навигации (ChildStack)
-shared/feature/board/{api,impl,ui}  доска проекта
-shared/feature/week/{api,impl,ui}   «Моя неделя»
+shared/feature/root/{api,impl,ui}         корень навигации (ChildStack, RootLayout) и оболочка: боковая панель, нижняя навигация
+shared/feature/board/{api,impl,ui}        доска проекта и архив проектов
+shared/feature/week/{api,impl,ui}         «Моя неделя»
+shared/feature/inbox/{api,impl,ui}        «Входящие»
+shared/feature/quickadd/{api,impl,ui}     «Быстро добавить»
+shared/feature/search/{api,impl,ui}       поиск и команды
+shared/feature/settings/{api,impl,ui}     настройки
+shared/feature/voice/{api,impl,ui}        голосовые команды
+shared/feature/weekarchive/{api,impl,ui}  архив закрытых недель проекта и «Входящих»
 ```
 
 Новый модуль — каталог с `build.gradle.kts` и строка `include(...)` в `settings.gradle.kts`. Модули подключаются типобезопасно: `implementation(projects.shared.core.ui)`. В KMP-модулях зависимости объявляются в source set (`commonMain`, `desktopMain`, `androidMain`): конфигураций `implementation` и `api` вне source set у них нет. Модуль применяет один convention plugin по слою:
@@ -67,7 +73,8 @@ shared/feature/week/{api,impl,ui}   «Моя неделя»
 - `api` — интерфейс `XxxComponent` с `uiState: StateFlow<XxxUiState>`, `onIntent(...)` и `fun interface Factory`; `@Immutable` UI-состояние со списками `ImmutableList`; интенты. Никаких реализаций и доменных типов в контракте.
 - `impl` — `DefaultXxxComponent` (`@AssistedInject`, фабрика `@AssistedFactory` с `@ContributesBinding(AppScope::class)`), MVIKotlin Store в `store/` (`Intent → Executor → Message → Reducer → State`, `State.Initial`), маппер `State → UiState` в `mapper/`. Store вызывает use case, не репозиторий.
 - `ui` — `XxxContent(component, modifier)` собирает `uiState` и передаёт интенты. Внутренний `XxxScreen(state, onIntent)` рендерится в тестах.
-- Новый раздел подключается в `RootComponent` отдельным `Child` и в `RootContent`.
+- Новый раздел — отдельная фича `shared/feature/<name>`; в корень он подключается отдельным `Child` в `RootComponent` и веткой в `RootContent` и `AndroidRootContent`. В `root` остаются только навигация и оболочка.
+- Навигация общая для desktop и телефона: экраны вызывают методы `RootComponent`, а какой стек строить, решает `RootLayout`, переданный фабрике корня. Переходы, выбор активного проекта и возврат «назад» не пишутся в UI.
 - Образец — фича `board`. Если в Assister нет ответа, как что-то сделать, образцом служит проект android-native (подробности — в скиле `dev-assister`).
 
 ## Правила

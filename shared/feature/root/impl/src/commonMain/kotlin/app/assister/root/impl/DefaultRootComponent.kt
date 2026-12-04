@@ -1,22 +1,24 @@
 package app.assister.root.impl
 
+import app.assister.board.api.ArchiveComponent
 import app.assister.board.api.BoardComponent
 import app.assister.board.api.BoardIntent
-import app.assister.domain.api.model.SearchTarget
+import app.assister.board.api.BoardUiState
+import app.assister.board.api.ProjectItem
+import app.assister.inbox.api.InboxComponent
 import app.assister.inbox.api.InboxIntent
 import app.assister.quickadd.api.QuickAddComponent
-import app.assister.root.api.SearchComponent
-import app.assister.root.api.WeekArchiveComponent
-import app.assister.root.impl.search.SearchComponentFactory
-import app.assister.root.impl.voice.VoiceComponentFactory
-import app.assister.root.api.VoiceComponent
-import app.assister.root.api.VoiceInputTarget
 import app.assister.quickadd.api.QuickAddIntent
-import app.assister.board.api.ArchiveComponent
-import app.assister.inbox.api.InboxComponent
 import app.assister.root.api.RootComponent
 import app.assister.root.api.RootComponent.Child
-import kotlinx.serialization.Serializable
+import app.assister.root.api.RootLayout
+import app.assister.search.api.SearchComponent
+import app.assister.search.api.SearchDestination
+import app.assister.settings.api.SettingsComponent
+import app.assister.voice.api.VoiceComponent
+import app.assister.voice.api.VoiceInputTarget
+import app.assister.week.api.MyWeekComponent
+import app.assister.weekarchive.api.WeekArchiveComponent
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.childContext
 import com.arkivanov.decompose.router.slot.ChildSlot
@@ -27,33 +29,35 @@ import com.arkivanov.decompose.router.slot.dismiss
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.childStack
-import com.arkivanov.decompose.router.stack.pushNew
 import com.arkivanov.decompose.router.stack.navigate
+import com.arkivanov.decompose.router.stack.pushNew
 import com.arkivanov.decompose.value.Value
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesBinding
+import kotlinx.serialization.Serializable
 
 @ContributesBinding(AppScope::class)
 @AssistedFactory
 interface DefaultRootComponentFactory : RootComponent.Factory {
-    override fun invoke(componentContext: ComponentContext): DefaultRootComponent
+    override fun invoke(componentContext: ComponentContext, layout: RootLayout): DefaultRootComponent
 }
 
 @AssistedInject
 class DefaultRootComponent(
-    private val settingsFactory: app.assister.root.api.SettingsComponent.Factory,
-    private val boardComponentFactory: BoardComponent.Factory,
-    private val archiveComponentFactory: ArchiveComponent.Factory,
+    private val settingsFactory: SettingsComponent.Factory,
+    private val boardFactory: BoardComponent.Factory,
+    private val archiveFactory: ArchiveComponent.Factory,
     private val weekArchiveFactory: WeekArchiveComponent.Factory,
-    private val myWeekFactory: app.assister.week.api.MyWeekComponent.Factory,
+    private val myWeekFactory: MyWeekComponent.Factory,
     inboxFactory: InboxComponent.Factory,
-    searchFactory: SearchComponentFactory,
+    searchFactory: SearchComponent.Factory,
     quickAddFactory: QuickAddComponent.Factory,
-    voiceFactory: VoiceComponentFactory,
+    voiceFactory: VoiceComponent.Factory,
     @Assisted componentContext: ComponentContext,
+    @Assisted private val layout: RootLayout,
 ) : RootComponent,
     ComponentContext by componentContext {
 
@@ -67,7 +71,7 @@ class DefaultRootComponent(
         serializer = null,
         key = "search",
         handleBackButton = true,
-        childFactory = { _, context -> searchFactory.create(context, ::openSearchResult) },
+        childFactory = { _, context -> searchFactory(context, ::openSearchResult) },
     )
 
     override val quickAdd: Value<ChildSlot<*, QuickAddComponent>> = childSlot(
@@ -79,121 +83,171 @@ class DefaultRootComponent(
     )
 
     override val voice: Value<ChildSlot<*, VoiceComponent>> = childSlot(
-        source = voiceNavigation, serializer = null, key = "voice", handleBackButton = true,
-        childFactory = { config, context -> voiceFactory.create(context, config.activeProjectId, config.target, config.initialText, ::dismissVoice) { text ->
-            dismissVoice()
-            if (config.target == VoiceInputTarget.Command) {
-                showQuickAdd(config.activeProjectId)
-                if (text.isNotEmpty()) quickAdd.value.child?.instance?.onIntent(QuickAddIntent.EditText(text))
-            } else config.commentCallback?.invoke(text)
-        } },
+        source = voiceNavigation,
+        serializer = null,
+        key = "voice",
+        handleBackButton = true,
+        childFactory = { config, context ->
+            voiceFactory(context, config.activeProjectId, config.target, config.initialText, ::dismissVoice) { text ->
+                dismissVoice()
+                if (config.target == VoiceInputTarget.Command) openQuickAdd(config.activeProjectId, text) else config.commentCallback?.invoke(text)
+            }
+        },
     )
 
-    override fun showVoice(activeProjectId: String?) = voiceNavigation.activate(VoiceConfig(activeProjectId))
-    override fun showCommentVoice(initialText: String, onText: (String) -> Unit) = voiceNavigation.activate(VoiceConfig(null, VoiceInputTarget.Comment, initialText, onText))
-    override fun dismissVoice() = voiceNavigation.dismiss()
-
-    override fun showQuickAdd(activeProjectId: String?) = quickAddNavigation.activate(QuickAddConfig(activeProjectId))
-
-    override fun dismissQuickAdd() = quickAddNavigation.dismiss()
-
-    override fun showSearch() = searchNavigation.activate(SearchConfig)
-
-    override fun dismissSearch() = searchNavigation.dismiss()
-
-    // Состояние «Входящих» нужно боковой панели на любом экране.
     override val inbox = inboxFactory(childContext(key = "inbox"))
-    override val archive by lazy { archiveComponentFactory(childContext(key = "archive")) }
+    override val archive by lazy { archiveFactory(childContext(key = "archive")) }
+
+    // Доска создаётся первой: она всегда на дне стека, поэтому экраны проектов при создании находят её готовой.
+    private lateinit var boardComponent: BoardComponent
+    override val board: BoardComponent get() = boardComponent
 
     // Сохраняем стек при пересоздании Activity.
     override val stack: Value<ChildStack<*, Child>> = childStack(
         source = navigation,
         serializer = Config.serializer(),
-        initialConfiguration = Config.Board,
+        initialStack = ::homeStack,
         handleBackButton = true,
         childFactory = ::child,
     )
 
-    override fun showProjects() { navigation.navigate { listOf(Config.Board, Config.Projects) } }
-
-    override fun showAndroidProject(projectId: String) {
-        (stack.value.items.first().instance as Child.Board).component.onIntent(BoardIntent.SelectProject(projectId))
-        navigation.navigate { listOf(Config.Board, Config.Projects, Config.AndroidBoard(projectId)) }
+    init {
+        // Телефонный список проектов показывает прогресс недельных колонок каждого проекта.
+        if (layout == RootLayout.Mobile) board.onIntent(BoardIntent.ObserveProjectProgress)
     }
 
-    override fun showSettings() { navigation.navigate { if (it.lastOrNull() == Config.Projects) listOf(Config.Board, Config.Projects, Config.Settings) else listOf(Config.Board, Config.Settings) } }
-
-    override fun showArchive() { navigation.pushNew(Config.Archive()) }
-
-    override fun showBoard() { navigation.navigate { listOf(Config.Board) } }
-
-    override fun showMyWeek() { navigation.navigate { listOf(Config.Board, Config.MyWeek) } }
-
-    override fun openAndroidWeekCard(projectId: String, cardId: String) {
-        navigation.navigate { listOf(Config.Board, Config.MyWeek, Config.AndroidBoard(projectId)) }
-        (stack.value.items.first().instance as Child.Board).component.onIntent(BoardIntent.OpenProjectCard(projectId, cardId))
+    override fun onBoardIntent(intent: BoardIntent) {
+        when (intent) {
+            is BoardIntent.SelectProject -> showProject(intent.projectId)
+            BoardIntent.OpenProjectDialog -> {
+                showProjectList()
+                board.onIntent(intent)
+            }
+            else -> board.onIntent(intent)
+        }
     }
 
-    override fun showInbox() { navigation.navigate { listOf(Config.Board, Config.Inbox) } }
+    override fun showVoice() = voiceNavigation.activate(VoiceConfig(activeProject()?.id))
+    override fun showGlobalVoice() = voiceNavigation.activate(VoiceConfig(activeProjectId = null))
+    override fun showCommentVoice(initialText: String, onText: (String) -> Unit) =
+        voiceNavigation.activate(VoiceConfig(null, VoiceInputTarget.Comment, initialText, onText))
+    override fun dismissVoice() = voiceNavigation.dismiss()
 
-    override fun showInboxArchive() { navigation.navigate { listOf(Config.Board, Config.Inbox, Config.WeekArchive("", "Входящие", null)) } }
+    override fun showSearch() = searchNavigation.activate(SearchConfig)
+    override fun dismissSearch() = searchNavigation.dismiss()
 
-    /** Открывает исходную карточку «Моей недели» на доске её проекта. */
-    private fun openCard(projectId: String, cardId: String) {
-        showBoard()
-        val board = stack.value.items.first().instance as Child.Board
-        board.component.onIntent(BoardIntent.OpenProjectCard(projectId, cardId))
+    override fun editSearchCommand(text: String) {
+        dismissSearch()
+        openQuickAdd(activeProject()?.id, text)
     }
 
-    override fun showWeekArchive(projectId: String, projectName: String, weekStart: String?) {
+    override fun showQuickAdd() = openQuickAdd(activeProject()?.id, text = "")
+    override fun showGlobalQuickAdd() = openQuickAdd(projectId = null, text = "")
+    override fun dismissQuickAdd() = quickAddNavigation.dismiss()
+
+    override fun showBoard() = navigation.navigate { listOf(Config.Board) }
+
+    override fun showProjectList() = navigation.navigate { homeStack() }
+
+    override fun showProject(projectId: String) = when (layout) {
+        RootLayout.Desktop -> {
+            board.onIntent(BoardIntent.SelectProject(projectId))
+            showBoard()
+        }
+        // Проект выбирает сам экран проекта при создании — см. [child].
+        RootLayout.Mobile -> navigation.navigate { homeStack() + Config.ProjectBoard(projectId) }
+    }
+
+    override fun openCard(projectId: String, cardId: String) {
+        when (layout) {
+            RootLayout.Desktop -> showBoard()
+            // Экран проекта открывается поверх текущего раздела, чтобы «Назад» вернул туда, откуда пришли.
+            RootLayout.Mobile -> navigation.navigate { stack -> stack.filterNot { it is Config.ProjectBoard } + Config.ProjectBoard(projectId) }
+        }
+        board.onIntent(BoardIntent.OpenProjectCard(projectId, cardId))
+    }
+
+    override fun showMyWeek() = navigation.navigate { listOf(Config.Board, Config.MyWeek) }
+
+    override fun showInbox() = navigation.navigate { listOf(Config.Board, Config.Inbox) }
+
+    override fun showInboxArchive() = navigation.navigate { listOf(Config.Board, Config.Inbox, inboxArchive(weekStart = null)) }
+
+    override fun showArchive() = navigation.pushNew(Config.Archive())
+
+    override fun showSettings() = navigation.navigate { stack ->
+        if (stack.lastOrNull() == Config.ProjectList) homeStack() + Config.Settings else listOf(Config.Board, Config.Settings)
+    }
+
+    override fun showWeekArchive(projectId: String, projectName: String, weekStart: String?) =
         navigation.pushNew(Config.WeekArchive(projectId, projectName, weekStart))
+
+    override fun showActiveProjectWeekArchive(weekStart: String?) {
+        val project = activeProject() ?: return
+        showWeekArchive(project.id, project.name, weekStart)
     }
 
-    private fun openSearchResult(target: SearchTarget) {
-        when (target) {
-            is SearchTarget.Board -> {
-                val projectId = target.projectId.value
-                val cardId = target.cardId
-                if (stack.value.active.instance is Child.AndroidBoard || stack.value.active.instance is Child.Projects) {
-                    showAndroidProject(projectId)
-                    if (cardId != null) (stack.value.items.first().instance as Child.Board).component.onIntent(BoardIntent.OpenProjectCard(projectId, cardId.value))
-                } else if (cardId != null) {
-                    openCard(projectId, cardId.value)
-                } else {
-                    showBoard()
-                    val board = stack.value.active.instance as Child.Board
-                    board.component.onIntent(BoardIntent.SelectProject(projectId))
-                }
+    override fun closeWeekArchive() {
+        val archive = stack.value.active.configuration as? Config.WeekArchive
+        when {
+            archive?.projectId == INBOX_PROJECT_ID -> showInbox()
+            layout == RootLayout.Mobile -> showProjectList()
+            else -> showBoard()
+        }
+    }
+
+    private fun openQuickAdd(projectId: String?, text: String) {
+        quickAddNavigation.activate(QuickAddConfig(projectId))
+        if (text.isNotEmpty()) quickAdd.value.child?.instance?.onIntent(QuickAddIntent.EditText(text))
+    }
+
+    private fun openSearchResult(destination: SearchDestination) {
+        when (destination) {
+            is SearchDestination.Board -> {
+                val cardId = destination.cardId
+                if (cardId != null) openCard(destination.projectId, cardId) else showProject(destination.projectId)
             }
-            is SearchTarget.WeekArchive -> navigation.navigate {
-                listOf(Config.Board, Config.WeekArchive(
-                    target.projectId.value, target.projectName, target.weekStart.toString(), target.cardId.value,
-                ))
+            is SearchDestination.WeekArchive -> navigation.navigate {
+                listOf(Config.Board, Config.WeekArchive(destination.projectId, destination.projectName, destination.weekStart, destination.cardId))
             }
-            is SearchTarget.Inbox -> {
+            is SearchDestination.Inbox -> {
                 showInbox()
-                inbox.onIntent(InboxIntent.SelectCard(target.cardId.value))
+                inbox.onIntent(InboxIntent.SelectCard(destination.cardId))
             }
-            is SearchTarget.InboxArchive -> navigation.navigate {
-                listOf(Config.Board, Config.Inbox, Config.WeekArchive("", "Входящие", target.weekStart.toString(), target.cardId.value))
+            is SearchDestination.InboxArchive -> navigation.navigate {
+                listOf(Config.Board, Config.Inbox, inboxArchive(destination.weekStart, destination.cardId))
             }
-            is SearchTarget.ArchivedProjects -> navigation.navigate {
-                listOf(Config.Board, Config.Archive(target.projectId.value))
-            }
+            is SearchDestination.ArchivedProjects -> navigation.navigate { listOf(Config.Board, Config.Archive(destination.projectId)) }
         }
         dismissSearch()
     }
 
+    private fun activeProject(): ProjectItem? = (board.uiState.value as? BoardUiState.Content)?.projects?.firstOrNull { it.isSelected }
+
+    private fun homeStack(): List<Config> = when (layout) {
+        RootLayout.Desktop -> listOf(Config.Board)
+        RootLayout.Mobile -> listOf(Config.Board, Config.ProjectList)
+    }
+
+    private fun inboxArchive(weekStart: String?, cardId: String? = null) =
+        Config.WeekArchive(INBOX_PROJECT_ID, "Входящие", weekStart, cardId)
+
     private fun child(config: Config, componentContext: ComponentContext): Child =
         when (config) {
-            Config.Projects -> Child.Projects
-            is Config.AndroidBoard -> Child.AndroidBoard(config.projectId)
+            Config.ProjectList -> Child.ProjectList
+            is Config.ProjectBoard -> {
+                // Доска одна на все проекты: экран проекта выбирает свой проект, в том числе после восстановления.
+                board.onIntent(BoardIntent.SelectProject(config.projectId))
+                Child.ProjectBoard(config.projectId)
+            }
             Config.Settings -> Child.Settings(settingsFactory(componentContext))
-            Config.Board -> Child.Board(boardComponentFactory(componentContext))
+            Config.Board -> Child.Board(boardFactory(componentContext).also { boardComponent = it })
             is Config.Archive -> Child.Archive(archive, config.selectedProjectId)
             Config.MyWeek -> Child.MyWeek(myWeekFactory(componentContext, ::openCard))
             Config.Inbox -> Child.Inbox(inbox)
-            is Config.WeekArchive -> Child.WeekArchive(weekArchiveFactory.create(componentContext, config.projectId, config.projectName, config.weekStart, config.cardId))
+            is Config.WeekArchive -> Child.WeekArchive(
+                weekArchiveFactory.create(componentContext, config.projectId, config.projectName, config.weekStart, config.cardId),
+            )
         }
 
     private data object SearchConfig
@@ -209,13 +263,18 @@ class DefaultRootComponent(
 
     @Serializable
     private sealed interface Config {
-        @Serializable data object Projects : Config
-        @Serializable data class AndroidBoard(val projectId: String) : Config
+        @Serializable data object ProjectList : Config
+        @Serializable data class ProjectBoard(val projectId: String) : Config
         @Serializable data object Settings : Config
         @Serializable data object Board : Config
         @Serializable data class Archive(val selectedProjectId: String? = null) : Config
         @Serializable data object MyWeek : Config
         @Serializable data object Inbox : Config
         @Serializable data class WeekArchive(val projectId: String, val projectName: String, val weekStart: String?, val cardId: String? = null) : Config
+    }
+
+    private companion object {
+        /** Архив «Входящих» — архив недели без проекта. */
+        const val INBOX_PROJECT_ID = ""
     }
 }
