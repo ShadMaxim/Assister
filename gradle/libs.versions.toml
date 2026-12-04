@@ -23,6 +23,7 @@ android-targetSdk = "36"
 android-minSdk = "26"
 androidx-activity = "1.12.2"
 jna = "5.17.0"
+konsist = "0.18.1"
 
 [libraries]
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose" }
@@ -53,6 +54,7 @@ sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sql
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
+konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
 
 # Плагины Gradle для build-logic
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }

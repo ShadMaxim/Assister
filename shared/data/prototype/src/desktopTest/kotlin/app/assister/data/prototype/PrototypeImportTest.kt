@@ -1,8 +1,6 @@
-package app.assister.data.board.prototype
+package app.assister.data.prototype
 
-import app.assister.data.board.FixedClock
 import app.assister.data.board.RoomBoardRepository
-import app.assister.data.board.inMemoryDatabase
 import app.assister.domain.api.model.ColumnKind
 import app.assister.domain.api.model.ProjectId
 import app.assister.domain.api.model.ProjectColor

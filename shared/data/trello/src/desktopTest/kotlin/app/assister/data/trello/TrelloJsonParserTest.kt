@@ -1,7 +1,7 @@
-package app.assister.data.board
+package app.assister.data.trello
 
-import app.assister.data.board.trello.TrelloImportDiagnostic
-import app.assister.data.board.trello.TrelloJsonParser
+import app.assister.data.trello.TrelloImportDiagnostic
+import app.assister.data.trello.TrelloJsonParser
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test

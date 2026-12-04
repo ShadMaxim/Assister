@@ -97,7 +97,6 @@ internal class HelperProcess(val process: Process, private val cleanup: () -> Un
 }
 
 private fun launchBundledHelper(args: List<String>): HelperProcess {
-    check(System.getProperty("os.name").startsWith("Mac")) { "Распознавание речи доступно только на macOS" }
     val directory = Files.createTempDirectory("assister-speech-")
     val app = directory.resolve("AssisterSpeech.app")
     val files = listOf("Contents/Info.plist", "Contents/MacOS/speech-helper", "Contents/_CodeSignature/CodeResources")

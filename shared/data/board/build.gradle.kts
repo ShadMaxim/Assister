@@ -17,16 +17,12 @@ kotlin {
             implementation(projects.shared.core.platform.api)
             implementation(libs.kotlinx.serialization.json)
         }
-        named("desktopMain") {
-            dependencies {
-                // Только чтение базы первого прототипа для переноса данных.
-                implementation(libs.sqlite.jdbc)
-            }
-        }
         named("desktopTest") {
             dependencies {
                 implementation(libs.coroutines.test)
                 implementation(libs.kotlinx.serialization.json)
+                // Тесты миграций готовят базы старых версий напрямую через JDBC.
+                implementation(libs.sqlite.jdbc)
                 // Реальный расчёт и use case закрытия недели проверяются на базе Room.
                 implementation(projects.shared.domain.impl)
             }
@@ -35,9 +31,6 @@ kotlin {
 }
 
 tasks.withType<Test>().configureEach {
-    val trelloExamples = rootProject.layout.projectDirectory.dir("testdata/trello")
-    inputs.dir(trelloExamples)
-    systemProperty("assister.trelloExamples", trelloExamples.asFile.absolutePath)
     systemProperty("assister.schemaV8", rootProject.file("shared/core/database/schemas/app.assister.core.database.AssisterDatabase/8.json").absolutePath)
     systemProperty("assister.schemaV7", rootProject.file("shared/core/database/schemas/app.assister.core.database.AssisterDatabase/7.json").absolutePath)
     systemProperty("assister.schemaV6", rootProject.file("shared/core/database/schemas/app.assister.core.database.AssisterDatabase/6.json").absolutePath)

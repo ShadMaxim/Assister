@@ -1,4 +1,4 @@
-package app.assister.data.board.trello
+package app.assister.data.trello
 
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json

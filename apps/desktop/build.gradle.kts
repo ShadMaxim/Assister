@@ -31,6 +31,7 @@ kotlin {
                 implementation(projects.shared.domain.api)
                 implementation(projects.shared.domain.impl)
                 implementation(projects.shared.data.board)
+                implementation(projects.shared.data.prototype)
                 implementation(projects.shared.feature.root.api)
                 implementation(projects.shared.feature.root.impl)
                 implementation(projects.shared.feature.board.api)

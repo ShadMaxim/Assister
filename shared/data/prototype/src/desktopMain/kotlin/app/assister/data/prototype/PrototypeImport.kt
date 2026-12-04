@@ -1,4 +1,4 @@
-package app.assister.data.board.prototype
+package app.assister.data.prototype
 
 import app.assister.core.database.dao.BoardDao
 import app.assister.core.database.entity.CardEntity

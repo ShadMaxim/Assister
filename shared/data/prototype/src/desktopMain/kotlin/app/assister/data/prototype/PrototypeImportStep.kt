@@ -1,9 +1,8 @@
-package app.assister.data.board.startup
+package app.assister.data.prototype
 
 import app.assister.core.platform.AppDirectories
 import app.assister.core.startup.StartupOrder
 import app.assister.core.startup.StartupStep
-import app.assister.data.board.prototype.PrototypeImport
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import java.nio.file.Path

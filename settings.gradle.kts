@@ -25,6 +25,7 @@ include(":apps:android")
 
 include(":shared:core:coroutines")
 include(":shared:core:database")
+include(":shared:core:konsist")
 include(":shared:core:decompose")
 include(":shared:core:di")
 include(":shared:core:time")
@@ -44,6 +45,8 @@ include(":shared:domain:api")
 include(":shared:domain:impl")
 
 include(":shared:data:board")
+include(":shared:data:prototype")
+include(":shared:data:trello")
 
 include(":shared:feature:root:api")
 include(":shared:feature:root:impl")

@@ -30,6 +30,7 @@ build-logic/                    convention plugins (included build)
 apps/desktop/                   точка входа desktop: окно, трей и меню, граф Metro, жизненный цикл Decompose
 apps/android/                   точка входа Android: Application с графом Metro, Activity с корнем Decompose
 shared/core/coroutines/         AppDispatchers
+shared/core/konsist/            тесты архитектуры на Konsist по исходникам всего проекта
 shared/core/database/           Room: AssisterDatabase, сущности, DAO, AssisterMigrations, схемы в schemas/
 shared/core/decompose/          componentScope, Store → StateFlow UI-состояния, labels
 shared/core/di/                 общая StoreFactory MVIKotlin
@@ -43,7 +44,9 @@ shared/core/ui/                 тема AssisterTheme (AssisterFormFactor, shor
 shared/core/render/             Renderer: контракт экрана XxxUi в api фичи
 shared/domain/api/              модели, контракты репозиториев и use case
 shared/domain/impl/             use case и календарь недель
-shared/data/board/              BoardRepository на Room, ключи сортировки, перенос данных прототипа
+shared/data/board/              BoardRepository на Room, ключи сортировки (только общий код)
+shared/data/prototype/          перенос базы первого прототипа в Room (только desktop)
+shared/data/trello/             разбор JSON доски Trello
 shared/feature/root/{api,impl,ui-*}       корень навигации (ChildStack, RootLayout) и оболочка: боковая панель, нижняя навигация
 shared/feature/board/{api,impl,ui-*}      доска проекта и архив проектов
 shared/feature/week/{api,impl,ui-*}       «Моя неделя»
@@ -101,6 +104,6 @@ shared/feature/weekarchive/{api,impl,ui-*} архив закрытых неде�
 
 ## Проверка
 
-- `./gradlew desktopTest` — юнит-тесты, сверка токенов и рендер экранов без окна.
+- `./gradlew desktopTest` — юнит-тесты, тесты архитектуры (`shared/core/konsist`), сверка токенов и рендер экранов без окна. Новое правило архитектуры, которое не проверяет convention plugin, добавляй в `ArchitectureTest`.
 - Снимки рендера: `shared/core/ui/build/theme-preview/` и `shared/feature/<фича>/ui-*/build/screen-preview/`. Снимок экрана запущенного приложения может быть недоступен без разрешения на запись экрана, поэтому внешний вид проверяется по этим PNG.
 - На машине могут работать другие экземпляры приложения: свой процесс определяй по запущенной задаче Gradle, а не по имени класса.
