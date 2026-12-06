@@ -24,6 +24,7 @@ import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.week.api.MyWeekSummaryItem
 import app.assister.week.ui.preview.previewWeekSummary
+import kotlinx.collections.immutable.persistentListOf
 
 private object MyWeekSummaryDimens {
     val cardPanel = AssisterSizes.Desktop.cardPanel
@@ -97,4 +98,10 @@ private fun MyWeekSummary_OverviewPreview() {
     AssisterPreview {
         MyWeekSummary(previewWeekSummary.copy(forecast = null))
     }
+}
+
+@Composable
+@Preview(name = "Без проектов", widthDp = 355, heightDp = 450)
+private fun MyWeekSummary_NoProjectsPreview() {
+    AssisterPreview { MyWeekSummary(previewWeekSummary.copy(projects = persistentListOf(), forecast = null)) }
 }

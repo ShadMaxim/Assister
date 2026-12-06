@@ -65,3 +65,9 @@ private fun InboxColumnChoices_NoProjectPreview() {
         InboxColumnChoices(previewInboxTriage.copy(projectSelected = false, columns = persistentListOf()), {})
     }
 }
+
+@Composable
+@Preview(name = "Сохранение", widthDp = 355, heightDp = 170)
+private fun InboxColumnChoices_SavingPreview() {
+    AssisterPreview { InboxColumnChoices(previewInboxTriage.copy(saving = true), {}) }
+}

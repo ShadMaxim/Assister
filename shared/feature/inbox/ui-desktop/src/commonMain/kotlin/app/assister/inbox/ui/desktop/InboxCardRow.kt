@@ -101,3 +101,21 @@ private fun InboxCardRow_ErrorPreview() {
         InboxCardRow(previewInboxCard.copy(statusFailed = true), isSelected = false, canOpen = true, onOpen = {}, onCheckedChange = {})
     }
 }
+
+@Composable
+@Preview(name = "Обычная", widthDp = 620)
+private fun InboxCardRow_DefaultPreview() {
+    AssisterPreview { InboxCardRow(previewInboxCard, isSelected = false, canOpen = true, onOpen = {}, onCheckedChange = {}) }
+}
+
+@Composable
+@Preview(name = "Сохранение статуса", widthDp = 620)
+private fun InboxCardRow_SavingPreview() {
+    AssisterPreview { InboxCardRow(previewInboxCard.copy(statusSaving = true), isSelected = false, canOpen = true, onOpen = {}, onCheckedChange = {}) }
+}
+
+@Composable
+@Preview(name = "Нельзя открыть", widthDp = 620)
+private fun InboxCardRow_LockedPreview() {
+    AssisterPreview { InboxCardRow(previewInboxCard, isSelected = false, canOpen = false, onOpen = {}, onCheckedChange = {}) }
+}

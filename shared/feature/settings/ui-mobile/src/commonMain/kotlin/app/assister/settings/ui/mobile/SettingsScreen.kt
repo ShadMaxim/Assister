@@ -17,14 +17,15 @@ import app.assister.core.ui.preview.AssisterPreview
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
-import app.assister.settings.api.SettingsComponent
 import app.assister.settings.api.SettingsState
-
-@Composable
-fun SettingsContent(component: SettingsComponent, modifier: Modifier = Modifier) {
-    val state by component.uiState.collectAsState()
-    SettingsScreen(state, component::setZone, component::setHideCompleted, component::setSpeechContextEnabled, component::exportProfile, component::retry, modifier)
-}
+import app.assister.core.ui.preview.AssisterMobilePreview
+import app.assister.settings.ui.preview.previewSettingsLoading
+import app.assister.settings.ui.preview.previewSettings
+import app.assister.settings.ui.preview.previewSettingsPendingZone
+import app.assister.settings.ui.preview.previewSettingsBusy
+import app.assister.settings.ui.preview.previewSettingsSpeechUnavailable
+import app.assister.settings.ui.preview.previewSettingsExported
+import app.assister.settings.ui.preview.previewSettingsErrors
 
 @Composable
 internal fun SettingsScreen(state: SettingsState, onZone: (String) -> Unit, onFilter: (Boolean) -> Unit, onSpeechContext: (Boolean) -> Unit, onExport: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
@@ -47,9 +48,35 @@ internal fun SettingsScreen(state: SettingsState, onZone: (String) -> Unit, onFi
     }
 }
 
-@Composable private fun SettingsGroupTitle(text: String) { Text(text, style = AssisterTheme.typography.label, color = AssisterTheme.colors.textMuted, modifier = Modifier.padding(top = AssisterSpacing.s)) }
-@Composable private fun SettingRow(title: String, value: String, enabled: Boolean, onClick: () -> Unit) { Row(Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.listRow).clickable(enabled = enabled, role = Role.Button, onClick = onClick), horizontalArrangement = Arrangement.SpaceBetween) { Text(title, style = AssisterTheme.typography.bodyStrong, color = AssisterTheme.colors.textPrimary); Text(value, style = AssisterTheme.typography.meta, color = AssisterTheme.colors.textSecondary) } }
-@Composable private fun ToggleRow(title: String, checked: Boolean, detail: String, enabled: Boolean, onChange: (Boolean) -> Unit) { Column(Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) }.padding(vertical = AssisterSpacing.s)) { Text(title, style = AssisterTheme.typography.bodyStrong, color = AssisterTheme.colors.textPrimary); Text(if (checked) "Включено · $detail" else "Выключено · $detail", style = AssisterTheme.typography.caption, color = AssisterTheme.colors.textSecondary) } }
+@Composable
+private fun SettingsScreenPreview(state: SettingsState) {
+    AssisterMobilePreview { SettingsScreen(state, {}, {}, {}, {}, {}, Modifier.fillMaxSize()) }
+}
 
-@Preview(name = "Android settings", widthDp = 412, heightDp = 915)
-@Composable private fun SettingsPreview() { AssisterPreview(padding = 0.dp) { SettingsScreen(SettingsState(zone = "Europe/Minsk", boundary = "2026-12-07 00:00", speechStatus = "ru-RU · недоступно", speechDetail = "Можно вводить команды текстом.", zones = listOf("Europe/Minsk", "Europe/Moscow"), loading = false), {}, {}, {}, {}, {}, Modifier.fillMaxSize()) } }
+@Composable
+@Preview(name = "Загрузка", widthDp = 412, heightDp = 915)
+private fun SettingsScreen_LoadingPreview() = SettingsScreenPreview(previewSettingsLoading)
+
+@Composable
+@Preview(name = "Настройки", widthDp = 412, heightDp = 915)
+private fun SettingsScreen_ContentPreview() = SettingsScreenPreview(previewSettings)
+
+@Composable
+@Preview(name = "Запланирована смена пояса", widthDp = 412, heightDp = 915)
+private fun SettingsScreen_PendingZonePreview() = SettingsScreenPreview(previewSettingsPendingZone)
+
+@Composable
+@Preview(name = "Сохранение и выгрузка", widthDp = 412, heightDp = 915)
+private fun SettingsScreen_BusyPreview() = SettingsScreenPreview(previewSettingsBusy)
+
+@Composable
+@Preview(name = "Речь недоступна", widthDp = 412, heightDp = 915)
+private fun SettingsScreen_SpeechPreview() = SettingsScreenPreview(previewSettingsSpeechUnavailable)
+
+@Composable
+@Preview(name = "Профиль выгружен", widthDp = 412, heightDp = 915)
+private fun SettingsScreen_ExportedPreview() = SettingsScreenPreview(previewSettingsExported)
+
+@Composable
+@Preview(name = "Ошибки", widthDp = 412, heightDp = 915)
+private fun SettingsScreen_ErrorsPreview() = SettingsScreenPreview(previewSettingsErrors)

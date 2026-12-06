@@ -58,3 +58,9 @@ private fun InboxColumnChoice_DisabledPreview() {
         InboxColumnChoice(previewInboxColumn.copy(selected = false), enabled = false, modifier = Modifier, onClick = {})
     }
 }
+
+@Composable
+@Preview(name = "Невыбранная колонка", widthDp = 220)
+private fun InboxColumnChoice_UnselectedPreview() {
+    AssisterPreview { InboxColumnChoice(previewInboxColumn.copy(selected = false), enabled = true, modifier = Modifier, onClick = {}) }
+}

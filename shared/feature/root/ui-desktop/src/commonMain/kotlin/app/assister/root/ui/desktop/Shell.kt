@@ -133,3 +133,23 @@ private fun Shell_InboxPreview() {
         }
     }
 }
+
+@Composable
+@Preview(name = "Раздел Моя неделя", widthDp = 1100, heightDp = 700)
+private fun Shell_MyWeekPreview() {
+    AssisterPreview(padding = 0.dp) {
+        Shell(previewRootBoard, {}, Modifier.fillMaxSize(), myWeekSelected = true) {
+            AssisterStateMessage("Рабочая область", Modifier.fillMaxSize())
+        }
+    }
+}
+
+@Composable
+@Preview(name = "Раздел Архив", widthDp = 1100, heightDp = 700)
+private fun Shell_ArchivePreview() {
+    AssisterPreview(padding = 0.dp) {
+        Shell(previewRootBoard, {}, Modifier.fillMaxSize(), archiveSelected = true) {
+            AssisterStateMessage("Рабочая область", Modifier.fillMaxSize())
+        }
+    }
+}

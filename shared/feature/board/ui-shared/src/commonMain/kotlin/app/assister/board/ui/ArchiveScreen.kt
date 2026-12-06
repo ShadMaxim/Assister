@@ -140,3 +140,35 @@ private fun ArchiveScreen_SelectedPreview() {
         ArchiveScreen(previewArchive, {}, {}, Modifier.fillMaxSize(), selectedProjectId = previewArchivedProject.id)
     }
 }
+
+@Composable
+@Preview(name = "Восстановление", widthDp = 690, heightDp = 440)
+private fun ArchiveScreen_RestoringPreview() {
+    AssisterPreview(padding = 0.dp) {
+        ArchiveScreen(previewArchive.copy(restoringIds = setOf(previewArchivedProject.id)), {}, {}, Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+@Preview(name = "Подтверждение удаления", widthDp = 690, heightDp = 440)
+private fun ArchiveScreen_DeleteConfirmPreview() {
+    AssisterPreview(padding = 0.dp) {
+        ArchiveScreen(previewArchive.copy(deleteTarget = previewArchivedProject), {}, {}, Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+@Preview(name = "Удаление", widthDp = 690, heightDp = 440)
+private fun ArchiveScreen_DeletingPreview() {
+    AssisterPreview(padding = 0.dp) {
+        ArchiveScreen(previewArchive.copy(deleteTarget = previewArchivedProject, deleting = true), {}, {}, Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+@Preview(name = "Ошибка удаления", widthDp = 690, heightDp = 440)
+private fun ArchiveScreen_DeleteErrorPreview() {
+    AssisterPreview(padding = 0.dp) {
+        ArchiveScreen(previewArchive.copy(deleteTarget = previewArchivedProject, deleteError = true), {}, {}, Modifier.fillMaxSize())
+    }
+}

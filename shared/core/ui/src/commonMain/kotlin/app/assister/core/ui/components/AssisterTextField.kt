@@ -110,3 +110,13 @@ private fun AssisterTextField_ReadOnlyPreview() {
         AssisterTextField("Подготовить релиз", {}, "Название карточки", {}, Modifier.fillMaxWidth(), readOnly = true)
     }
 }
+
+@Composable
+@Preview(name = "Своё оформление", widthDp = 300)
+private fun AssisterTextField_DecorationPreview() {
+    AssisterPreview {
+        AssisterTextField("", {}, "Комментарий", {}, Modifier.fillMaxWidth(), decoration = { content ->
+            Box(Modifier.background(AssisterTheme.colors.bgBase, AssisterTheme.shapes.card).padding(AssisterTextFieldDimens.spacingM)) { content() }
+        })
+    }
+}

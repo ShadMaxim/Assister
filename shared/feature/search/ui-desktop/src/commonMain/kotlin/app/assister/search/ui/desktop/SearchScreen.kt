@@ -66,6 +66,7 @@ import app.assister.search.ui.preview.previewSearch
 import app.assister.search.ui.preview.previewSearchItem
 import kotlinx.collections.immutable.persistentListOf
 import app.assister.search.ui.preview.previewSearchDeadline
+import app.assister.board.api.UndoNoticeItem
 
 private object SearchScreenDimens {
     val searchWidth = AssisterSizes.Desktop.searchWidth
@@ -359,5 +360,31 @@ private fun SearchScreen_LoadingPreview() {
 private fun SearchScreen_ErrorPreview() {
     AssisterPreview(padding = 0.dp) {
         SearchScreen(SearchUiState(query = "релиз", failed = true), {}, {})
+    }
+}
+
+@Composable
+@Preview(name = "Пустой запрос", widthDp = 720, heightDp = 560)
+private fun SearchScreen_IdlePreview() {
+    AssisterPreview(padding = 0.dp) { SearchScreen(SearchUiState(), {}, {}) }
+}
+
+@Composable
+@Preview(name = "Текстовая команда", widthDp = 720, heightDp = 560)
+private fun SearchScreen_TextCommandPreview() {
+    AssisterPreview(padding = 0.dp) { SearchScreen(SearchUiState(query = "> добавить задачу", textCommand = "Добавить задачу"), {}, {}) }
+}
+
+@Composable
+@Preview(name = "Сохранение дедлайна", widthDp = 720, heightDp = 560)
+private fun SearchScreen_SavingPreview() {
+    AssisterPreview(padding = 0.dp) { SearchScreen(previewSearch.copy(deadlineEditor = previewSearchDeadline, saving = true), {}, {}) }
+}
+
+@Composable
+@Preview(name = "Ошибка команды и отмена", widthDp = 720, heightDp = 560)
+private fun SearchScreen_ActionErrorPreview() {
+    AssisterPreview(padding = 0.dp) {
+        SearchScreen(previewSearch.copy(actionError = "Не удалось выполнить команду.", undoNotice = UndoNoticeItem(1, "Перенесено «Подготовить релиз»", "Следующая неделя")), {}, {})
     }
 }

@@ -24,6 +24,7 @@ import com.arkivanov.decompose.value.MutableValue
 import com.arkivanov.decompose.value.Value
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
+import app.assister.board.api.WeekSummaryCardItem
 
 val previewRootProject = ProjectItem("android", "Android", true, isPinned = true)
 
@@ -91,3 +92,7 @@ open class PreviewRootComponent(
     override fun showActiveProjectWeekArchive(weekStart: String?) = Unit
     override fun closeWeekArchive() = Unit
 }
+
+val previewClosedWeekCarried = previewClosedWeek.copy(
+    mostCarried = persistentListOf(WeekSummaryCardItem("Перенести настройки в Room", "Android", 3), WeekSummaryCardItem("Починить кран", "Дом", 2)),
+)

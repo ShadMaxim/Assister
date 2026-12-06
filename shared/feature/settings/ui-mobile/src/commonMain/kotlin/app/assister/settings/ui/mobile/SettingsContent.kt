@@ -1,0 +1,12 @@
+package app.assister.settings.ui.mobile
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import app.assister.settings.api.SettingsComponent
+
+@Composable
+fun SettingsContent(component: SettingsComponent, modifier: Modifier = Modifier) {
+    val state by component.uiState.collectAsState()
+    SettingsScreen(state, component::setZone, component::setHideCompleted, component::setSpeechContextEnabled, component::exportProfile, component::retry, modifier)
+}

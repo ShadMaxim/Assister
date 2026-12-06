@@ -118,3 +118,9 @@ private fun LabelSection_ErrorPreview() {
         LabelSection(previewCardDetails.copy(labelsError = true), {}, {})
     }
 }
+
+@Composable
+@Preview(name = "Сохраняется", widthDp = 355)
+private fun LabelSection_BusyPreview() {
+    AssisterPreview { LabelSection(previewCardDetails.copy(labelsBusy = true), {}, {}) }
+}

@@ -27,6 +27,8 @@ import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.root.ui.preview.previewClosedWeek
+import app.assister.root.ui.preview.previewClosedWeekCarried
+import kotlinx.collections.immutable.persistentListOf
 
 private object WeekSummaryContentDimens {
     val projectDialogWidth = AssisterSizes.Desktop.projectDialogWidth
@@ -146,4 +148,22 @@ private fun WeekSummaryContent_FailurePreview() {
     AssisterPreview {
         WeekSummaryContent(previewClosedWeek.copy(dismissFailed = true), onOpenArchive = {}, onDismiss = {})
     }
+}
+
+@Composable
+@Preview(name = "Закрытие выполняется", widthDp = 580, heightDp = 450)
+private fun WeekSummaryContent_DismissingPreview() {
+    AssisterPreview { WeekSummaryContent(previewClosedWeek.copy(dismissing = true), onOpenArchive = {}, onDismiss = {}) }
+}
+
+@Composable
+@Preview(name = "Часто переносимые", widthDp = 580, heightDp = 520)
+private fun WeekSummaryContent_CarriedPreview() {
+    AssisterPreview { WeekSummaryContent(previewClosedWeekCarried, onOpenArchive = {}, onDismiss = {}) }
+}
+
+@Composable
+@Preview(name = "Пустая неделя без архива", widthDp = 580, heightDp = 450)
+private fun WeekSummaryContent_EmptyPreview() {
+    AssisterPreview { WeekSummaryContent(previewClosedWeek.copy(archived = 0, carried = 0, raised = 0, projects = persistentListOf()), onOpenArchive = null, onDismiss = {}) }
 }

@@ -71,3 +71,9 @@ private fun MyWeekGroup_ExpandedPreview() {
         )
     }
 }
+
+@Composable
+@Preview(name = "Без выполненных", widthDp = 640)
+private fun MyWeekGroup_NoDonePreview() {
+    AssisterPreview { MyWeekGroup(previewWeekGroup.copy(hiddenDone = 0), null, {}) }
+}

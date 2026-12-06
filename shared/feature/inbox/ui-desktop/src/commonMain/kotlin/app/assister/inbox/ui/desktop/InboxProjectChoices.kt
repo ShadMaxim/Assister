@@ -59,3 +59,9 @@ private fun InboxProjectChoices_EmptyPreview() {
         InboxProjectChoices(previewInboxTriage.copy(projects = persistentListOf(), projectSelected = false), {})
     }
 }
+
+@Composable
+@Preview(name = "Сохранение", widthDp = 355, heightDp = 170)
+private fun InboxProjectChoices_SavingPreview() {
+    AssisterPreview { InboxProjectChoices(previewInboxTriage.copy(saving = true), {}) }
+}

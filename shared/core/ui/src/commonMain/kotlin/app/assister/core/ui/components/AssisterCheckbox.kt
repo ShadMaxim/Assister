@@ -102,3 +102,11 @@ private fun AssisterCheckbox_AndroidPreview() {
         AssisterCheckbox(checked = true, onCheckedChange = {}, size = AssisterSizes.Android.checkbox)
     }
 }
+
+@Composable
+@Preview(name = "Отмеченный недоступный")
+private fun AssisterCheckbox_CheckedDisabledPreview() {
+    AssisterPreview {
+        AssisterCheckbox(checked = true, onCheckedChange = {}, enabled = false)
+    }
+}

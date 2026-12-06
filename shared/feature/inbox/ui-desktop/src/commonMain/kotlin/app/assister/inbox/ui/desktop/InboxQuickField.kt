@@ -98,3 +98,9 @@ private fun InboxQuickField_ErrorPreview() {
         InboxQuickField(previewInbox.copy(draft = "Проверить сборку", addFailed = true), {}, Modifier.fillMaxWidth())
     }
 }
+
+@Composable
+@Preview(name = "Добавление", widthDp = 575)
+private fun InboxQuickField_AddingPreview() {
+    AssisterPreview { InboxQuickField(previewInbox.copy(draft = "Проверить сборку", adding = true), {}, Modifier.fillMaxWidth()) }
+}

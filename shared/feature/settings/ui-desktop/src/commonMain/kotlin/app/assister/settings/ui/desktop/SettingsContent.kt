@@ -21,6 +21,18 @@ import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.settings.api.SettingsComponent
+import app.assister.settings.api.SettingsState
+import androidx.compose.ui.tooling.preview.Preview
+import app.assister.core.ui.preview.AssisterPreview
+import androidx.compose.ui.unit.dp
+import app.assister.settings.ui.preview.previewSettingsLoading
+import app.assister.settings.ui.preview.previewSettings
+import app.assister.settings.ui.preview.previewSettingsPendingZone
+import app.assister.settings.ui.preview.previewSettingsBusy
+import app.assister.settings.ui.preview.previewSettingsSpeechUnavailable
+import app.assister.settings.ui.preview.previewSettingsExported
+import app.assister.settings.ui.preview.previewSettingsErrors
+import app.assister.settings.ui.preview.previewSettingsComponent
 
 @Composable
 fun SettingsContent(component: SettingsComponent) {
@@ -134,9 +146,34 @@ fun SettingsContent(component: SettingsComponent) {
 }
 
 @Composable
-private fun AppToggleRow(title: String, checked: Boolean, detail: String, onChange: (Boolean) -> Unit, colors: app.assister.core.ui.theme.AssisterColors, type: app.assister.core.ui.theme.AssisterTypography) {
-    Row(Modifier.fillMaxWidth().padding(AssisterSpacing.xl), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) { Text(title, style = type.bodyStrong, color = colors.textPrimary); Text(detail, style = type.caption, color = colors.textMuted) }
-        Box(Modifier.width(AssisterSizes.Desktop.projectSwitchWidth).height(AssisterSizes.Desktop.projectSwitchHeight).semantics { contentDescription = title }.toggleable(checked, role = Role.Switch, onValueChange = onChange).background(if (checked) colors.accent else colors.controlOff, CircleShape).padding(AssisterSizes.Stroke.progress)) { Box(Modifier.size(AssisterSizes.Desktop.projectSwitchThumb).align(if (checked) Alignment.CenterEnd else Alignment.CenterStart).background(colors.textSecondary, CircleShape)) }
-    }
+private fun SettingsContentPreview(state: SettingsState) {
+    AssisterPreview(padding = 0.dp) { SettingsContent(previewSettingsComponent(state)) }
 }
+
+@Composable
+@Preview(name = "Загрузка", widthDp = 1100, heightDp = 760)
+private fun SettingsContent_LoadingPreview() = SettingsContentPreview(previewSettingsLoading)
+
+@Composable
+@Preview(name = "Настройки", widthDp = 1100, heightDp = 760)
+private fun SettingsContent_ContentPreview() = SettingsContentPreview(previewSettings)
+
+@Composable
+@Preview(name = "Запланирована смена пояса", widthDp = 1100, heightDp = 760)
+private fun SettingsContent_PendingZonePreview() = SettingsContentPreview(previewSettingsPendingZone)
+
+@Composable
+@Preview(name = "Сохранение и выгрузка", widthDp = 1100, heightDp = 760)
+private fun SettingsContent_BusyPreview() = SettingsContentPreview(previewSettingsBusy)
+
+@Composable
+@Preview(name = "Речь недоступна", widthDp = 1100, heightDp = 760)
+private fun SettingsContent_SpeechPreview() = SettingsContentPreview(previewSettingsSpeechUnavailable)
+
+@Composable
+@Preview(name = "Профиль выгружен", widthDp = 1100, heightDp = 760)
+private fun SettingsContent_ExportedPreview() = SettingsContentPreview(previewSettingsExported)
+
+@Composable
+@Preview(name = "Ошибки", widthDp = 1100, heightDp = 760)
+private fun SettingsContent_ErrorsPreview() = SettingsContentPreview(previewSettingsErrors)

@@ -1,6 +1,5 @@
 package app.assister.quickadd.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,11 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
@@ -45,32 +39,19 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextOverflow
-import app.assister.core.ui.theme.AssisterSizes
-import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.quickadd.api.QuickAddChipKind
 import app.assister.quickadd.api.QuickAddIntent
 import app.assister.quickadd.api.QuickAddUiState
-
-private object QuickAddScreenDimens {
-    val width = AssisterSizes.Desktop.quickAddWidth
-    val height = AssisterSizes.Desktop.quickAddHeight
-    val footer = AssisterSizes.Desktop.quickAddFooter
-    val badge = AssisterSizes.Desktop.quickAddBadge
-    val mic = AssisterSizes.Desktop.quickAddMic
-    val button = AssisterSizes.Desktop.quickAddButton
-    val indent = AssisterSizes.Desktop.quickAddIndent
-    val hairline = AssisterSizes.Stroke.hairline
-    val progressStroke = AssisterSizes.Stroke.progress
-    val spacingS = AssisterSpacing.s
-    val spacingL = AssisterSpacing.l
-    val spacingXl = AssisterSpacing.xl
-    val spacingXs = AssisterSpacing.xs
-    val spacingToast = AssisterSpacing.toast
-    val spacingXxl = AssisterSpacing.xxl
-    val micIcon = AssisterSizes.Desktop.checkbox
-}
+import androidx.compose.ui.tooling.preview.Preview
+import app.assister.core.ui.preview.AssisterPreview
+import app.assister.quickadd.api.QuickAddResult
+import app.assister.quickadd.ui.preview.previewQuickAdd
+import app.assister.quickadd.ui.preview.previewQuickAddCandidates
+import app.assister.quickadd.ui.preview.previewQuickAddChips
+import app.assister.quickadd.ui.preview.previewQuickAddEmpty
+import app.assister.quickadd.ui.preview.previewQuickAddResult
+import kotlinx.collections.immutable.toPersistentList
 
 /** Быстро добавить по D-QuickAdd. Диктовка недоступна, пока не подключена речь (V01). */
 @Composable
@@ -154,61 +135,42 @@ fun QuickAddScreen(state: QuickAddUiState, onIntent: (QuickAddIntent) -> Unit, m
 }
 
 @Composable
-fun QuickAddNote(state: QuickAddUiState, onIntent: (QuickAddIntent) -> Unit) {
-    val colors = AssisterTheme.colors
-    val typography = AssisterTheme.typography
-    val result = state.result
-    when {
-        result != null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QuickAddScreenDimens.spacingL)) {
-            Column(Modifier.weight(1f)) {
-                Text(result.message, style = typography.bodyStrong, color = colors.accentText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                result.destination?.let { Text(it, style = typography.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            }
-            val undoId = result.undoId
-            if (undoId != null && !result.undone) {
-                Text(
-                    "Отменить", Modifier.clickable(enabled = !result.busy, role = Role.Button) { onIntent(QuickAddIntent.Undo(undoId)) }
-                        .padding(QuickAddScreenDimens.spacingS),
-                    style = typography.bodyStrong, color = if (result.busy) colors.textMuted else colors.textPrimary,
-                )
-            }
-        }
-        state.candidates.isNotEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(QuickAddScreenDimens.spacingXs)) {
-            Text("Какую карточку отметить выполненной?", style = typography.caption, color = colors.textSecondary)
-            state.candidates.forEach { card ->
-                Column(
-                    Modifier.fillMaxWidth().clickable(enabled = !state.submitting, role = Role.Button) { onIntent(QuickAddIntent.ConfirmCompletion(card.id)) }
-                        .padding(vertical = QuickAddScreenDimens.spacingXs),
-                ) {
-                    Text(card.title, style = typography.body, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(card.place, style = typography.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            state.message?.takeIf { state.isError }?.let { Text(it, style = typography.caption, color = colors.danger) }
-        }
-        state.message != null -> Text(
-            state.message!!, style = typography.caption,
-            color = if (state.isError) colors.danger else colors.textSecondary,
-        )
-    }
+private fun QuickAddScreenPreview(state: QuickAddUiState) {
+    AssisterPreview { QuickAddScreen(state, {}) }
 }
 
 @Composable
-private fun MicButton() {
-    val colors = AssisterTheme.colors
-    val iconColor = colors.textMuted
-    Box(
-        Modifier.size(QuickAddScreenDimens.mic).border(QuickAddScreenDimens.hairline, colors.borderStrong, AssisterTheme.shapes.control)
-            .semantics { contentDescription = "Надиктовать — скоро" },
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.size(QuickAddScreenDimens.micIcon)) {
-            val stroke = QuickAddScreenDimens.progressStroke.toPx()
-            drawRoundRect(iconColor, Offset(size.width * .35f, size.height * .1f), Size(size.width * .3f, size.height * .5f),
-                CornerRadius(size.width * .15f), style = Stroke(stroke))
-            drawArc(iconColor, 0f, 180f, false, Offset(size.width * .16f, size.height * .31f), Size(size.width * .68f, size.height * .5f),
-                style = Stroke(stroke, cap = StrokeCap.Round))
-            drawLine(iconColor, Offset(size.width * .5f, size.height * .81f), Offset(size.width * .5f, size.height * .98f), stroke, StrokeCap.Round)
-        }
-    }
-}
+@Preview(name = "Пусто", widthDp = 720, heightDp = 360)
+private fun QuickAddScreen_EmptyPreview() = QuickAddScreenPreview(previewQuickAddEmpty)
+
+@Composable
+@Preview(name = "Введён текст", widthDp = 720, heightDp = 360)
+private fun QuickAddScreen_TypedPreview() = QuickAddScreenPreview(previewQuickAdd)
+
+@Composable
+@Preview(name = "Выбор проекта", widthDp = 720, heightDp = 360)
+private fun QuickAddScreen_ProjectPreview() = QuickAddScreenPreview(previewQuickAdd.copy(chips = previewQuickAddChips.mapIndexed { i, c -> c.copy(expanded = i == 0) }.toPersistentList()))
+
+@Composable
+@Preview(name = "Ввод дедлайна", widthDp = 720, heightDp = 360)
+private fun QuickAddScreen_DeadlinePreview() = QuickAddScreenPreview(previewQuickAdd.copy(chips = previewQuickAddChips.mapIndexed { i, c -> c.copy(expanded = i == 2) }.toPersistentList()))
+
+@Composable
+@Preview(name = "Ошибка разбора", widthDp = 720, heightDp = 360)
+private fun QuickAddScreen_ErrorPreview() = QuickAddScreenPreview(previewQuickAdd.copy(message = "Не понял дату «до пятн». Укажите, например, «до 04.12».", isError = true))
+
+@Composable
+@Preview(name = "Выбор карточки", widthDp = 720, heightDp = 360)
+private fun QuickAddScreen_CandidatesPreview() = QuickAddScreenPreview(previewQuickAddCandidates)
+
+@Composable
+@Preview(name = "Сохранение", widthDp = 720, heightDp = 360)
+private fun QuickAddScreen_SubmittingPreview() = QuickAddScreenPreview(previewQuickAdd.copy(submitting = true))
+
+@Composable
+@Preview(name = "Добавлено", widthDp = 720, heightDp = 360)
+private fun QuickAddScreen_ResultPreview() = QuickAddScreenPreview(previewQuickAdd.copy(result = previewQuickAddResult))
+
+@Composable
+@Preview(name = "Отменено", widthDp = 720, heightDp = 360)
+private fun QuickAddScreen_UndonePreview() = QuickAddScreenPreview(previewQuickAdd.copy(result = QuickAddResult("Добавление отменено", null, 1, undone = true)))

@@ -35,6 +35,7 @@ import app.assister.board.api.BoardIntent
 import app.assister.board.api.ColumnItem
 import app.assister.board.ui.preview.previewBoard
 import app.assister.board.ui.preview.previewBoardColumn
+import app.assister.board.ui.preview.previewBoardCard
 import app.assister.board.ui.preview.previewCustomColumn
 import app.assister.core.ui.preview.AssisterPreview
 import app.assister.core.ui.theme.AssisterSizes
@@ -128,3 +129,63 @@ private fun BoardColumn_EmptyCustomPreview() {
         )
     }
 }
+
+@Composable
+private fun BoardColumnStatePreview(
+    column: ColumnItem = previewBoardColumn, renaming: Boolean = false, renameFailed: Boolean = false, deleting: Boolean = false,
+    deleteFailed: Boolean = false, moving: Boolean = false, moveFailed: Boolean = false, isDragTarget: Boolean = false,
+    movingCards: Set<String> = emptySet(), cardMoveFailures: Set<String> = emptySet(), selectedCardId: String? = null, addRequest: Int = 0,
+) {
+    AssisterPreview {
+        val focus = remember { FocusRequester() }
+        BoardColumn(
+            column = column, columns = previewBoard.columns, onIntent = {}, renaming = renaming, renameFailed = renameFailed,
+            deleting = deleting, deleteFailed = deleteFailed, moving = moving, moveFailed = moveFailed, canMoveLeft = true,
+            canMoveRight = true, isDragTarget = isDragTarget, onMove = {}, onDragStart = {}, onDragUpdate = {}, onDragEnd = {},
+            onDragCancel = {}, cardDrag = null, movingCards = movingCards, cardMoveFailures = cardMoveFailures,
+            selectedCardId = selectedCardId, addRequest = addRequest, boardFocus = focus, onColumnBounds = {}, onColumnDispose = {},
+            onScrollState = {}, onCardBounds = { _, _ -> }, onCardDispose = {}, onCardDragStart = { _, _ -> },
+            onCardDragUpdate = { _, _ -> }, onCardDragEnd = {}, onCardDragCancel = {},
+        )
+    }
+}
+
+@Composable
+@Preview(name = "Выбранная карточка", widthDp = 300, heightDp = 450)
+private fun BoardColumn_SelectedCardPreview() = BoardColumnStatePreview(selectedCardId = previewBoardCard.id)
+
+@Composable
+@Preview(name = "Добавление карточки", widthDp = 300, heightDp = 450)
+private fun BoardColumn_AddCardPreview() = BoardColumnStatePreview(addRequest = 1)
+
+@Composable
+@Preview(name = "Цель перетаскивания", widthDp = 300, heightDp = 450)
+private fun BoardColumn_DragTargetPreview() = BoardColumnStatePreview(isDragTarget = true)
+
+@Composable
+@Preview(name = "Перенос карточек", widthDp = 300, heightDp = 450)
+private fun BoardColumn_MovingCardsPreview() = BoardColumnStatePreview(movingCards = setOf(previewBoardCard.id), cardMoveFailures = setOf("tests"))
+
+@Composable
+@Preview(name = "Переименование", widthDp = 300, heightDp = 450)
+private fun BoardColumn_RenamingPreview() = BoardColumnStatePreview(previewCustomColumn, renaming = true)
+
+@Composable
+@Preview(name = "Ошибка переименования", widthDp = 300, heightDp = 450)
+private fun BoardColumn_RenameFailedPreview() = BoardColumnStatePreview(previewCustomColumn, renameFailed = true)
+
+@Composable
+@Preview(name = "Удаление", widthDp = 300, heightDp = 450)
+private fun BoardColumn_DeletingPreview() = BoardColumnStatePreview(previewCustomColumn, deleting = true)
+
+@Composable
+@Preview(name = "Ошибка удаления", widthDp = 300, heightDp = 450)
+private fun BoardColumn_DeleteFailedPreview() = BoardColumnStatePreview(previewCustomColumn, deleteFailed = true)
+
+@Composable
+@Preview(name = "Перемещение колонки", widthDp = 300, heightDp = 450)
+private fun BoardColumn_MovingPreview() = BoardColumnStatePreview(previewCustomColumn, moving = true)
+
+@Composable
+@Preview(name = "Ошибка перемещения колонки", widthDp = 300, heightDp = 450)
+private fun BoardColumn_MoveFailedPreview() = BoardColumnStatePreview(previewCustomColumn, moveFailed = true)

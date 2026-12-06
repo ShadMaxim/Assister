@@ -192,3 +192,41 @@ private fun ColumnHeader_FailedPreview() {
         )
     }
 }
+
+@Composable
+private fun ColumnHeaderStatePreview(
+    column: ColumnItem = previewCustomColumn, deleting: Boolean = false, deleteFailed: Boolean = false,
+    moving: Boolean = false, moveFailed: Boolean = false, renaming: Boolean = false,
+) {
+    AssisterPreview {
+        ColumnHeader(
+            column = column, onIntent = {}, renaming = renaming, renameFailed = false, deleting = deleting,
+            deleteFailed = deleteFailed, moving = moving, moveFailed = moveFailed, canMoveLeft = true, canMoveRight = true,
+            onMove = {}, onDragStart = {}, onDragUpdate = {}, onDragEnd = {}, onDragCancel = {},
+        )
+    }
+}
+
+@Composable
+@Preview(name = "Пользовательская колонка", widthDp = 300, heightDp = 180)
+private fun ColumnHeader_CustomPreview() = ColumnHeaderStatePreview()
+
+@Composable
+@Preview(name = "Сохранение имени", widthDp = 300, heightDp = 180)
+private fun ColumnHeader_RenamingPreview() = ColumnHeaderStatePreview(renaming = true)
+
+@Composable
+@Preview(name = "Удаление", widthDp = 300, heightDp = 180)
+private fun ColumnHeader_DeletingPreview() = ColumnHeaderStatePreview(deleting = true)
+
+@Composable
+@Preview(name = "Ошибка удаления", widthDp = 300, heightDp = 180)
+private fun ColumnHeader_DeleteFailedPreview() = ColumnHeaderStatePreview(deleteFailed = true)
+
+@Composable
+@Preview(name = "Перемещение", widthDp = 300, heightDp = 180)
+private fun ColumnHeader_MovingPreview() = ColumnHeaderStatePreview(moving = true)
+
+@Composable
+@Preview(name = "Ошибка перемещения", widthDp = 300, heightDp = 180)
+private fun ColumnHeader_MoveFailedPreview() = ColumnHeaderStatePreview(moveFailed = true)

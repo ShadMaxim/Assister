@@ -77,3 +77,15 @@ private fun SearchResults_MixedPreview() {
         )
     }
 }
+
+@Composable
+@Preview(name = "Нет результатов", widthDp = 700, heightDp = 200)
+private fun SearchResults_EmptyPreview() {
+    AssisterPreview { SearchResults(previewSearch.copy(items = persistentListOf(), selectedId = null), {}, Modifier.fillMaxWidth()) }
+}
+
+@Composable
+@Preview(name = "Команды заблокированы", widthDp = 700, heightDp = 200)
+private fun SearchResults_SavingPreview() {
+    AssisterPreview { SearchResults(previewSearch.copy(saving = true), {}, Modifier.fillMaxWidth()) }
+}

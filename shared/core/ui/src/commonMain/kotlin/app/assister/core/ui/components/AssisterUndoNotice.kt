@@ -144,3 +144,19 @@ private fun AssisterUndoNotice_ErrorPreview() {
         AssisterUndoNotice("Выполнено «Прогнать тесты»", {}, error = "Не удалось отменить действие.")
     }
 }
+
+@Composable
+@Preview(name = "Без места назначения", widthDp = 450)
+private fun AssisterUndoNotice_PlainPreview() {
+    AssisterPreview {
+        AssisterUndoNotice("Удалено «Прогнать тесты»", {})
+    }
+}
+
+@Composable
+@Preview(name = "Длинный текст", widthDp = 620)
+private fun AssisterUndoNotice_LongPreview() {
+    AssisterPreview {
+        AssisterUndoNotice("Перемещено «Подготовить релиз Compose Multiplatform для macOS и Windows с подписью»", {}, destination = "Android · Следующая неделя")
+    }
+}

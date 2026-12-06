@@ -86,3 +86,9 @@ private fun SearchCommandRow_SavingPreview() {
         SearchCommandRow(previewSearch.commands[1], focused = false, saving = true, modifier = Modifier, onClick = {})
     }
 }
+
+@Composable
+@Preview(name = "Обычная команда", widthDp = 680)
+private fun SearchCommandRow_DefaultPreview() {
+    AssisterPreview { SearchCommandRow(previewSearch.commands[2], focused = false, saving = false, modifier = Modifier, onClick = {}) }
+}

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
@@ -22,4 +23,14 @@ fun AssisterPreview(
             content()
         }
     }
+}
+
+/** Превью для телефона: тема [AssisterFormFactor.Mobile], без отступа по умолчанию. */
+@Composable
+fun AssisterMobilePreview(
+    modifier: Modifier = Modifier,
+    padding: Dp = 0.dp,
+    content: @Composable () -> Unit,
+) {
+    AssisterPreview(modifier, padding, AssisterFormFactor.Mobile, content)
 }

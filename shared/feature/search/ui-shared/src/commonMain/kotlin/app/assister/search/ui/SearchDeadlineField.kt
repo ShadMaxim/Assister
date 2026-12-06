@@ -83,3 +83,15 @@ private fun SearchDeadlineField_InvalidPreview() {
         SearchDeadlineField(previewSearchDeadline.copy(draft = "31.02.2026", invalid = true), saving = false, onIntent = {})
     }
 }
+
+@Composable
+@Preview(name = "Без дедлайна", widthDp = 680)
+private fun SearchDeadlineField_NoDeadlinePreview() {
+    AssisterPreview { SearchDeadlineField(previewSearchDeadline.copy(draft = "", hasDeadline = false), saving = false, onIntent = {}) }
+}
+
+@Composable
+@Preview(name = "Сохранение", widthDp = 680)
+private fun SearchDeadlineField_SavingPreview() {
+    AssisterPreview { SearchDeadlineField(previewSearchDeadline, saving = true, onIntent = {}) }
+}

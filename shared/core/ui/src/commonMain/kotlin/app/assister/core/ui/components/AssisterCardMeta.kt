@@ -138,3 +138,19 @@ private fun AssisterCardMeta_DonePreview() {
         )
     }
 }
+
+@Composable
+@Preview(name = "Только срок", widthDp = 285)
+private fun AssisterCardMeta_DeadlineOnlyPreview() {
+    AssisterPreview {
+        AssisterCardMeta(cardMetaParts("04.12", isOverdue = false, isDone = false, checklistDone = 0, checklistTotal = 0, commentCount = 0, carryCount = 0))
+    }
+}
+
+@Composable
+@Preview(name = "Без срока: комментарии и перенос", widthDp = 285)
+private fun AssisterCardMeta_NoDeadlinePreview() {
+    AssisterPreview {
+        AssisterCardMeta(cardMetaParts(null, isOverdue = false, isDone = false, checklistDone = 0, checklistTotal = 0, commentCount = 3, carryCount = 1))
+    }
+}

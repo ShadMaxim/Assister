@@ -1,7 +1,5 @@
 package app.assister.search.ui.mobile
 
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.backhandler.BackHandler
 import app.assister.search.ui.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,25 +25,19 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import app.assister.core.ui.components.AssisterUndoNotice
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.search.api.*
 import kotlinx.coroutines.launch
-
-@Composable
-@OptIn(ExperimentalComposeUiApi::class)
-fun SearchContent(component: SearchComponent, modifier: Modifier = Modifier) {
-    val state by component.uiState.collectAsState()
-    // Системное «назад» работает как Esc: закрывает редактор дедлайна, затем поиск.
-    BackHandler { component.onIntent(SearchIntent.Dismiss) }
-    SearchScreen(state, component::onIntent, { component.onIntent(SearchIntent.Dismiss) }, modifier)
-}
+import androidx.compose.ui.tooling.preview.Preview
+import app.assister.board.api.UndoNoticeItem
+import app.assister.core.ui.preview.AssisterMobilePreview
+import app.assister.search.ui.preview.previewSearch
+import app.assister.search.ui.preview.previewSearchDeadline
+import kotlinx.collections.immutable.persistentListOf
 
 @Composable
 internal fun SearchScreen(state: SearchUiState, onIntent: (SearchIntent) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
@@ -128,26 +120,50 @@ internal fun SearchScreen(state: SearchUiState, onIntent: (SearchIntent) -> Unit
 }
 
 @Composable
-private fun SearchResult(item: SearchItem, selected: Boolean, enabled: Boolean, onIntent: (SearchIntent) -> Unit) {
-    val colors = AssisterTheme.colors
-    val title = buildAnnotatedString {
-        append(item.title)
-        val style = SpanStyle(background = colors.accentHighlight, color = colors.accentText)
-        item.titleMatches.forEach { range -> addStyle(style, range.first, range.last + 1) }
-    }
-    Row(Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.micButton)
-        .background(if (selected) colors.surfaceSelected else colors.bgBase), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).heightIn(min = AssisterSizes.Android.micButton).clickable(enabled = enabled, role = Role.Button) { onIntent(SearchIntent.OpenItem(item.id)) }
-            .padding(start = AssisterSpacing.xl, end = AssisterSpacing.s), horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.l), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(AssisterSizes.Desktop.projectDot).background(item.projectColor?.let { colors.projects.all[it.ordinal] } ?: colors.textMuted, AssisterTheme.shapes.tag))
-            Column(Modifier.weight(1f).padding(vertical = AssisterSpacing.s)) {
-                Text(title, style = AssisterTheme.typography.body, color = if (item.isDone) colors.textDone else colors.textPrimary, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                Text(item.metadata, style = AssisterTheme.typography.meta, color = colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        Box(Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Команды для ${item.title}" }
-            .clickable(enabled = enabled, role = Role.Button) { onIntent(SearchIntent.SelectItem(item.id)) }, contentAlignment = Alignment.Center) {
-            Text("⋮", style = AssisterTheme.typography.bodyStrong, color = colors.textSecondary)
-        }
-    }
+private fun SearchScreenPreview(state: SearchUiState) {
+    AssisterMobilePreview { SearchScreen(state, {}, {}, Modifier.fillMaxSize()) }
 }
+
+@Composable
+@Preview(name = "Пустой запрос", widthDp = 412, heightDp = 915)
+private fun SearchScreen_IdlePreview() = SearchScreenPreview(SearchUiState())
+
+@Composable
+@Preview(name = "Результаты и команды", widthDp = 412, heightDp = 915)
+private fun SearchScreen_ResultsPreview() = SearchScreenPreview(previewSearch)
+
+@Composable
+@Preview(name = "С архивом", widthDp = 412, heightDp = 915)
+private fun SearchScreen_ArchivePreview() = SearchScreenPreview(previewSearch.copy(includeArchive = true, selectedId = null, archiveHint = null))
+
+@Composable
+@Preview(name = "Поиск…", widthDp = 412, heightDp = 915)
+private fun SearchScreen_LoadingPreview() = SearchScreenPreview(SearchUiState(query = "релиз", loading = true))
+
+@Composable
+@Preview(name = "Ошибка поиска", widthDp = 412, heightDp = 915)
+private fun SearchScreen_FailedPreview() = SearchScreenPreview(SearchUiState(query = "релиз", failed = true))
+
+@Composable
+@Preview(name = "Ничего не найдено", widthDp = 412, heightDp = 915)
+private fun SearchScreen_EmptyPreview() = SearchScreenPreview(SearchUiState(query = "квартира"))
+
+@Composable
+@Preview(name = "Совпадения только в архиве", widthDp = 412, heightDp = 915)
+private fun SearchScreen_ArchiveOnlyPreview() = SearchScreenPreview(previewSearch.copy(items = persistentListOf(), selectedId = null))
+
+@Composable
+@Preview(name = "Текстовая команда", widthDp = 412, heightDp = 915)
+private fun SearchScreen_TextCommandPreview() = SearchScreenPreview(SearchUiState(query = "> добавить задачу", textCommand = "Добавить задачу"))
+
+@Composable
+@Preview(name = "Дедлайн", widthDp = 412, heightDp = 915)
+private fun SearchScreen_DeadlinePreview() = SearchScreenPreview(previewSearch.copy(deadlineEditor = previewSearchDeadline))
+
+@Composable
+@Preview(name = "Сохранение дедлайна", widthDp = 412, heightDp = 915)
+private fun SearchScreen_SavingPreview() = SearchScreenPreview(previewSearch.copy(deadlineEditor = previewSearchDeadline, saving = true))
+
+@Composable
+@Preview(name = "Ошибка команды и отмена", widthDp = 412, heightDp = 915)
+private fun SearchScreen_ErrorPreview() = SearchScreenPreview(previewSearch.copy(actionError = "Не удалось выполнить команду. Попробуйте ещё раз.", undoNotice = UndoNoticeItem(1, "Карточка перенесена", "Следующая неделя")))

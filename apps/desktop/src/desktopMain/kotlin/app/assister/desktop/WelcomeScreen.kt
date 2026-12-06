@@ -1,7 +1,6 @@
 package app.assister.desktop
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
@@ -13,6 +12,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.assister.core.ui.theme.*
 import kotlinx.datetime.TimeZone
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import app.assister.core.ui.preview.AssisterPreview
 
 @Composable internal fun WelcomeScreen(onContinue: (TimeZone) -> Unit, error: String?, busy: Boolean, modifier: Modifier = Modifier) {
     val colors = AssisterTheme.colors; val type = AssisterTheme.typography
@@ -40,7 +42,20 @@ import kotlinx.datetime.TimeZone
     }
 }
 
-@Composable private fun WelcomeChoice(title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
-    val c = AssisterTheme.colors; val t = AssisterTheme.typography
-    Column(Modifier.fillMaxWidth().border(AssisterSizes.Stroke.hairline, if (selected) c.accent else c.borderDefault, AssisterTheme.shapes.card).clickable(onClick = onClick).padding(AssisterSpacing.l)) { Text(title, style = t.bodyStrong, color = c.textPrimary); Text(subtitle, style = t.caption, color = c.textSecondary) }
+@Composable
+@Preview(name = "Приветствие", widthDp = 1100, heightDp = 720)
+private fun WelcomeScreen_DefaultPreview() {
+    AssisterPreview(padding = 0.dp) { WelcomeScreen({}, null, false) }
+}
+
+@Composable
+@Preview(name = "Сохранение", widthDp = 1100, heightDp = 720)
+private fun WelcomeScreen_BusyPreview() {
+    AssisterPreview(padding = 0.dp) { WelcomeScreen({}, null, true) }
+}
+
+@Composable
+@Preview(name = "Ошибка", widthDp = 1100, heightDp = 720)
+private fun WelcomeScreen_ErrorPreview() {
+    AssisterPreview(padding = 0.dp) { WelcomeScreen({}, "Не удалось сохранить профиль", false) }
 }

@@ -109,3 +109,15 @@ private fun CardCommentsSection_ErrorPreview() {
         CardCommentsSection(previewCardDetails.copy(commentError = true), {}, {}, autoFocus = false, focusRequest = 0)
     }
 }
+
+@Composable
+@Preview(name = "Отправка", widthDp = 355)
+private fun CardCommentsSection_AddingPreview() {
+    AssisterPreview { CardCommentsSection(previewCardDetails.copy(commentAdding = true), {}, {}, autoFocus = false, focusRequest = 0) }
+}
+
+@Composable
+@Preview(name = "С диктовкой", widthDp = 355)
+private fun CardCommentsSection_VoicePreview() {
+    AssisterPreview { CardCommentsSection(previewCardDetails, {}, {}, autoFocus = false, focusRequest = 0, onVoice = { _, _ -> }) }
+}

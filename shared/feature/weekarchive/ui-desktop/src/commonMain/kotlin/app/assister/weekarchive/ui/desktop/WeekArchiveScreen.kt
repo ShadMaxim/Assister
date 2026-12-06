@@ -159,3 +159,28 @@ private fun WeekArchiveScreen_ErrorPreview() {
         WeekArchiveScreen(WeekArchiveState("Android", loading = false, error = true), {}, {}, Modifier.fillMaxSize())
     }
 }
+
+@Composable
+private fun WeekArchiveScreenStatePreview(state: WeekArchiveState) {
+    AssisterPreview(padding = 0.dp) { WeekArchiveScreen(state, {}, {}, Modifier.fillMaxSize()) }
+}
+
+@Composable
+@Preview(name = "Загрузка", widthDp = 900, heightDp = 590)
+private fun WeekArchiveScreen_LoadingPreview() = WeekArchiveScreenStatePreview(WeekArchiveState("Android"))
+
+@Composable
+@Preview(name = "Карточка не выбрана", widthDp = 900, heightDp = 590)
+private fun WeekArchiveScreen_NoSelectionPreview() = WeekArchiveScreenStatePreview(previewWeekArchive.copy(selectedCard = null, returnEnabled = false))
+
+@Composable
+@Preview(name = "Возвращаем", widthDp = 900, heightDp = 590)
+private fun WeekArchiveScreen_ReturningPreview() = WeekArchiveScreenStatePreview(previewWeekArchive.copy(returning = true, returnEnabled = false))
+
+@Composable
+@Preview(name = "Ошибка возврата", widthDp = 900, heightDp = 590)
+private fun WeekArchiveScreen_ReturnErrorPreview() = WeekArchiveScreenStatePreview(previewWeekArchive.copy(returnMessage = "Не удалось вернуть карточку. Попробуйте ещё раз."))
+
+@Composable
+@Preview(name = "Неделя без карточек", widthDp = 900, heightDp = 590)
+private fun WeekArchiveScreen_NoCardsPreview() = WeekArchiveScreenStatePreview(previewWeekArchive.copy(cards = emptyList(), selectedCard = null))

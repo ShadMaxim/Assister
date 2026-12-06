@@ -83,3 +83,15 @@ private fun InboxTriageDeadline_InvalidPreview() {
         InboxTriageDeadline(previewInboxTriage.copy(deadline = "31.02.2026", deadlineInvalid = true), {}, Modifier, {})
     }
 }
+
+@Composable
+@Preview(name = "Пустой дедлайн", widthDp = 355, heightDp = 110)
+private fun InboxTriageDeadline_EmptyPreview() {
+    AssisterPreview { InboxTriageDeadline(previewInboxTriage.copy(deadline = ""), {}, Modifier, {}) }
+}
+
+@Composable
+@Preview(name = "Сохранение", widthDp = 355, heightDp = 110)
+private fun InboxTriageDeadline_SavingPreview() {
+    AssisterPreview { InboxTriageDeadline(previewInboxTriage.copy(saving = true), {}, Modifier, {}) }
+}

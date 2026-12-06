@@ -56,3 +56,9 @@ private fun MyWeekHeader_AllPreview() {
         MyWeekHeader(previewMyWeek.copy(hideCompleted = false), {})
     }
 }
+
+@Composable
+@Preview(name = "Фильтр сохраняется", widthDp = 770)
+private fun MyWeekHeader_FilterBusyPreview() {
+    AssisterPreview { MyWeekHeader(previewMyWeek.copy(filterBusy = true), {}) }
+}

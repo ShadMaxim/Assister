@@ -78,3 +78,21 @@ private fun SearchResultRow_DonePreview() {
         SearchResultRow(previewSearchItem.copy(isDone = true), selected = false, enabled = true, onOpen = {})
     }
 }
+
+@Composable
+@Preview(name = "Обычный результат", widthDp = 680)
+private fun SearchResultRow_DefaultPreview() {
+    AssisterPreview { SearchResultRow(previewSearchItem, selected = false, enabled = true, onOpen = {}) }
+}
+
+@Composable
+@Preview(name = "Проект без цвета", widthDp = 680)
+private fun SearchResultRow_ProjectPreview() {
+    AssisterPreview { SearchResultRow(previewSearchItem.copy(title = "Android", titleMatches = kotlinx.collections.immutable.persistentListOf(), metadata = "Проект", isProject = true, projectColor = null), selected = false, enabled = true, onOpen = {}) }
+}
+
+@Composable
+@Preview(name = "Недоступный", widthDp = 680)
+private fun SearchResultRow_DisabledPreview() {
+    AssisterPreview { SearchResultRow(previewSearchItem, selected = false, enabled = false, onOpen = {}) }
+}

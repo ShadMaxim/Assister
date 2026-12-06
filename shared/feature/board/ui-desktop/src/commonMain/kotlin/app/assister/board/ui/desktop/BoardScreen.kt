@@ -45,6 +45,7 @@ import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
+import app.assister.board.api.UndoNoticeItem
 
 private object BoardScreenDimens {
     val cardPanel = AssisterSizes.Desktop.cardPanel
@@ -179,3 +180,36 @@ private fun BoardScreen_ErrorPreview() {
         BoardScreen(BoardUiState.ProjectsError, {}, Modifier.fillMaxSize())
     }
 }
+
+@Composable
+private fun BoardScreenStatePreview(state: BoardUiState) {
+    AssisterPreview(padding = 0.dp) { BoardScreen(state, {}, Modifier.fillMaxSize()) }
+}
+
+@Composable
+@Preview(name = "Загрузка доски", widthDp = 1100, heightDp = 770)
+private fun BoardScreen_BoardLoadingPreview() = BoardScreenStatePreview(previewBoardState.copy(board = null, boardLoading = true))
+
+@Composable
+@Preview(name = "Ошибка доски", widthDp = 1100, heightDp = 770)
+private fun BoardScreen_BoardErrorPreview() = BoardScreenStatePreview(previewBoardState.copy(board = null, boardError = true))
+
+@Composable
+@Preview(name = "Ошибка обновления доски", widthDp = 1100, heightDp = 770)
+private fun BoardScreen_RefreshErrorPreview() = BoardScreenStatePreview(previewBoardState.copy(boardError = true))
+
+@Composable
+@Preview(name = "Выполненные скрыты", widthDp = 1100, heightDp = 770)
+private fun BoardScreen_HideCompletedPreview() = BoardScreenStatePreview(previewBoardState.copy(hideCompleted = true))
+
+@Composable
+@Preview(name = "Фильтр сохраняется", widthDp = 1100, heightDp = 770)
+private fun BoardScreen_FilterBusyPreview() = BoardScreenStatePreview(previewBoardState.copy(filterBusy = true))
+
+@Composable
+@Preview(name = "Ошибка фильтра", widthDp = 1100, heightDp = 770)
+private fun BoardScreen_FilterErrorPreview() = BoardScreenStatePreview(previewBoardState.copy(filterError = true))
+
+@Composable
+@Preview(name = "Отмена действия", widthDp = 1100, heightDp = 770)
+private fun BoardScreen_UndoPreview() = BoardScreenStatePreview(previewBoardState.copy(undoNotice = UndoNoticeItem(1, "Перемещено «Подготовить релиз»", "Следующая неделя")))

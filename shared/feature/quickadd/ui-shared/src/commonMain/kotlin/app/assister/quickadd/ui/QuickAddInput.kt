@@ -23,6 +23,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.quickadd.api.QuickAddToken
 import app.assister.quickadd.api.QuickAddTokenKind
+import androidx.compose.ui.tooling.preview.Preview
+import app.assister.core.ui.preview.AssisterPreview
+import app.assister.quickadd.ui.preview.previewQuickAdd
 
 /** Поле быстрого ввода: `#проект` и «до …» выделяются цветом токенов, пока разбор соответствует тексту. */
 @Composable
@@ -71,3 +74,21 @@ fun QuickAddInput(
 
 fun TextFieldValue.withText(text: String): TextFieldValue =
     if (this.text == text) this else copy(AnnotatedString(text), TextRange(text.length))
+
+@Composable
+@Preview(name = "Пусто", widthDp = 600)
+private fun QuickAddInput_EmptyPreview() {
+    AssisterPreview { QuickAddInput(TextFieldValue(""), emptyList(), {}, readOnly = false) }
+}
+
+@Composable
+@Preview(name = "Токены проекта и даты", widthDp = 600)
+private fun QuickAddInput_TokensPreview() {
+    AssisterPreview { QuickAddInput(TextFieldValue(previewQuickAdd.text), previewQuickAdd.tokens, {}, readOnly = false) }
+}
+
+@Composable
+@Preview(name = "Только чтение", widthDp = 600)
+private fun QuickAddInput_ReadOnlyPreview() {
+    AssisterPreview { QuickAddInput(TextFieldValue(previewQuickAdd.text), previewQuickAdd.tokens, {}, readOnly = true) }
+}

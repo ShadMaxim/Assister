@@ -30,6 +30,7 @@ import app.assister.core.ui.theme.AssisterTheme
 import app.assister.inbox.api.InboxIntent
 import app.assister.inbox.api.InboxTriageItem
 import app.assister.inbox.ui.preview.previewInboxTriage
+import kotlinx.collections.immutable.persistentListOf
 
 private object InboxTriagePanelDimens {
     val hairlineStroke = AssisterSizes.Stroke.hairline
@@ -114,4 +115,28 @@ private fun InboxTriagePanel_ErrorPreview() {
     AssisterPreview(padding = 0.dp) {
         InboxTriagePanel(previewInboxTriage.copy(error = "Не удалось перенести карточку."), {}, Modifier, {}, Modifier.fillMaxSize())
     }
+}
+
+@Composable
+@Preview(name = "Проект не выбран", widthDp = 360, heightDp = 590)
+private fun InboxTriagePanel_NoProjectPreview() {
+    AssisterPreview(padding = 0.dp) { InboxTriagePanel(previewInboxTriage.copy(projectSelected = false, columns = persistentListOf(), canMove = false), {}, Modifier, {}, Modifier.fillMaxSize()) }
+}
+
+@Composable
+@Preview(name = "Ошибка загрузки вариантов", widthDp = 360, heightDp = 590)
+private fun InboxTriagePanel_DestinationsFailedPreview() {
+    AssisterPreview(padding = 0.dp) { InboxTriagePanel(previewInboxTriage.copy(destinationsFailed = true, canMove = false), {}, Modifier, {}, Modifier.fillMaxSize()) }
+}
+
+@Composable
+@Preview(name = "Неверная дата", widthDp = 360, heightDp = 590)
+private fun InboxTriagePanel_InvalidDeadlinePreview() {
+    AssisterPreview(padding = 0.dp) { InboxTriagePanel(previewInboxTriage.copy(deadline = "31.02", deadlineInvalid = true, canMove = false), {}, Modifier, {}, Modifier.fillMaxSize()) }
+}
+
+@Composable
+@Preview(name = "Сохранение", widthDp = 360, heightDp = 590)
+private fun InboxTriagePanel_SavingPreview() {
+    AssisterPreview(padding = 0.dp) { InboxTriagePanel(previewInboxTriage.copy(saving = true, canMove = false), {}, Modifier, {}, Modifier.fillMaxSize()) }
 }

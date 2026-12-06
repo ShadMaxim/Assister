@@ -100,3 +100,11 @@ private fun BoardDeleteConfirmation_ProjectErrorPreview() {
         )
     }
 }
+
+@Composable
+@Preview(name = "Удаление выполняется", widthDp = 392)
+private fun BoardDeleteConfirmation_DeletingPreview() {
+    AssisterPreview {
+        BoardDeleteConfirmation("Удалить карточку?", "Карточка «Подготовить релиз» исчезнет с доски.", null, true, {}, {})
+    }
+}

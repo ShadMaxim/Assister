@@ -149,3 +149,27 @@ private fun Sidebar_LoadingPreview() {
         )
     }
 }
+
+@Composable
+@Preview(name = "Моя неделя выбрана", widthDp = 220, heightDp = 520)
+private fun Sidebar_MyWeekPreview() {
+    AssisterPreview(padding = 0.dp) { Sidebar(previewRootBoard, {}, false, {}, true, {}, false, 2, {}) }
+}
+
+@Composable
+@Preview(name = "Архив выбран", widthDp = 220, heightDp = 520)
+private fun Sidebar_ArchivePreview() {
+    AssisterPreview(padding = 0.dp) { Sidebar(previewRootBoard, {}, true, {}, false, {}, false, 0, {}) }
+}
+
+@Composable
+@Preview(name = "Настройки выбраны", widthDp = 220, heightDp = 520)
+private fun Sidebar_SettingsPreview() {
+    AssisterPreview(padding = 0.dp) { Sidebar(previewRootBoard, {}, false, {}, false, {}, false, 2, {}, settingsSelected = true) }
+}
+
+@Composable
+@Preview(name = "Ошибка проектов", widthDp = 220, heightDp = 520)
+private fun Sidebar_ErrorPreview() {
+    AssisterPreview(padding = 0.dp) { Sidebar(BoardUiState.ProjectsError, {}, false, {}, false, {}, false, null, {}) }
+}

@@ -23,14 +23,10 @@ import app.assister.core.ui.theme.AssisterRadius
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
-import app.assister.weekarchive.api.WeekArchiveComponent
 import app.assister.weekarchive.api.WeekArchiveState
-
-@Composable
-fun WeekArchiveContent(component: WeekArchiveComponent, modifier: Modifier = Modifier) {
-    val state by component.uiState.collectAsState()
-    WeekArchiveScreen(state, component::selectWeek, component::selectCard, component::returnCard, component::close, modifier)
-}
+import androidx.compose.ui.tooling.preview.Preview
+import app.assister.core.ui.preview.AssisterMobilePreview
+import app.assister.weekarchive.ui.preview.previewWeekArchive
 
 @Composable
 internal fun WeekArchiveScreen(state: WeekArchiveState, onSelectWeek: (String) -> Unit, onSelectCard: (String) -> Unit, onReturnCard: () -> Unit, onProjects: () -> Unit, modifier: Modifier = Modifier) {
@@ -94,6 +90,38 @@ internal fun WeekArchiveScreen(state: WeekArchiveState, onSelectWeek: (String) -
 }
 
 @Composable
-private fun ArchiveTag(text: String, background: androidx.compose.ui.graphics.Color, color: androidx.compose.ui.graphics.Color) {
-    Text(text, Modifier.background(background, AssisterTheme.shapes.tag).padding(horizontal = AssisterSpacing.s, vertical = AssisterSpacing.xs), style = AssisterTheme.typography.meta, color = color)
+private fun WeekArchiveScreenPreview(state: WeekArchiveState) {
+    AssisterMobilePreview { WeekArchiveScreen(state, {}, {}, {}, {}, Modifier.fillMaxSize()) }
 }
+
+@Composable
+@Preview(name = "Архив проекта", widthDp = 412, heightDp = 915)
+private fun WeekArchiveScreen_ContentPreview() = WeekArchiveScreenPreview(previewWeekArchive)
+
+@Composable
+@Preview(name = "Архив входящих", widthDp = 412, heightDp = 915)
+private fun WeekArchiveScreen_InboxPreview() = WeekArchiveScreenPreview(previewWeekArchive.copy(projectName = "Входящие", isInbox = true, selectedCard = null))
+
+@Composable
+@Preview(name = "Возвращаем", widthDp = 412, heightDp = 915)
+private fun WeekArchiveScreen_ReturningPreview() = WeekArchiveScreenPreview(previewWeekArchive.copy(returning = true, returnEnabled = false))
+
+@Composable
+@Preview(name = "Ошибка возврата", widthDp = 412, heightDp = 915)
+private fun WeekArchiveScreen_ReturnErrorPreview() = WeekArchiveScreenPreview(previewWeekArchive.copy(returnMessage = "Не удалось вернуть карточку. Попробуйте ещё раз."))
+
+@Composable
+@Preview(name = "Нет карточек недели", widthDp = 412, heightDp = 915)
+private fun WeekArchiveScreen_NoCardsPreview() = WeekArchiveScreenPreview(previewWeekArchive.copy(cards = emptyList(), selectedCard = null))
+
+@Composable
+@Preview(name = "Пустой архив", widthDp = 412, heightDp = 915)
+private fun WeekArchiveScreen_EmptyPreview() = WeekArchiveScreenPreview(WeekArchiveState("Android", loading = false))
+
+@Composable
+@Preview(name = "Загрузка", widthDp = 412, heightDp = 915)
+private fun WeekArchiveScreen_LoadingPreview() = WeekArchiveScreenPreview(WeekArchiveState("Android"))
+
+@Composable
+@Preview(name = "Ошибка", widthDp = 412, heightDp = 915)
+private fun WeekArchiveScreen_ErrorPreview() = WeekArchiveScreenPreview(WeekArchiveState("Android", loading = false, error = true))

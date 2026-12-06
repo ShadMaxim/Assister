@@ -88,3 +88,9 @@ private fun InboxProjectChoice_UnselectedPreview() {
         InboxProjectChoice(previewInboxProject.copy(isSelected = false), 2, enabled = true, onClick = {})
     }
 }
+
+@Composable
+@Preview(name = "Без номера, недоступен", widthDp = 230)
+private fun InboxProjectChoice_DisabledPreview() {
+    AssisterPreview { InboxProjectChoice(previewInboxProject.copy(isSelected = false), null, enabled = false, onClick = {}) }
+}

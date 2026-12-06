@@ -134,3 +134,9 @@ private fun ProjectNavigationItem_UnselectedPreview() {
         ProjectNavigationItem(previewRootProject.copy(isSelected = false, isPinned = false), {})
     }
 }
+
+@Composable
+@Preview(name = "Выбранный незакреплённый", widthDp = 220)
+private fun ProjectNavigationItem_SelectedUnpinnedPreview() {
+    AssisterPreview { ProjectNavigationItem(previewRootProject.copy(isPinned = false), {}) }
+}

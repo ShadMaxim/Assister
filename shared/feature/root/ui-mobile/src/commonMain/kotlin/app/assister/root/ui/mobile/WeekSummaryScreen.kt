@@ -15,22 +15,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.assister.board.api.WeekSummaryItem
-import app.assister.core.ui.preview.AssisterPreview
+import app.assister.core.ui.preview.AssisterMobilePreview
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.root.ui.preview.previewClosedWeek
-
-@Composable
-internal fun WeekSummaryDialog(summary: WeekSummaryItem, onWeek: () -> Unit, onArchive: (() -> Unit)?, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = { if (!summary.dismissing) onDismiss() }, properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
-        WeekSummaryScreen(summary, onWeek, onArchive, onDismiss, Modifier.fillMaxSize())
-    }
-}
+import app.assister.root.ui.preview.previewClosedWeekCarried
 
 @Composable
 internal fun WeekSummaryScreen(summary: WeekSummaryItem, onWeek: () -> Unit, onArchive: (() -> Unit)?, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
@@ -75,22 +66,17 @@ internal fun WeekSummaryScreen(summary: WeekSummaryItem, onWeek: () -> Unit, onA
     }
 }
 
-@Composable
-private fun SummaryStat(value: String, label: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
-    Column(modifier.background(AssisterTheme.colors.surfaceRaised, AssisterTheme.shapes.card).border(AssisterSizes.Stroke.hairline, AssisterTheme.colors.borderDefault, AssisterTheme.shapes.card).padding(AssisterSpacing.s)) {
-        Text(value, style = AssisterTheme.typography.number, color = color)
-        Text(label, style = AssisterTheme.typography.caption, color = AssisterTheme.colors.textSecondary)
-    }
-}
+@Preview(name = "Итоги недели", widthDp = 412, heightDp = 915)
+@Composable private fun WeekSummaryPreview() { AssisterMobilePreview { WeekSummaryScreen(previewClosedWeek, {}, {}, {}, Modifier.fillMaxSize()) } }
 
-@Preview(name = "Android summary", widthDp = 412, heightDp = 915)
-@Composable private fun WeekSummaryPreview() { AssisterPreview(padding = 0.dp) { WeekSummaryScreen(previewClosedWeek, {}, {}, {}, Modifier.fillMaxSize()) } }
+@Preview(name = "Пустая неделя без архива", widthDp = 412, heightDp = 915)
+@Composable private fun WeekSummaryEmptyPreview() { AssisterMobilePreview { WeekSummaryScreen(previewClosedWeek.copy(projects = kotlinx.collections.immutable.persistentListOf(), mostCarried = kotlinx.collections.immutable.persistentListOf()), {}, null, {}, Modifier.fillMaxSize()) } }
 
-@Preview(name = "Android summary empty", widthDp = 412, heightDp = 915)
-@Composable private fun WeekSummaryEmptyPreview() { AssisterPreview(padding = 0.dp) { WeekSummaryScreen(previewClosedWeek.copy(projects = kotlinx.collections.immutable.persistentListOf(), mostCarried = kotlinx.collections.immutable.persistentListOf()), {}, null, {}, Modifier.fillMaxSize()) } }
+@Preview(name = "Закрытие выполняется", widthDp = 412, heightDp = 915)
+@Composable private fun WeekSummaryDismissingPreview() { AssisterMobilePreview { WeekSummaryScreen(previewClosedWeek.copy(dismissing = true), {}, {}, {}, Modifier.fillMaxSize()) } }
 
-@Preview(name = "Android summary dismissing", widthDp = 412, heightDp = 915)
-@Composable private fun WeekSummaryDismissingPreview() { AssisterPreview(padding = 0.dp) { WeekSummaryScreen(previewClosedWeek.copy(dismissing = true), {}, {}, {}, Modifier.fillMaxSize()) } }
+@Preview(name = "Ошибка закрытия", widthDp = 412, heightDp = 915)
+@Composable private fun WeekSummaryErrorPreview() { AssisterMobilePreview { WeekSummaryScreen(previewClosedWeek.copy(dismissFailed = true), {}, {}, {}, Modifier.fillMaxSize()) } }
 
-@Preview(name = "Android summary error", widthDp = 412, heightDp = 915)
-@Composable private fun WeekSummaryErrorPreview() { AssisterPreview(padding = 0.dp) { WeekSummaryScreen(previewClosedWeek.copy(dismissFailed = true), {}, {}, {}, Modifier.fillMaxSize()) } }
+@Preview(name = "Часто переносимые", widthDp = 412, heightDp = 915)
+@Composable private fun WeekSummaryCarriedPreview() { AssisterMobilePreview { WeekSummaryScreen(previewClosedWeekCarried, {}, {}, {}, Modifier.fillMaxSize()) } }

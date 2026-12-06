@@ -110,3 +110,9 @@ private fun CommandBar_UnavailablePreview() {
         CommandBar("Найти или скомандовать…", onSearch = null, onVoice = null)
     }
 }
+
+@Composable
+@Preview(name = "Только поиск", widthDp = 700)
+private fun CommandBar_SearchOnlyPreview() {
+    AssisterPreview { CommandBar("Найти проекты и карточки", onSearch = {}, onVoice = null) }
+}

@@ -1,7 +1,6 @@
 package app.assister.android
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -15,8 +14,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import app.assister.core.ui.preview.AssisterPreview
+import app.assister.core.ui.preview.AssisterMobilePreview
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
@@ -62,30 +60,20 @@ internal fun AndroidWelcomeScreen(onContinue: (TimeZone) -> Unit, error: String?
     }
 }
 
-@Composable
-private fun WelcomeChoice(title: String, subtitle: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val colors = AssisterTheme.colors
-    val type = AssisterTheme.typography
-    Column(Modifier.fillMaxWidth().padding(vertical = AssisterSpacing.xs).border(AssisterSizes.Stroke.hairline, if (selected) colors.accent else colors.borderDefault, AssisterTheme.shapes.card).clickable(enabled = enabled, onClick = onClick).padding(AssisterSpacing.l)) {
-        Text(title, style = type.bodyStrong, color = if (enabled) colors.textPrimary else colors.textMuted)
-        Text(subtitle, style = type.caption, color = colors.textSecondary)
-    }
-}
-
 @Preview(name = "Android welcome", widthDp = 412, heightDp = 915)
 @Composable
 private fun AndroidWelcomePreview() {
-    AssisterPreview(padding = 0.dp) { AndroidWelcomeScreen({}, null, false, Modifier.fillMaxSize()) }
+    AssisterMobilePreview { AndroidWelcomeScreen({}, null, false, Modifier.fillMaxSize()) }
 }
 
 @Preview(name = "Android welcome error", widthDp = 412, heightDp = 915)
 @Composable
 private fun AndroidWelcomeErrorPreview() {
-    AssisterPreview(padding = 0.dp) { AndroidWelcomeScreen({}, "Не удалось сохранить профиль", false, Modifier.fillMaxSize()) }
+    AssisterMobilePreview { AndroidWelcomeScreen({}, "Не удалось сохранить профиль", false, Modifier.fillMaxSize()) }
 }
 
 @Preview(name = "Android welcome busy", widthDp = 412, heightDp = 915)
 @Composable
 private fun AndroidWelcomeBusyPreview() {
-    AssisterPreview(padding = 0.dp) { AndroidWelcomeScreen({}, null, true, Modifier.fillMaxSize()) }
+    AssisterMobilePreview { AndroidWelcomeScreen({}, null, true, Modifier.fillMaxSize()) }
 }

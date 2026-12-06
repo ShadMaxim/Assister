@@ -23,6 +23,7 @@ import app.assister.week.api.MyWeekIntent
 import app.assister.week.api.MyWeekUiState
 import app.assister.week.ui.preview.previewMyWeek
 import kotlinx.collections.immutable.persistentListOf
+import app.assister.week.ui.preview.previewFridayReview
 
 private object MyWeekScreenDimens {
     val spacingXl = AssisterSpacing.xl
@@ -83,4 +84,16 @@ private fun MyWeekScreen_ErrorPreview() {
     AssisterPreview(padding = 0.dp) {
         MyWeekScreen(MyWeekUiState.Error, {}, Modifier.fillMaxSize())
     }
+}
+
+@Composable
+@Preview(name = "Пятничный обзор", widthDp = 940, heightDp = 670)
+private fun MyWeekScreen_FridayReviewPreview() {
+    AssisterPreview(padding = 0.dp) { MyWeekScreen(previewMyWeek.copy(fridayReview = previewFridayReview), {}, Modifier.fillMaxSize()) }
+}
+
+@Composable
+@Preview(name = "Без выбранной карточки", widthDp = 940, heightDp = 670)
+private fun MyWeekScreen_NoSelectionPreview() {
+    AssisterPreview(padding = 0.dp) { MyWeekScreen(previewMyWeek.copy(selectedCardId = null, hideCompleted = false), {}, Modifier.fillMaxSize()) }
 }

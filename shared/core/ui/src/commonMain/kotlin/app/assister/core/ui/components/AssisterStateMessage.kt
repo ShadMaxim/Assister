@@ -53,3 +53,11 @@ private fun AssisterStateMessage_ErrorPreview() {
         AssisterStateMessage("Не удалось загрузить проекты", onRetry = {})
     }
 }
+
+@Composable
+@Preview(name = "Пустое состояние", widthDp = 300)
+private fun AssisterStateMessage_EmptyPreview() {
+    AssisterPreview {
+        AssisterStateMessage("Нет карточек")
+    }
+}

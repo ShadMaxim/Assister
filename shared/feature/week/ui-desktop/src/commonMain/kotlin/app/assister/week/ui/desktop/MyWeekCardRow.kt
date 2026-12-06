@@ -89,3 +89,21 @@ private fun MyWeekCardRow_OverduePreview() {
         MyWeekCardRow(previewWeekCard.copy(isOverdue = true), selected = false, onIntent = {})
     }
 }
+
+@Composable
+@Preview(name = "Обычная, переносилась", widthDp = 640)
+private fun MyWeekCardRow_CarriedPreview() {
+    AssisterPreview { MyWeekCardRow(previewWeekCard.copy(carryCount = 2), selected = false, onIntent = {}) }
+}
+
+@Composable
+@Preview(name = "Сохранение статуса", widthDp = 640)
+private fun MyWeekCardRow_SavingPreview() {
+    AssisterPreview { MyWeekCardRow(previewWeekCard.copy(statusSaving = true), selected = false, onIntent = {}) }
+}
+
+@Composable
+@Preview(name = "Ошибка статуса", widthDp = 640)
+private fun MyWeekCardRow_ErrorPreview() {
+    AssisterPreview { MyWeekCardRow(previewWeekCard.copy(statusError = true), selected = false, onIntent = {}) }
+}

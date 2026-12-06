@@ -58,7 +58,7 @@ shared/feature/voice/{api,impl,ui-*}      голосовые команды
 shared/feature/weekarchive/{api,impl,ui-*} архив закрытых недель проекта и «Входящих»
 ```
 
-`ui-*` — UI по форм-фактору: `ui-desktop` подключает только desktop-приложение, `ui-mobile` — только Android, `ui-shared` — общие части экранов фичи (есть у `board`, `week`, `inbox`, `quickadd`, `search`, `root`).
+`ui-*` — UI по форм-фактору: `ui-desktop` подключает только desktop-приложение, `ui-mobile` — только Android, `ui-shared` — общие части экранов фичи (есть у `board`, `week`, `weekarchive`, `voice`, `settings`, `inbox`, `quickadd`, `search`, `root`).
 
 Новый модуль — каталог с `build.gradle.kts` и строка `include(...)` в `settings.gradle.kts`. Модули подключаются типобезопасно: `implementation(projects.shared.core.ui)`. В KMP-модулях зависимости объявляются в source set (`commonMain`, `desktopMain`, `androidMain`): конфигураций `implementation` и `api` вне source set у них нет. Модуль применяет один convention plugin по слою:
 

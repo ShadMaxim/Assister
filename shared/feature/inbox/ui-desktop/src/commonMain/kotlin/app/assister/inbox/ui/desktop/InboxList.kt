@@ -107,3 +107,15 @@ private fun InboxList_EmptyPreview() {
         InboxList(InboxUiState(loading = false, openCount = 0), {}, Modifier, Modifier.fillMaxSize())
     }
 }
+
+@Composable
+@Preview(name = "Загрузка", widthDp = 620, heightDp = 400)
+private fun InboxList_LoadingPreview() {
+    AssisterPreview(padding = 0.dp) { InboxList(InboxUiState(), {}, Modifier, Modifier.fillMaxSize()) }
+}
+
+@Composable
+@Preview(name = "Ошибка загрузки", widthDp = 620, heightDp = 400)
+private fun InboxList_ErrorPreview() {
+    AssisterPreview(padding = 0.dp) { InboxList(InboxUiState(loading = false, loadFailed = true), {}, Modifier, Modifier.fillMaxSize()) }
+}

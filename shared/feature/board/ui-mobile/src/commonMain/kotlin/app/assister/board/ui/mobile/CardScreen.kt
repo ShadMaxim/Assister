@@ -29,6 +29,9 @@ import app.assister.core.ui.components.AssisterUndoNotice
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
+import androidx.compose.ui.tooling.preview.Preview
+import app.assister.board.ui.preview.previewCardDetails
+import app.assister.core.ui.preview.AssisterMobilePreview
 
 @Composable
 internal fun CardScreen(card: CardDetailsItem, onIntent: (BoardIntent) -> Unit, modifier: Modifier = Modifier, undoNotice: UndoNoticeItem? = null, onCommentVoice: ((String, (String) -> Unit) -> Unit)? = null) {
@@ -149,3 +152,32 @@ internal fun CardScreen(card: CardDetailsItem, onIntent: (BoardIntent) -> Unit, 
             onCancel = { confirmDelete = false }, onConfirm = { attemptedDelete = true; onIntent(BoardIntent.DeleteCard(card.id)) }, confirmDescription = "Подтвердить удаление карточки")
     }
 }
+
+@Composable
+private fun CardScreenPreview(card: CardDetailsItem, undoNotice: UndoNoticeItem? = null) {
+    AssisterMobilePreview { CardScreen(card, {}, Modifier.fillMaxSize(), undoNotice, onCommentVoice = { _, _ -> }) }
+}
+
+@Composable
+@Preview(name = "Карточка", widthDp = 412, heightDp = 915)
+private fun CardScreen_ContentPreview() = CardScreenPreview(previewCardDetails)
+
+@Composable
+@Preview(name = "Выполненная, просроченная", widthDp = 412, heightDp = 915)
+private fun CardScreen_DonePreview() = CardScreenPreview(previewCardDetails.copy(isDone = true, isOverdue = true))
+
+@Composable
+@Preview(name = "Без дедлайна и описания", widthDp = 412, heightDp = 915)
+private fun CardScreen_EmptyPreview() = CardScreenPreview(previewCardDetails.copy(deadline = null, description = "", checklist = kotlinx.collections.immutable.persistentListOf(), links = kotlinx.collections.immutable.persistentListOf(), timeline = kotlinx.collections.immutable.persistentListOf()))
+
+@Composable
+@Preview(name = "Сохранение", widthDp = 412, heightDp = 915)
+private fun CardScreen_SavingPreview() = CardScreenPreview(previewCardDetails.copy(titleSaving = true, descriptionSaving = true, statusSaving = true, commentAdding = true, labelsBusy = true))
+
+@Composable
+@Preview(name = "Ошибки", widthDp = 412, heightDp = 915)
+private fun CardScreen_ErrorsPreview() = CardScreenPreview(previewCardDetails.copy(titleError = true, descriptionError = true, statusError = true, labelsError = true, checklistAddError = true, linkAddError = true))
+
+@Composable
+@Preview(name = "Отмена действия", widthDp = 412, heightDp = 915)
+private fun CardScreen_UndoPreview() = CardScreenPreview(previewCardDetails, UndoNoticeItem(1, "Пункт удалён", busy = true))

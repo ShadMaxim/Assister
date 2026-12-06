@@ -12,6 +12,8 @@ import app.assister.week.api.MyWeekSummaryItem
 import app.assister.week.api.MyWeekUiState
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
+import app.assister.week.api.FridayReviewGroupItem
+import app.assister.week.api.FridayReviewItem
 
 val previewWeekCard = MyWeekCardItem(
     id = "release", projectId = "android", title = "Подготовить релиз Compose", isDone = false,
@@ -42,3 +44,14 @@ fun previewMyWeekComponent(state: MyWeekUiState) = object : MyWeekComponent {
     override val uiState = MutableStateFlow(state)
     override fun onIntent(intent: MyWeekIntent) = Unit
 }
+
+val previewCarriedWeekCard = MyWeekCardItem(
+    id = "migration", projectId = "android", title = "Перенести настройки в Room", isDone = false, carryCount = 3,
+)
+
+val previewFridayReviewGroup = FridayReviewGroupItem(
+    "android", "Android", ProjectColor.Green,
+    persistentListOf(previewWeekCard.copy(id = "tests", title = "Прогнать UI-тесты", isDone = true), previewWeekCard.copy(carryCount = 1), previewCarriedWeekCard),
+)
+
+val previewFridayReview = FridayReviewItem(persistentListOf(previewFridayReviewGroup))

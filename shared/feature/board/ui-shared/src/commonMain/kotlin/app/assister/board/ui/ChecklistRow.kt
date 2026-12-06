@@ -109,3 +109,9 @@ private fun ChecklistRow_ErrorPreview() {
         ChecklistRow(previewChecklistEntry.copy(error = true), {}, {})
     }
 }
+
+@Composable
+@Preview(name = "Сохраняется", widthDp = 355)
+private fun ChecklistRow_BusyPreview() {
+    AssisterPreview { ChecklistRow(previewChecklistEntry.copy(busy = true), {}, {}) }
+}

@@ -160,3 +160,25 @@ private fun CardEditableField_ErrorPreview() {
         )
     }
 }
+
+@Composable
+@Preview(name = "Сохранение", widthDp = 350)
+private fun CardEditableField_SavingPreview() {
+    AssisterPreview {
+        CardEditableField(
+            cardId = "release", label = "заголовок", value = "Подготовить релиз", multiline = false, saving = true,
+            error = false, onSave = {}, onReturnFocus = {}, initialDraft = "Подготовить релиз Compose",
+        )
+    }
+}
+
+@Composable
+@Preview(name = "Ошибка сохранения описания", widthDp = 350)
+private fun CardEditableField_DescriptionErrorPreview() {
+    AssisterPreview {
+        CardEditableField(
+            cardId = "release", label = "описание", value = "Проверить сборку.", multiline = true, saving = false,
+            error = true, onSave = {}, onReturnFocus = {}, initialDraft = "Проверить сборку и обновить документацию.",
+        )
+    }
+}

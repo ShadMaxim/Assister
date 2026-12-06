@@ -39,6 +39,7 @@ import app.assister.inbox.api.InboxIntent
 import app.assister.inbox.api.InboxUiState
 import app.assister.inbox.ui.preview.previewInbox
 import app.assister.inbox.ui.preview.previewInboxTriage
+import app.assister.board.api.UndoNoticeItem
 
 private object InboxScreenDimens {
     val cardPanel = AssisterSizes.Desktop.cardPanel
@@ -193,4 +194,18 @@ private fun InboxScreen_TriagePreview() {
     AssisterPreview(padding = 0.dp) {
         InboxScreen(previewInbox.copy(triage = previewInboxTriage), {}, Modifier.fillMaxSize())
     }
+}
+
+@Composable
+@Preview(name = "Отмена переноса", widthDp = 950, heightDp = 640)
+private fun InboxScreen_UndoPreview() {
+    AssisterPreview(padding = 0.dp) {
+        InboxScreen(previewInbox.copy(undoNotice = UndoNoticeItem(1, "Перемещено «Посмотреть доклад»", "Android · Текущая неделя")), {}, Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+@Preview(name = "Добавление", widthDp = 950, heightDp = 640)
+private fun InboxScreen_AddingPreview() {
+    AssisterPreview(padding = 0.dp) { InboxScreen(previewInbox.copy(draft = "Проверить сборку", adding = true), {}, Modifier.fillMaxSize()) }
 }

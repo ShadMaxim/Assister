@@ -152,3 +152,21 @@ private fun CardLinksSection_ErrorPreview() {
         CardLinksSection(previewCardDetails.copy(links = persistentListOf(previewCardDetails.links.first().copy(error = true))), {}, {})
     }
 }
+
+@Composable
+@Preview(name = "Добавление ссылки", widthDp = 355)
+private fun CardLinksSection_AddingPreview() {
+    AssisterPreview { CardLinksSection(previewCardDetails.copy(linkAdding = true), {}, {}) }
+}
+
+@Composable
+@Preview(name = "Ошибка добавления", widthDp = 355)
+private fun CardLinksSection_AddErrorPreview() {
+    AssisterPreview { CardLinksSection(previewCardDetails.copy(linkAddError = true), {}, {}) }
+}
+
+@Composable
+@Preview(name = "Ссылка сохраняется", widthDp = 355)
+private fun CardLinksSection_BusyPreview() {
+    AssisterPreview { CardLinksSection(previewCardDetails.copy(links = persistentListOf(previewCardDetails.links.first().copy(busy = true))), {}, {}) }
+}

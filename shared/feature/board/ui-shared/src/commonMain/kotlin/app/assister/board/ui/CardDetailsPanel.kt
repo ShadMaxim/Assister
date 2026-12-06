@@ -223,3 +223,32 @@ private fun CardDetailsPanel_DeadlinePreview() {
         CardDetailsPanel(previewCardDetails, {}, {}, {}, {}, {}, autoEditDeadline = true, modifier = Modifier.fillMaxSize())
     }
 }
+
+@Composable
+private fun CardDetailsPanelStatePreview(card: CardDetailsItem, undoNotice: UndoNoticeItem? = null) {
+    AssisterPreview(padding = 0.dp) { CardDetailsPanel(card, {}, {}, {}, {}, {}, undoNotice = undoNotice, modifier = Modifier.fillMaxSize()) }
+}
+
+@Composable
+@Preview(name = "Сохранение", widthDp = 360, heightDp = 800)
+private fun CardDetailsPanel_SavingPreview() = CardDetailsPanelStatePreview(previewCardDetails.copy(titleSaving = true, descriptionSaving = true, statusSaving = true, deadlineSaving = true))
+
+@Composable
+@Preview(name = "Ошибки сохранения", widthDp = 360, heightDp = 800)
+private fun CardDetailsPanel_ErrorsPreview() = CardDetailsPanelStatePreview(previewCardDetails.copy(titleError = true, descriptionError = true, statusError = true, deadlineError = true))
+
+@Composable
+@Preview(name = "Удаление", widthDp = 360, heightDp = 800)
+private fun CardDetailsPanel_DeletingPreview() = CardDetailsPanelStatePreview(previewCardDetails.copy(deleting = true))
+
+@Composable
+@Preview(name = "Ошибка удаления", widthDp = 360, heightDp = 800)
+private fun CardDetailsPanel_DeleteErrorPreview() = CardDetailsPanelStatePreview(previewCardDetails.copy(deleteError = true))
+
+@Composable
+@Preview(name = "Без дедлайна", widthDp = 360, heightDp = 800)
+private fun CardDetailsPanel_NoDeadlinePreview() = CardDetailsPanelStatePreview(previewCardDetails.copy(deadline = null))
+
+@Composable
+@Preview(name = "Отмена действия", widthDp = 360, heightDp = 800)
+private fun CardDetailsPanel_UndoPreview() = CardDetailsPanelStatePreview(previewCardDetails, UndoNoticeItem(1, "Пункт чек-листа удалён"))

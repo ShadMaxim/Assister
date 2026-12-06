@@ -27,23 +27,18 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import app.assister.core.ui.components.AssisterTextField
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.quickadd.api.*
-
-@Composable
-fun QuickAddDialog(component: QuickAddComponent) {
-    val state by component.uiState.collectAsState()
-    Dialog(onDismissRequest = { component.onIntent(QuickAddIntent.Dismiss) },
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = !state.submitting && state.result?.busy != true, dismissOnClickOutside = false)) {
-        QuickAddSheet(state, component::onIntent)
-    }
-}
+import androidx.compose.ui.tooling.preview.Preview
+import app.assister.core.ui.preview.AssisterMobilePreview
+import app.assister.quickadd.ui.preview.previewQuickAdd
+import app.assister.quickadd.ui.preview.previewQuickAddCandidates
+import app.assister.quickadd.ui.preview.previewQuickAddChips
+import app.assister.quickadd.ui.preview.previewQuickAddEmpty
+import app.assister.quickadd.ui.preview.previewQuickAddResult
+import kotlinx.collections.immutable.toPersistentList
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -120,36 +115,38 @@ internal fun QuickAddSheet(state: QuickAddUiState, onIntent: (QuickAddIntent) ->
 }
 
 @Composable
-private fun QuickAddChip(chip: QuickAddChip, enabled: Boolean, onClick: () -> Unit) {
-    val colors = AssisterTheme.colors
-    Row(Modifier.heightIn(min = AssisterSizes.Android.touchTarget).background(colors.bgBase, AssisterTheme.shapes.chip)
-        .border(AssisterSizes.Stroke.hairline, if (chip.expanded) colors.accent else colors.borderStrong, AssisterTheme.shapes.chip)
-        .semantics { contentDescription = "${chip.key}: ${chip.value}" }
-        .clickable(enabled = enabled && chip.enabled, role = Role.Button, onClick = onClick)
-        .padding(horizontal = AssisterSpacing.toast), horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s), verticalAlignment = Alignment.CenterVertically) {
-        Text(chip.key, style = AssisterTheme.typography.meta, color = colors.textSecondary, maxLines = 1)
-        Text(chip.value, style = AssisterTheme.typography.caption, color = if (chip.enabled) colors.textPrimary else colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+private fun QuickAddSheetPreview(state: QuickAddUiState) {
+    AssisterMobilePreview { QuickAddSheet(state, {}) }
 }
 
 @Composable
-private fun QuickAddChipEditor(chip: QuickAddChip, onIntent: (QuickAddIntent) -> Unit) {
-    val colors = AssisterTheme.colors
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) {
-        if (chip.kind == QuickAddChipKind.Deadline) {
-            val focus = remember { FocusRequester() }
-            AssisterTextField(chip.draft.orEmpty(), { onIntent(QuickAddIntent.EditDeadline(it)) }, "пятница, 5 декабря, 04.12",
-                { onIntent(QuickAddIntent.ToggleChip(QuickAddChipKind.Deadline)) },
-                Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Дедлайн" })
-            LaunchedEffect(Unit) { focus.requestFocus() }
-        } else {
-            chip.options.forEach { option ->
-                Text((if (option.selected) "✓ " else "   ") + option.label,
-                    Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget).clickable(role = Role.Button) {
-                        onIntent(if (chip.kind == QuickAddChipKind.Project) QuickAddIntent.ChooseProject(option.id) else QuickAddIntent.ChooseColumn(option.id.orEmpty()))
-                    }.wrapContentHeight(Alignment.CenterVertically), style = AssisterTheme.typography.body,
-                    color = if (option.selected) colors.accentText else colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
+@Preview(name = "Пусто", widthDp = 412, heightDp = 915)
+private fun QuickAddSheet_EmptyPreview() = QuickAddSheetPreview(previewQuickAddEmpty)
+
+@Composable
+@Preview(name = "Введён текст", widthDp = 412, heightDp = 915)
+private fun QuickAddSheet_TypedPreview() = QuickAddSheetPreview(previewQuickAdd)
+
+@Composable
+@Preview(name = "Выбор проекта", widthDp = 412, heightDp = 915)
+private fun QuickAddSheet_ProjectPreview() = QuickAddSheetPreview(previewQuickAdd.copy(chips = previewQuickAddChips.mapIndexed { i, c -> c.copy(expanded = i == 0) }.toPersistentList()))
+
+@Composable
+@Preview(name = "Ввод дедлайна", widthDp = 412, heightDp = 915)
+private fun QuickAddSheet_DeadlinePreview() = QuickAddSheetPreview(previewQuickAdd.copy(chips = previewQuickAddChips.mapIndexed { i, c -> c.copy(expanded = i == 2) }.toPersistentList()))
+
+@Composable
+@Preview(name = "Ошибка разбора", widthDp = 412, heightDp = 915)
+private fun QuickAddSheet_ErrorPreview() = QuickAddSheetPreview(previewQuickAdd.copy(message = "Проект «Дача» не найден.", isError = true))
+
+@Composable
+@Preview(name = "Выбор карточки", widthDp = 412, heightDp = 915)
+private fun QuickAddSheet_CandidatesPreview() = QuickAddSheetPreview(previewQuickAddCandidates)
+
+@Composable
+@Preview(name = "Сохранение", widthDp = 412, heightDp = 915)
+private fun QuickAddSheet_SubmittingPreview() = QuickAddSheetPreview(previewQuickAdd.copy(submitting = true))
+
+@Composable
+@Preview(name = "Добавлено", widthDp = 412, heightDp = 915)
+private fun QuickAddSheet_ResultPreview() = QuickAddSheetPreview(previewQuickAdd.copy(result = previewQuickAddResult))

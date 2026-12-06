@@ -6,6 +6,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(projects.shared.feature.voice.api)
+            implementation(projects.shared.feature.voice.uiShared)
         }
     }
 }

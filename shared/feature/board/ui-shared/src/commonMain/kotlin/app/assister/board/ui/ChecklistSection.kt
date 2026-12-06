@@ -108,3 +108,9 @@ private fun ChecklistSection_ErrorPreview() {
         ChecklistSection(previewCardDetails.copy(checklistAddError = true), {}, {})
     }
 }
+
+@Composable
+@Preview(name = "Добавление пункта", widthDp = 355)
+private fun ChecklistSection_AddingPreview() {
+    AssisterPreview { ChecklistSection(previewCardDetails.copy(checklistAdding = true), {}, {}) }
+}

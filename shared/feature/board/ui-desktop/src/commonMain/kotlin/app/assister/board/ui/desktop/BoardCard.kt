@@ -189,3 +189,39 @@ private fun BoardCard_MoveFailedPreview() {
         )
     }
 }
+
+@Composable
+@Preview(name = "Сохранение статуса", widthDp = 260)
+private fun BoardCard_StatusSavingPreview() {
+    AssisterPreview {
+        BoardCard(
+            card = previewBoardCard.copy(statusSaving = true), columns = previewBoard.columns, currentColumnId = previewBoardColumn.id,
+            onIntent = {}, selected = false, dragging = false, moving = false, moveFailed = false,
+            onBounds = {}, onDispose = {}, onDragStart = {}, onDragUpdate = {}, onDragEnd = {}, onDragCancel = {},
+        )
+    }
+}
+
+@Composable
+@Preview(name = "Ошибка статуса", widthDp = 260)
+private fun BoardCard_StatusErrorPreview() {
+    AssisterPreview {
+        BoardCard(
+            card = previewBoardCard.copy(statusError = true), columns = previewBoard.columns, currentColumnId = previewBoardColumn.id,
+            onIntent = {}, selected = false, dragging = false, moving = false, moveFailed = false,
+            onBounds = {}, onDispose = {}, onDragStart = {}, onDragUpdate = {}, onDragEnd = {}, onDragCancel = {},
+        )
+    }
+}
+
+@Composable
+@Preview(name = "Перетаскивание, переносилась", widthDp = 260)
+private fun BoardCard_DraggingPreview() {
+    AssisterPreview {
+        BoardCard(
+            card = previewBoardCard.copy(carryCount = 2), columns = previewBoard.columns, currentColumnId = previewBoardColumn.id,
+            onIntent = {}, selected = false, dragging = true, moving = false, moveFailed = false,
+            onBounds = {}, onDispose = {}, onDragStart = {}, onDragUpdate = {}, onDragEnd = {}, onDragCancel = {},
+        )
+    }
+}

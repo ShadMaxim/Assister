@@ -86,15 +86,18 @@ include(":shared:feature:search:ui-shared")
 
 include(":shared:feature:settings:api")
 include(":shared:feature:settings:impl")
+include(":shared:feature:settings:ui-shared")
 include(":shared:feature:settings:ui-desktop")
 include(":shared:feature:settings:ui-mobile")
 
 include(":shared:feature:voice:api")
 include(":shared:feature:voice:impl")
+include(":shared:feature:voice:ui-shared")
 include(":shared:feature:voice:ui-desktop")
 include(":shared:feature:voice:ui-mobile")
 
 include(":shared:feature:weekarchive:api")
 include(":shared:feature:weekarchive:impl")
+include(":shared:feature:weekarchive:ui-shared")
 include(":shared:feature:weekarchive:ui-desktop")
 include(":shared:feature:weekarchive:ui-mobile")

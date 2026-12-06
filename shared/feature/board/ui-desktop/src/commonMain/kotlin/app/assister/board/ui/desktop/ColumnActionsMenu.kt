@@ -48,3 +48,13 @@ private fun ColumnActionsMenu_CustomPreview() {
         }
     }
 }
+
+@Composable
+@Preview(name = "Можно двигать в обе стороны")
+private fun ColumnActionsMenu_BothDirectionsPreview() {
+    AssisterPreview {
+        Column(Modifier.background(AssisterTheme.colors.surfaceRaised)) {
+            ColumnActionsMenu(isCustom = true, canMoveLeft = true, canMoveRight = true, onRename = {}, onMove = {}, onDelete = {})
+        }
+    }
+}

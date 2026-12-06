@@ -12,6 +12,7 @@ import app.assister.board.ui.preview.previewBoard
 import app.assister.board.ui.preview.previewBoardColumn
 import app.assister.core.ui.preview.AssisterPreview
 import app.assister.core.ui.theme.AssisterTheme
+import app.assister.board.ui.preview.previewCustomColumn
 
 @Composable
 fun BoardCardMoveMenu(columns: List<ColumnItem>, currentColumnId: String, onMove: (String) -> Unit) {
@@ -27,6 +28,16 @@ private fun BoardCardMoveMenu_ColumnsPreview() {
     AssisterPreview {
         Column(Modifier.background(AssisterTheme.colors.surfaceRaised)) {
             BoardCardMoveMenu(previewBoard.columns, previewBoardColumn.id, onMove = {})
+        }
+    }
+}
+
+@Composable
+@Preview(name = "Из пользовательской колонки")
+private fun BoardCardMoveMenu_FromCustomPreview() {
+    AssisterPreview {
+        Column(Modifier.background(AssisterTheme.colors.surfaceRaised)) {
+            BoardCardMoveMenu(previewBoard.columns, previewCustomColumn.id, onMove = {})
         }
     }
 }

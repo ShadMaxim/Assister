@@ -154,3 +154,9 @@ private fun NewProjectDialogContent_ErrorPreview() {
         NewProjectDialogContent(previewRootBoard.copy(projectCreationError = true), {}, initialName = "Мой проект")
     }
 }
+
+@Composable
+@Preview(name = "Создание", widthDp = 550, heightDp = 510)
+private fun NewProjectDialogContent_CreatingPreview() {
+    AssisterPreview(padding = 0.dp) { NewProjectDialogContent(previewRootBoard.copy(isCreatingProject = true), {}, initialName = "Мой проект") }
+}
