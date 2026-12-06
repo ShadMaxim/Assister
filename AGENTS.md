@@ -70,9 +70,16 @@ shared/feature/weekarchive/{api,impl,ui-*} архив закрытых неде�
 | `assister.metro` | добавить к модулю с аннотациями Metro |
 | `assister.feature.api` | `feature/<name>/api` |
 | `assister.feature.impl` | `feature/<name>/impl` (уже включает Metro, MVIKotlin, Decompose, core и domain api) |
-| `assister.feature.ui` | `feature/<name>/ui` (уже включает Compose, Decompose, `shared:core:ui`) |
+| `assister.feature.ui` | `feature/<name>/ui-desktop`, `ui-mobile`, `ui-shared` (уже включает Compose, Decompose, Metro, `shared:core:ui`, `shared:core:render`; проверяет зависимости UI-модулей) |
 
 Версии библиотек — только в `gradle/libs.versions.toml`.
+
+## Как добавить
+
+- **Фичу:** модули `api`, `impl`, нужные `ui-*` и строки `include(...)`. В `api` — `XxxComponent` с `Factory`, `XxxUiState`, `XxxIntent`, `XxxUi`; в `impl` — `DefaultXxxComponent`, Store, маппер; в `ui-desktop`/`ui-mobile` — `DesktopXxxUi`/`MobileXxxUi`, общие части — в `ui-shared`. Затем `Child` в `RootComponent`, `XxxUi` в конструкторах `DesktopRootUi` и `MobileRootUi`, `ui-desktop` — в `apps/desktop`, `ui-mobile` — в `apps/android`.
+- **Платформенную возможность:** `shared/core/<x>/api` (интерфейс, `assister.kmp.library`) и `shared/core/<x>/impl` (реализации и привязки Metro в `desktopMain`/`androidMain`, плюс `assister.metro`). Фичи и домен подключают `api`, приложения — `impl`. Разные реализации macOS и Windows выбирает привязка по `HostOs` (образец — `DesktopSystemBindings`).
+- **Источник данных:** модуль `shared/data/<источник>`; код только одной платформы — в своём модуле с кодом в `desktopMain` или `androidMain`, его подключает только нужное приложение (образец — `data/prototype`).
+- **Шаг запуска:** класс `StartupStep` с `@ContributesIntoSet(AppScope::class)` рядом с кодом и место в `StartupOrder`.
 
 ## Устройство фичи
 
