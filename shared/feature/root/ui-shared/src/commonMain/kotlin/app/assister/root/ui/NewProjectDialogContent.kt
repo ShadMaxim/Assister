@@ -66,32 +66,62 @@ fun NewProjectDialogContent(
         }
     }
     Column(
-        Modifier.width(NewProjectDialogContentDimens.projectDialogWidth).height(NewProjectDialogContentDimens.projectDialogHeight)
+        Modifier.width(NewProjectDialogContentDimens.projectDialogWidth)
+            .height(NewProjectDialogContentDimens.projectDialogHeight)
             .background(colors.surfaceRaised, AssisterTheme.shapes.dialog)
-            .border(NewProjectDialogContentDimens.hairlineStroke, colors.borderStrong, AssisterTheme.shapes.dialog)
-            .padding(horizontal = NewProjectDialogContentDimens.spacingXxl, vertical = NewProjectDialogContentDimens.spacingXl)
+            .border(
+                NewProjectDialogContentDimens.hairlineStroke,
+                colors.borderStrong,
+                AssisterTheme.shapes.dialog
+            )
+            .padding(
+                horizontal = NewProjectDialogContentDimens.spacingXxl,
+                vertical = NewProjectDialogContentDimens.spacingXl
+            )
             .onPreviewKeyEvent { event ->
-                if (event.key == Key.Enter && event.type == KeyEventType.KeyDown) { submit(); true } else false
+                if (event.key == Key.Enter && event.type == KeyEventType.KeyDown) {
+                    submit();
+                    true
+                } else false
             },
         verticalArrangement = Arrangement.spacedBy(NewProjectDialogContentDimens.spacingXl),
     ) {
         Text("Новый проект", style = t.screenTitle, color = colors.textPrimary)
         Column(verticalArrangement = Arrangement.spacedBy(NewProjectDialogContentDimens.spacingXs)) {
             Text("НАЗВАНИЕ", style = t.label, color = colors.textMuted)
-            AssisterTextField(name, { name = it }, "Название проекта", submit,
-                Modifier.fillMaxWidth().height(NewProjectDialogContentDimens.projectInputHeight).focusRequester(focus))
+            AssisterTextField(
+                name, { name = it }, "Название проекта", submit,
+                Modifier.fillMaxWidth().height(NewProjectDialogContentDimens.projectInputHeight)
+                    .focusRequester(focus)
+            )
         }
         Column(verticalArrangement = Arrangement.spacedBy(NewProjectDialogContentDimens.spacingXs)) {
             Text("ЦВЕТ", style = t.label, color = colors.textMuted)
             Row(horizontalArrangement = Arrangement.spacedBy(NewProjectDialogContentDimens.spacingS)) {
-                val names = listOf("Зелёный", "Синий", "Жёлтый", "Розовый", "Фиолетовый", "Бирюзовый")
+                val names =
+                    listOf("Зелёный", "Синий", "Жёлтый", "Розовый", "Фиолетовый", "Бирюзовый")
                 ProjectColor.entries.forEachIndexed { index, choice ->
-                    Box(Modifier.size(NewProjectDialogContentDimens.navItem)
-                        .then(if (choice == color) Modifier.border(NewProjectDialogContentDimens.progressStroke, colors.textPrimary, shape) else Modifier)
+                    Box(
+                        modifier = Modifier.size(NewProjectDialogContentDimens.navItem)
+                        .then(
+                            if (choice == color) Modifier.border(
+                                NewProjectDialogContentDimens.progressStroke,
+                                colors.textPrimary,
+                                shape
+                            ) else Modifier
+                        )
                         .semantics { contentDescription = names[index] }
-                        .selectable(choice == color, enabled = !state.isCreatingProject, role = Role.RadioButton) { color = choice },
-                        contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(NewProjectDialogContentDimens.spacingXl).background(colors.projects.all[index], AssisterTheme.shapes.tag))
+                        .selectable(
+                            choice == color,
+                            enabled = !state.isCreatingProject,
+                            role = Role.RadioButton
+                        ) { color = choice },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            Modifier.size(NewProjectDialogContentDimens.spacingXl)
+                                .background(colors.projects.all[index], AssisterTheme.shapes.tag)
+                        )
                     }
                 }
             }
@@ -99,31 +129,85 @@ fun NewProjectDialogContent(
         Column(verticalArrangement = Arrangement.spacedBy(NewProjectDialogContentDimens.spacingXs)) {
             Text("КОЛОНКИ ПО УМОЛЧАНИЮ", style = t.label, color = colors.textMuted)
             Row(horizontalArrangement = Arrangement.spacedBy(NewProjectDialogContentDimens.spacingXs)) {
-                listOf("Текущая неделя" to state.currentWeekDates, "Следующая неделя" to state.nextWeekDates, "Позже" to "без даты").forEach { (title, dates) ->
-                    Column(Modifier.weight(1f).background(colors.bgBase, shape).border(NewProjectDialogContentDimens.hairlineStroke, colors.borderDefault, shape).padding(NewProjectDialogContentDimens.spacingS)) {
+                listOf(
+                    "Текущая неделя" to state.currentWeekDates,
+                    "Следующая неделя" to state.nextWeekDates,
+                    "Позже" to "без даты"
+                ).forEach { (title, dates) ->
+                    Column(
+                        Modifier.weight(1f).background(colors.bgBase, shape).border(
+                            NewProjectDialogContentDimens.hairlineStroke,
+                            colors.borderDefault,
+                            shape
+                        ).padding(NewProjectDialogContentDimens.spacingS)
+                    ) {
                         Text(title, style = t.bodyStrong, color = colors.textPrimary, maxLines = 1)
                         Text(dates, style = t.meta, color = colors.textMuted)
                     }
                 }
             }
-            Text("Системные колонки можно переименовать — их роль при закрытии недели сохранится. Свои колонки добавляются на доске.", style = t.caption, color = colors.textMuted)
+            Text(
+                "Системные колонки можно переименовать — их роль при закрытии недели сохранится. Свои колонки добавляются на доске.",
+                style = t.caption,
+                color = colors.textMuted
+            )
         }
-        Row(Modifier.fillMaxWidth().toggleable(pinned, enabled = !state.isCreatingProject, role = Role.Switch) { pinned = it }, verticalAlignment = Alignment.CenterVertically) {
-            Text("Закрепить в боковой панели", Modifier.weight(1f), style = t.body, color = colors.textPrimary)
-            Box(Modifier.width(NewProjectDialogContentDimens.projectSwitchWidth).height(NewProjectDialogContentDimens.projectSwitchHeight).background(if (pinned) colors.accent else colors.controlOff, CircleShape).padding(NewProjectDialogContentDimens.progressStroke)) {
-                Box(Modifier.size(NewProjectDialogContentDimens.projectSwitchThumb).align(if (pinned) Alignment.CenterEnd else Alignment.CenterStart).background(colors.textSecondary, CircleShape))
+        Row(
+            Modifier.fillMaxWidth()
+                .toggleable(pinned, enabled = !state.isCreatingProject, role = Role.Switch) {
+                    pinned = it
+                }, verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Закрепить в боковой панели",
+                Modifier.weight(1f),
+                style = t.body,
+                color = colors.textPrimary
+            )
+            Box(
+                Modifier.width(NewProjectDialogContentDimens.projectSwitchWidth)
+                    .height(NewProjectDialogContentDimens.projectSwitchHeight)
+                    .background(if (pinned) colors.accent else colors.controlOff, CircleShape)
+                    .padding(NewProjectDialogContentDimens.progressStroke)
+            ) {
+                Box(
+                    Modifier.size(NewProjectDialogContentDimens.projectSwitchThumb)
+                        .align(if (pinned) Alignment.CenterEnd else Alignment.CenterStart)
+                        .background(colors.textSecondary, CircleShape)
+                )
             }
         }
-        if (state.projectCreationError) Text("Не удалось создать проект. Попробуйте ещё раз.", style = t.caption, color = colors.danger)
+        if (state.projectCreationError) Text(
+            "Не удалось создать проект. Попробуйте ещё раз.",
+            style = t.caption,
+            color = colors.danger
+        )
         Spacer(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Box(Modifier.height(NewProjectDialogContentDimens.projectButtonHeight).border(NewProjectDialogContentDimens.hairlineStroke, colors.borderStrong, shape)
-                .clickable(enabled = !state.isCreatingProject) { onIntent(BoardIntent.CloseProjectDialog) }.padding(horizontal = NewProjectDialogContentDimens.spacingL), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.height(NewProjectDialogContentDimens.projectButtonHeight).border(
+                NewProjectDialogContentDimens.hairlineStroke,
+                colors.borderStrong,
+                shape
+            )
+                .clickable(enabled = !state.isCreatingProject) { onIntent(BoardIntent.CloseProjectDialog) }
+                .padding(horizontal = NewProjectDialogContentDimens.spacingL),
+                contentAlignment = Alignment.Center
+            ) {
                 Text("Отмена", style = t.body, color = colors.textPrimary)
             }
             Spacer(Modifier.width(NewProjectDialogContentDimens.spacingS))
-            Box(Modifier.height(NewProjectDialogContentDimens.projectButtonHeight).background(if (name.isNotBlank() && !state.isCreatingProject) colors.accent else colors.controlOff, shape)
-                .clickable(enabled = name.isNotBlank() && !state.isCreatingProject, onClick = submit).padding(horizontal = NewProjectDialogContentDimens.spacingL), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.height(NewProjectDialogContentDimens.projectButtonHeight).background(
+                    if (name.isNotBlank() && !state.isCreatingProject) colors.accent else colors.controlOff,
+                    shape
+                )
+                    .clickable(
+                        enabled = name.isNotBlank() && !state.isCreatingProject,
+                        onClick = submit
+                    ).padding(horizontal = NewProjectDialogContentDimens.spacingL),
+                contentAlignment = Alignment.Center
+            ) {
                 Text("Создать ↵", style = t.bodyStrong, color = colors.onAccent)
             }
         }
@@ -151,12 +235,22 @@ private fun NewProjectDialogContent_FilledPreview() {
 @Preview(name = "Ошибка создания", widthDp = 550, heightDp = 510)
 private fun NewProjectDialogContent_ErrorPreview() {
     AssisterPreview(padding = 0.dp) {
-        NewProjectDialogContent(previewRootBoard.copy(projectCreationError = true), {}, initialName = "Мой проект")
+        NewProjectDialogContent(
+            previewRootBoard.copy(projectCreationError = true),
+            {},
+            initialName = "Мой проект"
+        )
     }
 }
 
 @Composable
 @Preview(name = "Создание", widthDp = 550, heightDp = 510)
 private fun NewProjectDialogContent_CreatingPreview() {
-    AssisterPreview(padding = 0.dp) { NewProjectDialogContent(previewRootBoard.copy(isCreatingProject = true), {}, initialName = "Мой проект") }
+    AssisterPreview(padding = 0.dp) {
+        NewProjectDialogContent(
+            previewRootBoard.copy(
+                isCreatingProject = true
+            ), {}, initialName = "Мой проект"
+        )
+    }
 }

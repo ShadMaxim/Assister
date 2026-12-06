@@ -96,32 +96,46 @@ private fun WeekArchiveScreenPreview(state: WeekArchiveState) {
 
 @Composable
 @Preview(name = "Архив проекта", widthDp = 412, heightDp = 915)
-private fun WeekArchiveScreen_ContentPreview() = WeekArchiveScreenPreview(previewWeekArchive)
+private fun WeekArchiveScreen_ContentPreview() = WeekArchiveScreenPreview(state = previewWeekArchive)
 
 @Composable
 @Preview(name = "Архив входящих", widthDp = 412, heightDp = 915)
-private fun WeekArchiveScreen_InboxPreview() = WeekArchiveScreenPreview(previewWeekArchive.copy(projectName = "Входящие", isInbox = true, selectedCard = null))
+private fun WeekArchiveScreen_InboxPreview() = WeekArchiveScreenPreview(
+    state = previewWeekArchive.copy(projectName = "Входящие", isInbox = true, selectedCard = null)
+)
 
 @Composable
 @Preview(name = "Возвращаем", widthDp = 412, heightDp = 915)
-private fun WeekArchiveScreen_ReturningPreview() = WeekArchiveScreenPreview(previewWeekArchive.copy(returning = true, returnEnabled = false))
+private fun WeekArchiveScreen_ReturningPreview() = WeekArchiveScreenPreview(
+    state = previewWeekArchive.copy(returning = true, returnEnabled = false)
+)
 
 @Composable
 @Preview(name = "Ошибка возврата", widthDp = 412, heightDp = 915)
-private fun WeekArchiveScreen_ReturnErrorPreview() = WeekArchiveScreenPreview(previewWeekArchive.copy(returnMessage = "Не удалось вернуть карточку. Попробуйте ещё раз."))
+private fun WeekArchiveScreen_ReturnErrorPreview() = WeekArchiveScreenPreview(
+    state = previewWeekArchive.copy(returnMessage = "Не удалось вернуть карточку. Попробуйте ещё раз.")
+)
 
 @Composable
 @Preview(name = "Нет карточек недели", widthDp = 412, heightDp = 915)
-private fun WeekArchiveScreen_NoCardsPreview() = WeekArchiveScreenPreview(previewWeekArchive.copy(cards = emptyList(), selectedCard = null))
+private fun WeekArchiveScreen_NoCardsPreview() = WeekArchiveScreenPreview(
+    state = previewWeekArchive.copy(cards = emptyList(), selectedCard = null)
+)
 
 @Composable
 @Preview(name = "Пустой архив", widthDp = 412, heightDp = 915)
-private fun WeekArchiveScreen_EmptyPreview() = WeekArchiveScreenPreview(WeekArchiveState("Android", loading = false))
+private fun WeekArchiveScreen_EmptyPreview() = WeekArchiveScreenPreview(
+    state = WeekArchiveState("Android", loading = false)
+)
 
 @Composable
 @Preview(name = "Загрузка", widthDp = 412, heightDp = 915)
-private fun WeekArchiveScreen_LoadingPreview() = WeekArchiveScreenPreview(WeekArchiveState("Android"))
+private fun WeekArchiveScreen_LoadingPreview() = WeekArchiveScreenPreview(
+    state = WeekArchiveState("Android")
+)
 
 @Composable
 @Preview(name = "Ошибка", widthDp = 412, heightDp = 915)
-private fun WeekArchiveScreen_ErrorPreview() = WeekArchiveScreenPreview(WeekArchiveState("Android", loading = false, error = true))
+private fun WeekArchiveScreen_ErrorPreview() = WeekArchiveScreenPreview(
+    state = WeekArchiveState(projectName = "Android", loading = false, error = true)
+)

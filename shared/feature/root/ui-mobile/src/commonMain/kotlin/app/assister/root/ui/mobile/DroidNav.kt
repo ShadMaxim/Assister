@@ -23,29 +23,71 @@ import androidx.compose.ui.tooling.preview.Preview
 import app.assister.core.ui.preview.AssisterMobilePreview
 
 @Composable
-internal fun DroidNav(selected: DroidTab?, count: Int, recording: Boolean, onTab: (DroidTab) -> Unit, onVoice: () -> Unit) {
+internal fun DroidNav(
+    selected: DroidTab?,
+    count: Int,
+    recording: Boolean,
+    onTab: (DroidTab) -> Unit,
+    onVoice: () -> Unit
+) {
     val colors = AssisterTheme.colors
     Row(
         Modifier.fillMaxWidth().height(AssisterSizes.Android.bottomNav)
             .background(colors.surfaceSidebar)
-            .drawBehind { drawLine(colors.borderDefault, Offset.Zero, Offset(size.width, 0f), AssisterSizes.Stroke.hairline.toPx()) },
+            .drawBehind {
+                drawLine(
+                    colors.borderDefault,
+                    Offset.Zero,
+                    Offset(size.width, 0f),
+                    AssisterSizes.Stroke.hairline.toPx()
+                )
+            },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        NavItem(0, "Моя неделя", selected == DroidTab.Week, Modifier.weight(1f), { onTab(DroidTab.Week) })
-        NavItem(1, "Проекты", selected == DroidTab.Projects, Modifier.weight(1f), { onTab(DroidTab.Projects) })
+        NavItem(
+            0,
+            "Моя неделя",
+            selected == DroidTab.Week,
+            Modifier.weight(1f),
+            { onTab(DroidTab.Week) })
+        NavItem(
+            1,
+            "Проекты",
+            selected == DroidTab.Projects,
+            Modifier.weight(1f),
+            { onTab(DroidTab.Projects) })
         Box(
-            Modifier.padding(horizontal = AssisterSpacing.columnInset).size(AssisterSizes.Android.micButton)
-                .drawBehind { if (recording) drawCircle(colors.accent.copy(alpha = 0.18f), radius = size.minDimension / 2 + AssisterSpacing.columnInset.toPx()) }
+            modifier = Modifier.padding(horizontal = AssisterSpacing.columnInset)
+                .size(AssisterSizes.Android.micButton)
+                .drawBehind {
+                    if (recording) drawCircle(
+                        colors.accent.copy(alpha = 0.18f),
+                        radius = size.minDimension / 2 + AssisterSpacing.columnInset.toPx()
+                    )
+                }
                 .background(colors.accent, CircleShape)
                 .clickable(role = Role.Button, onClick = onVoice)
                 .semantics {
-                    contentDescription = if (recording) "Голосовая команда, идёт запись" else "Голосовая команда"
-                    toggleableState = ToggleableState(recording)
+                    contentDescription =
+                        if (recording) "Голосовая команда, идёт запись" else "Голосовая команда"
+                    toggleableState = ToggleableState(value = recording)
                 },
             contentAlignment = Alignment.Center,
-        ) { NavIcon(4, colors.onAccent) }
-        NavItem(2, "Входящие", selected == DroidTab.Inbox, Modifier.weight(1f), { onTab(DroidTab.Inbox) }, count)
-        NavItem(3, "Архив", selected == DroidTab.Archive, Modifier.weight(1f), { onTab(DroidTab.Archive) })
+        ) { NavIcon(icon = 4, color = colors.onAccent) }
+        NavItem(
+            icon = 2,
+            label = "Входящие",
+            selected = selected == DroidTab.Inbox,
+            modifier = Modifier.weight(1f),
+            onClick = { onTab(DroidTab.Inbox) },
+            count = count
+        )
+        NavItem(
+            3,
+            "Архив",
+            selected == DroidTab.Archive,
+            Modifier.weight(1f),
+            { onTab(DroidTab.Archive) })
     }
 }
 

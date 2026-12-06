@@ -19,20 +19,32 @@ import androidx.compose.ui.tooling.preview.Preview
 import app.assister.core.ui.preview.AssisterMobilePreview
 
 @Composable
-internal fun NavItem(icon: Int, label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit, count: Int = 0) {
+internal fun NavItem(
+    icon: Int,
+    label: String,
+    selected: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+    count: Int = 0
+) {
     Column(
-        modifier.height(AssisterSizes.Android.micButton)
+        modifier = modifier.height(AssisterSizes.Android.micButton)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        val color = if (selected) AssisterTheme.colors.textPrimary else AssisterTheme.colors.textSecondary
+        val color =
+            if (selected) AssisterTheme.colors.textPrimary else AssisterTheme.colors.textSecondary
         Box {
-            NavIcon(icon, color)
+            NavIcon(
+                icon = icon,
+                color = color
+            )
             if (count > 0) {
                 Text(
-                    count.toString(),
-                    Modifier.align(Alignment.TopEnd).offset(x = AssisterSpacing.m, y = -AssisterSpacing.xs)
+                    text = count.toString(),
+                    modifier = Modifier.align(Alignment.TopEnd)
+                        .offset(x = AssisterSpacing.m, y = -AssisterSpacing.xs)
                         .background(AssisterTheme.colors.danger, CircleShape)
                         .padding(horizontal = AssisterSpacing.xs),
                     color = AssisterTheme.colors.bgBase,
@@ -40,8 +52,16 @@ internal fun NavItem(icon: Int, label: String, selected: Boolean, modifier: Modi
                 )
             }
         }
-        Spacer(Modifier.height(AssisterSpacing.xs))
-        Text(label, color = color, style = AssisterTheme.typography.caption.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal), maxLines = 1)
+        Spacer(modifier = Modifier.height(AssisterSpacing.xs))
+        Text(
+            text = label,
+            color = color,
+            style = AssisterTheme.typography.caption.copy(
+                fontWeight = if (selected) FontWeight.SemiBold
+                else FontWeight.Normal
+            ),
+            maxLines = 1
+        )
     }
 }
 

@@ -101,11 +101,25 @@ internal fun VoiceScreen(state: VoiceUiState, onIntent: (VoiceIntent) -> Unit) {
                     TransformedText(text, OffsetMapping.Identity)
                 }
                 BasicTextField(
-                    value = state.text, onValueChange = { onIntent(VoiceIntent.EditText(it)) }, readOnly = state.stage != VoiceStage.Editing,
-                    modifier = Modifier.fillMaxWidth().focusRequester(inputFocus).semantics { contentDescription = "Текст голосовой команды" },
-                    textStyle = AssisterTheme.typography.searchInput.copy(color = colors.textPrimary), cursorBrush = SolidColor(colors.accent),
+                    value = state.text,
+                    onValueChange = { onIntent(VoiceIntent.EditText(it)) },
+                    readOnly = state.stage != VoiceStage.Editing,
+                    modifier = Modifier.fillMaxWidth()
+                        .focusRequester(inputFocus)
+                        .semantics { contentDescription = "Текст голосовой команды" },
+                    textStyle = AssisterTheme.typography.searchInput.copy(color = colors.textPrimary),
+                    cursorBrush = SolidColor(colors.accent),
                     visualTransformation = transformation,
-                    decorationBox = { field -> Box { if (state.text.isEmpty()) Text("Скажите команду…", color = colors.textMuted, style = AssisterTheme.typography.searchInput); field() } },
+                    decorationBox = { field ->
+                        Box {
+                            if (state.text.isEmpty()) Text(
+                                "Скажите команду…",
+                                color = colors.textMuted,
+                                style = AssisterTheme.typography.searchInput
+                            );
+                            field()
+                        }
+                    },
                 )
             }
             if (state.fields.isNotEmpty() && state.stage != VoiceStage.Candidates && state.stage != VoiceStage.Result) {

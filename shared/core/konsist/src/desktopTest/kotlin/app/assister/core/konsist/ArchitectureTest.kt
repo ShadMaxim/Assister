@@ -1,5 +1,7 @@
 package app.assister.core.konsist
 
+import app.assister.core.konsist.parser.parenthesizedContentAt
+import app.assister.core.konsist.parser.splitTopLevelCommaSeparated
 import com.lemonappdev.konsist.api.Konsist
 import com.lemonappdev.konsist.api.declaration.KoFileDeclaration
 import com.lemonappdev.konsist.api.verify.assertFalse
@@ -11,7 +13,7 @@ import kotlin.test.assertTrue as assertNotEmpty
 class ArchitectureTest {
 
     private val files: List<KoFileDeclaration> =
-        Konsist.scopeFromProject().files.filterNot { "/build/" in it.path || "/build-logic/" in it.path }
+        Konsist.scopeFromProject().files.filterNot { "/build/" in it.path || "/build-logic/" in it.path || "/docs/" in it.path }
 
     private val mainFiles = files.filter { "/src/commonMain/" in it.path || "/src/desktopMain/" in it.path || "/src/androidMain/" in it.path }
 
@@ -74,6 +76,39 @@ class ArchitectureTest {
             .filter { declaration -> declaration.parents().any { it.name.endsWith("Ui") } }
             .requireNotEmpty()
             .assertTrue { it.hasAnnotationWithName("ContributesBinding") }
+    }
+
+    @Test
+    fun `production code does not block coroutine threads`() {
+        mainFiles.filterNot { it.path.endsWith("/apps/desktop/src/desktopMain/kotlin/app/assister/desktop/Main.kt") }.requireNotEmpty().assertFalse { file ->
+            Regex("\\brunBlocking\\s*\\{").containsMatchIn(file.text)
+        }
+    }
+
+    @Test
+    fun `production code does not print directly to stdout`() {
+        mainFiles.filterNot { it.path.endsWith("/apps/desktop/src/desktopMain/kotlin/app/assister/desktop/Main.kt") }.requireNotEmpty().assertFalse { file ->
+            Regex("\\bprintln\\s*\\(").containsMatchIn(file.text)
+        }
+    }
+
+    @Test
+    fun `use cases do not depend on Android APIs`() {
+        files.filter { "/shared/domain/api/src/commonMain/" in it.path && it.name.endsWith("UseCase") }
+            .requireNotEmpty()
+            .assertFalse { file -> file.imports.any { it.name.startsWith("android.") } }
+    }
+
+    @Test
+    fun `Compose lazy collection items provide stable keys`() {
+        files.filter { "/src/" in it.path && "/shared/feature/" in it.path && it.text.contains("@Composable") }
+            .requireNotEmpty()
+            .assertFalse { file ->
+                Regex("\\bitems\\s*\\(").findAll(file.text).any { match ->
+                    file.text.parenthesizedContentAt(match.range.last).splitTopLevelCommaSeparated()
+                        .none { Regex("^\\s*key\\s*=").containsMatchIn(it) }
+                }
+            }
     }
 
     /** Пустой список прошёл бы любое правило: так ломается фильтр после переноса файлов. */

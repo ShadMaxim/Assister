@@ -8,9 +8,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 val previewWeekArchive = WeekArchiveState(
     projectName = "Android",
-    weeks = listOf(WeekArchiveItem("2026-11-23", "23.11 — 29.11", 1, 2, 1)),
+    weeks = listOf(WeekArchiveItem(start = "2026-11-23", dates = "23.11 — 29.11", archived = 1, carried = 2, raised = 1)),
     selectedWeek = "2026-11-23",
-    cards = listOf(WeekArchiveCard("prototype", "Проверить прототип", "27.11", 1)),
+    cards = listOf(WeekArchiveCard(id = "prototype", title = "Проверить прототип", doneAt = "27.11", carryCount = 1)),
     selectedCard = "prototype",
     loading = false,
     returnHint = "Карточка вернётся в текущую неделю со статусом «Открыта».",

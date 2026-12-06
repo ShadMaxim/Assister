@@ -30,7 +30,7 @@ build-logic/                    convention plugins (included build)
 apps/desktop/                   точка входа desktop: окно, трей и меню, граф Metro, жизненный цикл Decompose
 apps/android/                   точка входа Android: Application с графом Metro, Activity с корнем Decompose
 shared/core/coroutines/         AppDispatchers
-shared/core/konsist/            тесты архитектуры на Konsist по исходникам всего проекта
+shared/core/konsist/            архитектурные проверки на Konsist: слои use case/repository, KMP API-границы, DI-фабрики, bindings UI, блокирующие корутины, stdout, Android-зависимости use case и стабильные ключи lazy-списков
 shared/core/database/           Room: AssisterDatabase, сущности, DAO, AssisterMigrations, схемы в schemas/
 shared/core/decompose/          componentScope, Store → StateFlow UI-состояния, labels
 shared/core/di/                 общая StoreFactory MVIKotlin
