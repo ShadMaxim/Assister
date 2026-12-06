@@ -33,7 +33,7 @@ internal fun ReviewCard(card: MyWeekCardItem, onIntent: (MyWeekIntent) -> Unit, 
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FridayReviewDimens.spacingS)) {
             Text(if (card.isDone) "✓" else "○", style = type.bodyStrong, color = if (card.isDone) colors.accentText else colors.textMuted)
-            Text(card.title, Modifier.weight(1f).then(if (card.isDone) Modifier else Modifier.clickable(role = Role.Button) {
+            Text(text = card.title, modifier = Modifier.weight(1f).then(if (card.isDone) Modifier else Modifier.clickable(role = Role.Button) {
                 onIntent(MyWeekIntent.OpenCard(card.id))
             }),
                 style = type.body, color = colors.textPrimary)
@@ -51,7 +51,7 @@ internal fun ReviewCard(card: MyWeekCardItem, onIntent: (MyWeekIntent) -> Unit, 
                     onIntent(MyWeekIntent.DeferReviewCard(card.id))
                 }
                 ReviewAction(
-                    if (card.reviewKeptInPlan) "Оставлено" else "Оставить в плане",
+                    label = if (card.reviewKeptInPlan) "Оставлено" else "Оставить в плане",
                     enabled = enabled,
                     compact = compact,
                     modifier = actionModifier,

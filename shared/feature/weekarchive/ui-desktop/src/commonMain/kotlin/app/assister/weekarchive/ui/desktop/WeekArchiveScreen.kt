@@ -67,7 +67,7 @@ internal fun WeekArchiveScreen(
             Text(if (state.isInbox) "← Входящие" else "← Доска", Modifier.clickable(onClick = onBack).padding(WeekArchiveScreenDimens.spacingS), style = type.body, color = colors.textSecondary)
             state.weeks.forEach { week ->
                 Column(
-                    Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth()
                         .background(if (week.start == state.selectedWeek) colors.surfaceSelected else colors.surfaceSidebar, AssisterTheme.shapes.item)
                         .clickable { onSelect(week.start) }.padding(WeekArchiveScreenDimens.spacingS),
                 ) {
@@ -93,7 +93,7 @@ internal fun WeekArchiveScreen(
                         Text(if (state.isInbox) "Закрыто ${week.archived}" else "Закрыто ${week.archived} · Перенесено ${week.carried} · Из плана ${week.raised}", style = type.body, color = colors.textSecondary)
                         state.cards.forEach { card ->
                             val selected = card.id == state.selectedCard
-                            Row(Modifier.fillMaxWidth()
+                            Row(modifier = Modifier.fillMaxWidth()
                                 .then(if (selected) Modifier.bringIntoViewRequester(selectedCardRequester) else Modifier)
                                 .semantics { this.selected = selected }
                                 .background(if (selected) colors.surfaceSelected else colors.surfaceRaised, AssisterTheme.shapes.card)
@@ -107,8 +107,8 @@ internal fun WeekArchiveScreen(
                         }
                         if (state.selectedCard != null) {
                             Row(horizontalArrangement = Arrangement.spacedBy(WeekArchiveScreenDimens.spacingS), verticalAlignment = Alignment.CenterVertically) {
-                                Text(if (state.returning) "Возвращаем…" else "Вернуть в работу",
-                                    Modifier.semantics { contentDescription = "Вернуть в работу" }
+                                Text(text = if (state.returning) "Возвращаем…" else "Вернуть в работу",
+                                    modifier = Modifier.semantics { contentDescription = "Вернуть в работу" }
                                         .background(if (state.returnEnabled) colors.surfaceSelected else colors.surfaceRaised, AssisterTheme.shapes.item)
                                         .clickable(enabled = state.returnEnabled, role = Role.Button, onClick = onReturnCard)
                                         .padding(WeekArchiveScreenDimens.spacingS),

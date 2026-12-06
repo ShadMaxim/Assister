@@ -24,8 +24,8 @@ import app.assister.core.ui.theme.AssisterSpacing
 internal fun ReviewAction(label: String, enabled: Boolean, compact: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = AssisterTheme.colors
     Text(
-        label,
-        modifier.height(if (compact) AssisterSizes.Android.touchTarget else FridayReviewDimens.buttonHeight)
+        text = label,
+        modifier = modifier.height(if (compact) AssisterSizes.Android.touchTarget else FridayReviewDimens.buttonHeight)
             .background(if (enabled) colors.surfaceRaised else colors.controlOff, AssisterTheme.shapes.control)
             .border(FridayReviewDimens.hairline, colors.borderDefault, AssisterTheme.shapes.control)
             .semantics { contentDescription = label }

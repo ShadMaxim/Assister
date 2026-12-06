@@ -61,7 +61,7 @@ fun FridayReviewSection(
         if (groups.isEmpty()) {
             Text("На этой неделе пока нет карточек для обзора", style = type.body, color = colors.textSecondary)
         } else {
-            groups.forEach { group -> ReviewProject(group, onIntent, compact) { card ->
+            groups.forEach { group -> ReviewProject(group = group, onIntent = onIntent, compact = compact) { card ->
                 splitCard = card
                 splitTitle = "Продолжить: ${card.title}"
             } }
@@ -74,7 +74,7 @@ fun FridayReviewSection(
             properties = DialogProperties(usePlatformDefaultWidth = !compact),
         ) {
             Column(
-                (if (compact) Modifier.fillMaxWidth().padding(AssisterSpacing.xl) else Modifier.size(
+                modifier = (if (compact) Modifier.fillMaxWidth().padding(AssisterSpacing.xl) else Modifier.size(
                     width = FridayReviewDimens.dialogWidth,
                     height = AssisterSizes.Desktop.projectDialogHeight,
                 ))
@@ -89,11 +89,11 @@ fun FridayReviewSection(
                 Column(verticalArrangement = Arrangement.spacedBy(FridayReviewDimens.spacingXs)) {
                     Text("КАРТОЧКА-ПРОДОЛЖЕНИЕ", style = type.label, color = colors.textMuted)
                     AssisterTextField(
-                        splitTitle,
-                        { splitTitle = it },
-                        "Название карточки",
-                        { if (splitTitle.isNotBlank()) { onIntent(MyWeekIntent.SplitReviewCard(card.id, splitTitle)); splitCard = null } },
-                        Modifier.fillMaxWidth(),
+                        value = splitTitle,
+                        onValueChange = { splitTitle = it },
+                        placeholder = "Название карточки",
+                        onSubmit = { if (splitTitle.isNotBlank()) { onIntent(MyWeekIntent.SplitReviewCard(card.id, splitTitle)); splitCard = null } },
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 Text("Отмена", Modifier.align(Alignment.End).clickable(role = Role.Button) { splitCard = null }

@@ -21,7 +21,8 @@ val previewWeekCard = MyWeekCardItem(
 )
 
 val previewWeekGroup = MyWeekGroupItem(
-    "android", "Android", ProjectColor.Green, "1/2", persistentListOf(previewWeekCard), hiddenDone = 1,
+    projectId = "android", name = "Android", color = ProjectColor.Green, progress = "1/2",
+    cards = persistentListOf(previewWeekCard), hiddenDone = 1,
 )
 
 val previewWeekSummary = MyWeekSummaryItem(
@@ -50,8 +51,8 @@ val previewCarriedWeekCard = MyWeekCardItem(
 )
 
 val previewFridayReviewGroup = FridayReviewGroupItem(
-    "android", "Android", ProjectColor.Green,
-    persistentListOf(previewWeekCard.copy(id = "tests", title = "Прогнать UI-тесты", isDone = true), previewWeekCard.copy(carryCount = 1), previewCarriedWeekCard),
+    projectId = "android", name = "Android", color = ProjectColor.Green,
+    cards = persistentListOf(previewWeekCard.copy(id = "tests", title = "Прогнать UI-тесты", isDone = true), previewWeekCard.copy(carryCount = 1), previewCarriedWeekCard),
 )
 
 val previewFridayReview = FridayReviewItem(persistentListOf(previewFridayReviewGroup))

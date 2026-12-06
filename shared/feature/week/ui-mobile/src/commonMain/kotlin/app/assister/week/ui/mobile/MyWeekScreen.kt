@@ -51,14 +51,14 @@ internal fun MyWeekScreen(state: MyWeekUiState, onIntent: (MyWeekIntent) -> Unit
                             }
                         }
                     }
-                    Text(if (state.hideCompleted) "Показать выполненные" else "Скрыть выполненные",
-                        Modifier.heightIn(min = AssisterSizes.Android.touchTarget).clickable(enabled = !state.filterBusy, role = Role.Button) {
+                    Text(text = if (state.hideCompleted) "Показать выполненные" else "Скрыть выполненные",
+                        modifier = Modifier.heightIn(min = AssisterSizes.Android.touchTarget).clickable(enabled = !state.filterBusy, role = Role.Button) {
                             onIntent(MyWeekIntent.SetHideCompleted(!state.hideCompleted))
                         }.wrapContentHeight(Alignment.CenterVertically), style = AssisterTheme.typography.caption, color = colors.textSecondary)
                     state.summary.forecast?.let { forecast ->
                         var expanded by rememberSaveable { mutableStateOf(false) }
                         Column {
-                            Text(if (expanded) "Скрыть прогноз закрытия" else "Прогноз закрытия", Modifier.heightIn(min = AssisterSizes.Android.touchTarget)
+                            Text(text = if (expanded) "Скрыть прогноз закрытия" else "Прогноз закрытия", modifier = Modifier.heightIn(min = AssisterSizes.Android.touchTarget)
                                 .clickable(role = Role.Button) { expanded = !expanded }.wrapContentHeight(Alignment.CenterVertically),
                                 style = AssisterTheme.typography.caption, color = colors.textPrimary)
                             if (expanded) {
@@ -80,7 +80,7 @@ internal fun MyWeekScreen(state: MyWeekUiState, onIntent: (MyWeekIntent) -> Unit
             }
             state.groups.forEach { group ->
                 item(key = "group:${group.projectId}") {
-                    Row(Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Desktop.quickAddButton).padding(horizontal = AssisterSpacing.xl),
+                    Row(modifier = Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Desktop.quickAddButton).padding(horizontal = AssisterSpacing.xl),
                         horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(AssisterSizes.Desktop.projectDot).background(projectColor(group.color), CircleShape))
                         Text(group.name.uppercase(), Modifier.weight(1f), style = AssisterTheme.typography.columnTitle, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -89,8 +89,8 @@ internal fun MyWeekScreen(state: MyWeekUiState, onIntent: (MyWeekIntent) -> Unit
                 }
                 items(group.cards, key = { "card:${it.id}" }) { card -> MyWeekCard(card, onIntent) }
                 if (group.hiddenDone > 0) item(key = "done:${group.projectId}") {
-                    Text(if (group.expanded) "Свернуть выполненные" else "+ ${group.hiddenDone} выполнено",
-                        Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget)
+                    Text(text = if (group.expanded) "Свернуть выполненные" else "+ ${group.hiddenDone} выполнено",
+                        modifier = Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget)
                             .clickable(role = Role.Button) { onIntent(MyWeekIntent.ToggleDone(group.projectId)) }
                             .padding(horizontal = AssisterSpacing.xl).wrapContentHeight(Alignment.CenterVertically),
                         style = AssisterTheme.typography.caption, color = colors.textSecondary)
