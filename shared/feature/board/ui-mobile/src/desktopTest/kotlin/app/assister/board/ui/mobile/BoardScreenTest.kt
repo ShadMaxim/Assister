@@ -144,12 +144,14 @@ class BoardScreenTest {
         try {
             fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
             fun all() = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
+            var frame = 0L
             fun textNode(text: String) = all().first { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text.contains(text) } == true }
             fun clickText(text: String) {
                 val node = textNode(text)
                 val target = all().first { it.config.getOrNull(SemanticsActions.OnClick) != null && it.boundsInRoot.contains(node.boundsInRoot.center) }
                 requireNotNull(target.config[SemanticsActions.OnClick].action)()
-                scene.render()
+                // Переключение таба листает пейджер с анимацией.
+                repeat(40) { frame += 16_000_000; scene.render(frame) }
             }
             val directory = File(requireNotNull(System.getProperty("assister.renderDir"))).apply { mkdirs() }
             File(directory, "android-board.png").writeBytes(assertNotNull(scene.render().encodeToData(EncodedImageFormat.PNG)).bytes)
@@ -166,7 +168,7 @@ class BoardScreenTest {
             assertNotNull(textNode("Прогнать UI-тесты"))
             val tabs = all().first { it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null }
             requireNotNull(tabs.config[SemanticsActions.ScrollBy].action)(250f, 0f)
-            repeat(40) { scene.render((it + 1L) * 16_000_000) }
+            repeat(40) { frame += 16_000_000; scene.render(frame) }
             assertTrue(tabs.config[SemanticsProperties.HorizontalScrollAxisRange].value() > 0f)
         } finally { scene.close() }
     }

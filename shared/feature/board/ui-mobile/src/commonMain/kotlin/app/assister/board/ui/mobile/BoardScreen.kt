@@ -9,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,6 +21,9 @@ import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.tooling.preview.Preview
 import app.assister.board.api.UndoNoticeItem
@@ -40,7 +42,10 @@ internal fun BoardScreen(state: BoardUiState, onIntent: (BoardIntent) -> Unit, o
     }
     val columnStates = rememberSaveableStateHolder()
     val boardState = (state as? BoardUiState.Content)?.board
-    var selectedId by rememberSaveable(boardState?.projectId) { mutableStateOf(boardState?.columns?.firstOrNull()?.id) }
+    val columnCount by rememberUpdatedState(boardState?.columns?.size ?: 0)
+    // Страница — выбранная колонка; у каждого проекта своя, поэтому состояние пересоздаётся при смене проекта.
+    val pagerState = key(boardState?.projectId) { rememberPagerState { columnCount } }
+    val scope = rememberCoroutineScope()
     val selectedCard = (state as? BoardUiState.Content)?.selectedCard
     if (selectedCard != null) {
         CardScreen(selectedCard, onIntent, modifier, undo, onCommentVoice)
@@ -56,7 +61,6 @@ internal fun BoardScreen(state: BoardUiState, onIntent: (BoardIntent) -> Unit, o
                 if (board == null) {
                     AssisterStateMessage(if (state.boardLoading) "Загрузка доски…" else if (state.boardError) "Не удалось загрузить доску" else "Проект недоступен", Modifier.align(Alignment.Center), onRetry = if (state.boardError) ({ onIntent(BoardIntent.RetryBoard) }) else null)
                 } else {
-                    val selected = board.columns.firstOrNull { it.id == selectedId } ?: board.columns.firstOrNull()
                     Column(Modifier.fillMaxSize()) {
                         Row(Modifier.fillMaxWidth().padding(start = AssisterSpacing.xl, top = AssisterSpacing.toast), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f).heightIn(min = AssisterSizes.Android.touchTarget).clickable(onClick = onProjects), verticalArrangement = Arrangement.Center) {
@@ -67,9 +71,9 @@ internal fun BoardScreen(state: BoardUiState, onIntent: (BoardIntent) -> Unit, o
                             BoardHeaderButton("Быстро добавить", "+", onQuickAdd)
                         }
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = AssisterSpacing.s)) {
-                            board.columns.forEach { column ->
-                                val active = selected?.id == column.id
-                                Column(Modifier.height(AssisterSizes.Android.touchTarget).selectable(selected = active, role = Role.Tab) { selectedId = column.id }.padding(horizontal = AssisterSpacing.m), verticalArrangement = Arrangement.Bottom) {
+                            board.columns.forEachIndexed { index, column ->
+                                val active = pagerState.currentPage == index
+                                Column(Modifier.height(AssisterSizes.Android.touchTarget).selectable(selected = active, role = Role.Tab) { scope.launch { pagerState.animateScrollToPage(index) } }.padding(horizontal = AssisterSpacing.m), verticalArrangement = Arrangement.Bottom) {
                                     Text("${column.title}  ${column.counter}", Modifier.padding(bottom = AssisterSpacing.s), style = AssisterTheme.typography.bodyStrong, color = if (active) colors.textPrimary else colors.textSecondary, maxLines = 1)
                                     Box(Modifier.fillMaxWidth().height(AssisterSizes.Stroke.progress).background(if (active) colors.accent else colors.bgBase))
                                 }
@@ -80,8 +84,11 @@ internal fun BoardScreen(state: BoardUiState, onIntent: (BoardIntent) -> Unit, o
                             Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(colors.accent))
                         }
                         if (state.boardError) AssisterStateMessage("Не удалось обновить доску", onRetry = { onIntent(BoardIntent.RetryBoard) })
-                        if (selected == null) AssisterStateMessage("Нет колонок") else columnStates.SaveableStateProvider(selected.id) {
-                            BoardColumn(selected, board.columns, state.hideCompleted, state.movingCardIds, state.moveFailedCardIds, onIntent, Modifier.weight(1f))
+                        if (board.columns.isEmpty()) AssisterStateMessage("Нет колонок") else HorizontalPager(pagerState, Modifier.weight(1f), key = { board.columns[it].id }, verticalAlignment = Alignment.Top) { page ->
+                            val column = board.columns[page]
+                            columnStates.SaveableStateProvider(column.id) {
+                                BoardColumn(column, board.columns, state.hideCompleted, state.movingCardIds, state.moveFailedCardIds, onIntent, Modifier.fillMaxSize())
+                            }
                         }
                     }
 
