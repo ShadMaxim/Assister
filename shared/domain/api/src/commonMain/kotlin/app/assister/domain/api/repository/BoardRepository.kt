@@ -78,6 +78,10 @@ interface BoardRepository {
 
     suspend fun addCard(columnId: ColumnId, title: String)
 
+    suspend fun setCardWeeklyRecurrence(cardId: CardId, enabled: Boolean): Boolean
+
+    suspend fun materializeRecurringCards(weekStart: LocalDate): Int
+
     /** Создаёт карточку с дедлайном и отменой в одной транзакции. */
     suspend fun addCommandCard(columnId: ColumnId, title: String, deadline: LocalDate?, source: CardSource): app.assister.domain.api.command.CommandCardCreation?
 

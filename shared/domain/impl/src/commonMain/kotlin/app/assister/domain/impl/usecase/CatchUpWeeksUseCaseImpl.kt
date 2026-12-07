@@ -31,6 +31,7 @@ class DefaultCatchUpWeeksUseCase(
             if (result == CloseWeekResult.BoundaryNotReached) break
             week = week.plus(WEEK)
         }
+        repository.materializeRecurringCards(current)
         return closed
     }
 

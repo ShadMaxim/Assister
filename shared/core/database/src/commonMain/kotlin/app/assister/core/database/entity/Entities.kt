@@ -44,7 +44,7 @@ data class ColumnEntity(
 
 @Entity(
     tableName = "cards",
-    indices = [Index("column_id"), Index("archived_week_start")],
+    indices = [Index("column_id"), Index("archived_week_start"), Index(value = ["recurrence_id", "recurrence_week_start"], unique = true)],
 )
 data class CardEntity(
     @PrimaryKey val id: String,
@@ -67,6 +67,10 @@ data class CardEntity(
     @ColumnInfo(name = "archived_sort_key") val archivedSortKey: String? = null,
     /** Как создана карточка: `manual` или `voice` — см. [CardSourceValue]. */
     @ColumnInfo(defaultValue = "manual") val source: String = CardSourceValue.MANUAL,
+    /** Устойчивый источник еженедельного экземпляра; `null` — обычная карточка. */
+    @ColumnInfo(name = "recurrence_id") val recurrenceId: String? = null,
+    /** Неделя, для которой создан этот экземпляр повторения. */
+    @ColumnInfo(name = "recurrence_week_start") val recurrenceWeekStart: String? = null,
 )
 
 object CardSourceValue {

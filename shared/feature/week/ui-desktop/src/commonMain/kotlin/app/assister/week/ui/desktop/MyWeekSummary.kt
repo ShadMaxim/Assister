@@ -57,6 +57,21 @@ internal fun MyWeekSummary(summary: MyWeekSummaryItem) {
                 }
             }
         }
+        summary.weeklyPlan?.let { plan ->
+            Column(
+                Modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.card).padding(MyWeekSummaryDimens.spacingM),
+                verticalArrangement = Arrangement.spacedBy(MyWeekSummaryDimens.spacingXs),
+            ) {
+                Text("ПЛАН НЕДЕЛИ", style = type.meta, color = colors.textMuted)
+                Text("${plan.open} из ${plan.target} открытых", style = type.number, color = colors.textPrimary)
+                plan.projects.forEach { project ->
+                    Row {
+                        Text(project.name, Modifier.weight(1f), style = type.body, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(project.open.toString(), style = type.meta, color = colors.textMuted)
+                    }
+                }
+            }
+        }
         if (summary.projects.isNotEmpty()) {
             Text("ПО ПРОЕКТАМ", style = type.meta, color = colors.textMuted)
             summary.projects.forEach { bar ->

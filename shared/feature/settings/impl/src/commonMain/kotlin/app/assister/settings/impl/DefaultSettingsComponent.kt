@@ -41,11 +41,13 @@ class DefaultSettingsComponent internal constructor(factory: SettingsStoreFactor
             boundary = if (zone != null && state.week != null) state.week.period.closesAt.toLocalDateTime(effective ?: zone.current).toString().replace('T', ' ') else "",
             appliesFrom = if (pending != null) zone.pendingFrom?.toLocalDateTime(zone.current)?.date?.toString() else null,
             zones = zones, hideCompleted = state.filter ?: false, loading = zone == null || state.week == null || state.filter == null,
+            weeklyTarget = state.weeklyTarget,
             busy = state.busy, error = state.error)
             .copy(exportBusy = state.exportBusy, exportPath = state.exportPath, exportError = state.exportError)
     }
     override fun setZone(value: String) = store.accept(SettingsStore.Intent.Zone(value))
     override fun setHideCompleted(value: Boolean) = store.accept(SettingsStore.Intent.Filter(value))
+    override fun setWeeklyTarget(value: Int?) = store.accept(SettingsStore.Intent.WeeklyTarget(value))
     override fun setSpeechContextEnabled(value: Boolean) = store.accept(SettingsStore.Intent.SpeechContext(value))
     override fun setBackgroundMode(value: Boolean) = store.accept(SettingsStore.Intent.BackgroundMode(value))
     override fun setLaunchAtLogin(value: Boolean) = store.accept(SettingsStore.Intent.LaunchAtLogin(value))

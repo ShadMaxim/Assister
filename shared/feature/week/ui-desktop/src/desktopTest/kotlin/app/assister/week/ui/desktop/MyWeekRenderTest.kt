@@ -21,6 +21,8 @@ import app.assister.week.api.MyWeekIntent
 import app.assister.week.api.MyWeekProjectBar
 import app.assister.week.api.MyWeekStat
 import app.assister.week.api.MyWeekSummaryItem
+import app.assister.week.api.MyWeekPlanItem
+import app.assister.week.api.MyWeekPlanProjectItem
 import app.assister.week.api.MyWeekUiState
 import java.io.File
 import kotlin.test.Test
@@ -38,7 +40,8 @@ class MyWeekRenderTest {
         persistentListOf(MyWeekStat("3", "открыто"), MyWeekStat("2", "выполнено"), MyWeekStat("1", "перенесены")),
         persistentListOf(MyWeekProjectBar("Дом", ProjectColor.Pink, "2/2", 1f), MyWeekProjectBar("Работа", ProjectColor.Blue, "1/4", 0.25f)),
         app.assister.week.api.MyWeekForecastItem("ЗАКРЫТИЕ · ПН 07.12 00:00 · EUROPE/MINSK", "Через 4 д 6 ч. Если ничего не менять:",
-            persistentListOf("3 выполненные → архив W49", "3 открытые → W50, ↻+1", "0 из «Следующей» → W50")))
+            persistentListOf("3 выполненные → архив W49", "3 открытые → W50, ↻+1", "0 из «Следующей» → W50")),
+        weeklyPlan = MyWeekPlanItem(8, 3, persistentListOf(MyWeekPlanProjectItem("Дом", ProjectColor.Pink, 1), MyWeekPlanProjectItem("Работа", ProjectColor.Blue, 2))))
 
     private fun render(name: String, state: MyWeekUiState, height: Int = 700, onIntent: (MyWeekIntent) -> Unit = {}): List<String> {
         val scene = ImageComposeScene(width = 1100, height = height, density = Density(1f)) {
@@ -64,7 +67,7 @@ class MyWeekRenderTest {
         val texts = render("my-week", content)
         assertTrue("↵ открыть в проекте" in texts)
         assertTrue("+ 2 выполнено" in texts && "+ 1 выполнено" in texts)
-        assertTrue("ПО ПРОЕКТАМ" in texts && "НЕДЕЛЯ 49" in texts)
+        assertTrue("ПО ПРОЕКТАМ" in texts && "ПЛАН НЕДЕЛИ" in texts && "3 из 8 открытых" in texts && "НЕДЕЛЯ 49" in texts)
         assertTrue("ЗАКРЫТИЕ · ПН 07.12 00:00 · EUROPE/MINSK" in texts && "0 из «Следующей» → W50" in texts)
 
         val empty = render("my-week-empty", MyWeekUiState.Content("W49 · 30.11–06.12 · все проекты · 0 открыто", false, persistentListOf(),

@@ -11,6 +11,11 @@ import kotlinx.coroutines.flow.map
 class RoomBoardPreferencesRepository(private val dao: BoardDao) : BoardPreferencesRepository {
     override fun observeHideCompleted() = dao.observeMeta(KEY).map { it == "true" }
     override suspend fun setHideCompleted(value: Boolean) = dao.upsertMeta(KEY, value.toString())
+    override fun observeWeeklyTarget() = dao.observeMeta(WEEKLY_TARGET_KEY).map { it?.toIntOrNull()?.takeIf { target -> target > 0 } }
+    override suspend fun setWeeklyTarget(value: Int?) = dao.upsertMeta(WEEKLY_TARGET_KEY, value?.toString().orEmpty())
 
-    private companion object { const val KEY = "settings.board.hide_completed" }
+    private companion object {
+        const val KEY = "settings.board.hide_completed"
+        const val WEEKLY_TARGET_KEY = "settings.weekly.target"
+    }
 }

@@ -60,6 +60,35 @@ class WeekCatchUpTest {
         db.close()
     }
 
+    @Test fun recurringCardMaterializesOncePerWeekWithIndependentId() = runTest {
+        val clock = MutableClock(Instant.parse("2026-11-26T12:00:00Z"))
+        val db = inMemoryDatabase()
+        try {
+            val repo = repo(db, clock)
+            val project = repo.seed()
+            val source = assertNotNull(repo.observeBoard(project).first()).columns.first().cards.first()
+            assertEquals(true, repo.addChecklistItem(source.id, "Проверить"))
+            assertEquals(true, repo.setCardWeeklyRecurrence(source.id, true))
+            assertEquals(1, repo.materializeRecurringCards(LocalDate(2026, 11, 23)))
+            assertEquals(0, repo.materializeRecurringCards(LocalDate(2026, 11, 23)))
+            assertEquals(1, repo.materializeRecurringCards(LocalDate(2026, 11, 30)))
+            val cards = assertNotNull(repo.observeBoard(project).first()).columns.first().cards
+            val instances = cards.filter { it.id != source.id }
+            assertEquals(2, instances.size)
+            assertEquals(2, instances.map { it.id }.toSet().size)
+            assertEquals(setOf("A"), instances.map { it.title }.toSet())
+            assertEquals(listOf("Проверить"), instances.first().checklist.map { it.title })
+            assertEquals(listOf(false), instances.first().checklist.map { it.isDone })
+            assertEquals(true, repo.renameChecklistItem(source.id.let { sourceCard ->
+                assertNotNull(repo.observeBoard(project).first()).columns.first().cards.first { it.id == sourceCard }.checklist.first().id
+            }, "Шаблон изменён"))
+            assertEquals(listOf("Проверить"), instances.first().checklist.map { it.title })
+            assertEquals(1, db.boardDao().operationsFor(instances.first().id.value).count { it.action == "create" })
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun idleWeeksCloseInOrderCountEveryCarryAndRestartChangesNothing() = runTest {
         val clock = MutableClock(Instant.parse("2026-11-26T12:00:00Z"))
         val db = inMemoryDatabase()

@@ -38,6 +38,7 @@ fun previewSettingsComponent(state: SettingsState) = object : SettingsComponent 
     override val uiState = MutableStateFlow(state)
     override fun setZone(value: String) = Unit
     override fun setHideCompleted(value: Boolean) = Unit
+    override fun setWeeklyTarget(value: Int?) = Unit
     override fun setSpeechContextEnabled(value: Boolean) = Unit
     override fun setBackgroundMode(value: Boolean) = Unit
     override fun setLaunchAtLogin(value: Boolean) = Unit

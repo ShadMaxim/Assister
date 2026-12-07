@@ -8,6 +8,7 @@ import androidx.room3.Query
 import androidx.room3.Transaction
 import app.assister.core.database.entity.WeekSummaryCardEntity
 import app.assister.core.database.entity.CardEntity
+import app.assister.core.database.entity.ChecklistItemEntity
 import app.assister.core.database.entity.CardSourceValue
 import app.assister.core.database.entity.ClosedWeekEntity
 import app.assister.core.database.entity.ClosedWeekProjectEntity
@@ -440,6 +441,74 @@ abstract class BoardDao {
 
     @Insert
     protected abstract suspend fun insertCards(cards: List<CardEntity>)
+
+    @Query("SELECT * FROM checklist_items WHERE card_id = :cardId AND deleted_at IS NULL ORDER BY sort_key, id")
+    protected abstract suspend fun liveChecklistItems(cardId: String): List<ChecklistItemEntity>
+
+    @Insert
+    protected abstract suspend fun insertChecklistItems(items: List<ChecklistItemEntity>)
+
+    @Query("SELECT * FROM cards WHERE recurrence_id IS NOT NULL AND recurrence_week_start IS NULL AND deleted_at IS NULL AND archived_week_start IS NULL")
+    protected abstract suspend fun recurringTemplates(): List<CardEntity>
+
+    @Query("SELECT COUNT(*) FROM cards WHERE recurrence_id = :recurrenceId AND recurrence_week_start = :weekStart")
+    protected abstract suspend fun recurringInstanceCount(recurrenceId: String, weekStart: String): Int
+
+    @Query("SELECT * FROM cards WHERE column_id = :columnId AND deleted_at IS NULL AND archived_week_start IS NULL ORDER BY sort_key DESC, id DESC LIMIT 1")
+    protected abstract suspend fun lastActiveCard(columnId: String): CardEntity?
+
+    @Query("UPDATE cards SET recurrence_id = :recurrenceId, recurrence_week_start = NULL, updated_at = :now WHERE id = :cardId AND deleted_at IS NULL")
+    protected abstract suspend fun updateCardRecurrence(cardId: String, recurrenceId: String?, now: Long): Int
+
+    @Transaction
+    open suspend fun setCardWeeklyRecurrence(cardId: String, enabled: Boolean, now: Long): Boolean {
+        val recurrenceId = if (enabled) cardId else null
+        if (updateCardRecurrence(cardId, recurrenceId, now) == 0) return false
+        insertOperations(listOf(cardOperation(cardId, "recurrence_id", recurrenceId, now)))
+        return true
+    }
+
+    @Transaction
+    open suspend fun materializeRecurringCards(weekStart: String, now: Long): Int {
+        val created = recurringTemplates().flatMap { template ->
+            if (recurringInstanceCount(template.recurrenceId!!, weekStart) != 0) return@flatMap emptyList()
+            val id = Uuid.random().toString()
+            val key = lastActiveCard(template.columnId!!)?.sortKey?.let { "$it~$id" } ?: id
+            listOf(template.copy(
+                id = id, sortKey = key, isDone = false, doneAt = null, carryCount = 0,
+                archivedWeekStart = null, archivedSortKey = null, createdAt = now, updatedAt = now,
+                recurrenceWeekStart = weekStart,
+            ))
+        }
+        if (created.isNotEmpty()) {
+            insertCards(created)
+            insertOperations(created.map { cardOperation(it.id, "recurrence_week_start", weekStart, now, OperationAction.CREATE) })
+            val copiedItems = created.flatMap { instance ->
+                val template = recurringTemplates().first { it.recurrenceId == instance.recurrenceId }
+                liveChecklistItems(template.id).map { item ->
+                    item.copy(
+                        id = Uuid.random().toString(),
+                        cardId = instance.id,
+                        isDone = false,
+                        createdAt = now,
+                        updatedAt = now,
+                    )
+                }
+            }
+            if (copiedItems.isNotEmpty()) {
+                insertChecklistItems(copiedItems)
+                insertOperations(copiedItems.flatMap { item ->
+                    listOf(
+                        OperationEntity(Uuid.random().toString(), EntityType.CHECKLIST_ITEM, item.id, OperationAction.CREATE, null, item.title, now, null),
+                        OperationEntity(Uuid.random().toString(), EntityType.CHECKLIST_ITEM, item.id, OperationAction.SET, "card_id", item.cardId, now, null),
+                        OperationEntity(Uuid.random().toString(), EntityType.CHECKLIST_ITEM, item.id, OperationAction.SET, "sort_key", item.sortKey, now, null),
+                        OperationEntity(Uuid.random().toString(), EntityType.CHECKLIST_ITEM, item.id, OperationAction.SET, "is_done", "false", now, null),
+                    )
+                })
+            }
+        }
+        return created.size
+    }
 
     @Insert
     protected abstract suspend fun insertOperations(operations: List<OperationEntity>)

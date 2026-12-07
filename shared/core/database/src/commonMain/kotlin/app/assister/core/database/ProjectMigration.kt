@@ -127,3 +127,12 @@ val Migration12To13 = object : Migration(12, 13) {
         connection.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS `search_index` USING FTS4(`entity_id` TEXT NOT NULL, `kind` TEXT NOT NULL, `title_terms` TEXT NOT NULL, `body_terms` TEXT NOT NULL, tokenize=unicode61, notindexed=`entity_id`, notindexed=`kind`)")
     }
 }
+
+/** v14 (R06): устойчивый ключ еженедельного экземпляра повторяющейся карточки. */
+val Migration13To14 = object : Migration(13, 14) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE cards ADD COLUMN recurrence_id TEXT")
+        connection.execSQL("ALTER TABLE cards ADD COLUMN recurrence_week_start TEXT")
+        connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_cards_recurrence_id_recurrence_week_start ON cards (recurrence_id, recurrence_week_start)")
+    }
+}

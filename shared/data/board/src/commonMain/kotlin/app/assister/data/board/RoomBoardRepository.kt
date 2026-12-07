@@ -114,6 +114,12 @@ class RoomBoardRepository(
         return if (dao.addVoiceCard(id, columnId.value, value, clock.now().toEpochMilliseconds(), SortKeys::after)) CardId(id) else null
     }
 
+    override suspend fun setCardWeeklyRecurrence(cardId: CardId, enabled: Boolean): Boolean =
+        dao.setCardWeeklyRecurrence(cardId.value, enabled, clock.now().toEpochMilliseconds())
+
+    override suspend fun materializeRecurringCards(weekStart: LocalDate): Int =
+        dao.materializeRecurringCards(weekStart.toString(), clock.now().toEpochMilliseconds())
+
     override fun observeProjects(): Flow<List<Project>> =
         dao.observeProjects().map { projects -> projects.map { it.toProject() } }
 

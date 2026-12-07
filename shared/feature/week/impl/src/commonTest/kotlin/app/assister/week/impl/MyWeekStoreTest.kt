@@ -20,6 +20,10 @@ import app.assister.domain.api.usecase.AddCardUseCase
 import app.assister.domain.api.usecase.MoveCardUseCase
 import app.assister.domain.api.usecase.SetCardDoneUseCase
 import app.assister.domain.api.usecase.SetHideCompletedUseCase
+import app.assister.domain.api.usecase.ObserveWeeklyTargetUseCase
+import app.assister.domain.api.model.WeekPlan
+import app.assister.domain.api.model.WeekPlanProject
+import app.assister.domain.api.usecase.CalculateWeekPlanUseCase
 import app.assister.week.api.MyWeekUiState
 import app.assister.week.impl.mapper.MyWeekUiStateMapper
 import app.assister.week.impl.store.MyWeekStore
@@ -78,7 +82,11 @@ class MyWeekStoreTest {
         app.assister.domain.api.model.week.WeekClosingSummary(archived = 1, carried = 2, raised = 5, inboxArchived = 0, byProject = emptyList(), mostCarried = emptyList()))) }
     private var gate = CompletableDeferred(true)
     private val period = WeekPeriod(49, LocalDate(2026, 11, 30), LocalDate(2026, 12, 6), Instant.parse("2026-12-06T21:00:00Z"))
-    private val mapper = MyWeekUiStateMapper(object : Clock { override fun now() = Instant.parse("2026-12-02T10:00:00Z") }, AccountTimeZoneProvider { TimeZone.of("Europe/Minsk") })
+    private val calculatePlan = CalculateWeekPlanUseCase { source, target -> WeekPlan(target, source.sumOf { group -> group.cards.count { !it.isDone } }, source.mapNotNull { group ->
+        val open = group.cards.count { !it.isDone }
+        open.takeIf { it > 0 }?.let { WeekPlanProject(group.projectId, group.projectName, group.projectColor, it) }
+    }) }
+    private val mapper = MyWeekUiStateMapper(object : Clock { override fun now() = Instant.parse("2026-12-02T10:00:00Z") }, AccountTimeZoneProvider { TimeZone.of("Europe/Minsk") }, calculatePlan)
 
     @BeforeTest fun setUp() { isAssertOnMainThreadEnabled = false }
     @AfterTest fun tearDown() { isAssertOnMainThreadEnabled = true }
@@ -89,6 +97,7 @@ class MyWeekStoreTest {
         { flowOf(CurrentWeekState(period, 4.days)) },
         { forecast },
         object : ObserveHideCompletedUseCase { override fun invoke() = hide },
+        object : ObserveWeeklyTargetUseCase { override fun invoke() = MutableStateFlow<Int?>(null) },
         object : SetHideCompletedUseCase { override suspend fun invoke(value: Boolean) { hide.value = value } },
         object : SetCardDoneUseCase { override suspend fun invoke(cardId: CardId, isDone: Boolean) = gate.await() },
         object : ObserveBoardUseCase {
@@ -128,6 +137,15 @@ class MyWeekStoreTest {
             groups.value = emptyList()
             assertEquals(0, assertIs<MyWeekUiState.Content>(mapper.map(store.state)).groups.size)
         } finally { store.dispose() }
+    }
+
+    @Test fun weeklyTargetBuildsPlanByOpenCardsAndLeavesUnsetStateEmpty() {
+        val state = MyWeekStore.State(groups = groups.value, loading = false, weeklyTarget = 4)
+        val content = assertIs<MyWeekUiState.Content>(mapper.map(state))
+        assertEquals(4, content.summary.weeklyPlan?.target)
+        assertEquals(3, content.summary.weeklyPlan?.open)
+        assertEquals(listOf("Дом", "Работа"), content.summary.weeklyPlan?.projects?.map { it.name })
+        assertEquals(null, (mapper.map(state.copy(weeklyTarget = null)) as MyWeekUiState.Content).summary.weeklyPlan)
     }
 
     @Test fun hiddenDoneCollapseAndExpandPerGroup() {
@@ -202,7 +220,7 @@ class MyWeekStoreTest {
         val weekState = MyWeekStore.State(groups = source, loading = false)
         val fridayMapper = MyWeekUiStateMapper(
             object : Clock { override fun now() = Instant.parse("2026-12-04T10:00:00Z") },
-            AccountTimeZoneProvider { TimeZone.of("Europe/Minsk") },
+            AccountTimeZoneProvider { TimeZone.of("Europe/Minsk") }, calculatePlan,
         )
         val friday = assertIs<MyWeekUiState.Content>(fridayMapper.map(weekState)).fridayReview
         assertNotNull(friday)
@@ -211,18 +229,18 @@ class MyWeekStoreTest {
 
         val nearUtcBoundaryMapper = MyWeekUiStateMapper(
             object : Clock { override fun now() = Instant.parse("2026-12-03T22:30:00Z") },
-            AccountTimeZoneProvider { TimeZone.of("Europe/Minsk") },
+            AccountTimeZoneProvider { TimeZone.of("Europe/Minsk") }, calculatePlan,
         )
         assertNotNull(assertIs<MyWeekUiState.Content>(nearUtcBoundaryMapper.map(weekState)).fridayReview)
         val utcMapper = MyWeekUiStateMapper(
             object : Clock { override fun now() = Instant.parse("2026-12-03T22:30:00Z") },
-            AccountTimeZoneProvider { TimeZone.UTC },
+            AccountTimeZoneProvider { TimeZone.UTC }, calculatePlan,
         )
         assertEquals(null, assertIs<MyWeekUiState.Content>(utcMapper.map(weekState)).fridayReview)
 
         val wednesdayMapper = MyWeekUiStateMapper(
             object : Clock { override fun now() = Instant.parse("2026-12-02T10:00:00Z") },
-            AccountTimeZoneProvider { TimeZone.of("Europe/Minsk") },
+            AccountTimeZoneProvider { TimeZone.of("Europe/Minsk") }, calculatePlan,
         )
         assertEquals(null, assertIs<MyWeekUiState.Content>(wednesdayMapper.map(weekState)).fridayReview)
     }

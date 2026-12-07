@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 data class SettingsState(
     val zone: String = "", val pending: String? = null, val boundary: String = "",
     val appliesFrom: String? = null, val hideCompleted: Boolean = false,
+    val weeklyTarget: Int? = null,
     val zones: List<String> = emptyList(),
     val speechStatus: String = "Проверяем доступность…", val speechDetail: String = "",
     val speechContextEnabled: Boolean? = null, val speechError: String? = null,
@@ -22,6 +23,7 @@ interface SettingsComponent {
     val uiState: StateFlow<SettingsState>
     fun setZone(value: String)
     fun setHideCompleted(value: Boolean)
+    fun setWeeklyTarget(value: Int?)
     fun setSpeechContextEnabled(value: Boolean)
     fun setBackgroundMode(value: Boolean)
     fun setLaunchAtLogin(value: Boolean)

@@ -12,8 +12,11 @@ import app.assister.week.api.MyWeekGroupItem
 import app.assister.week.api.MyWeekProjectBar
 import app.assister.week.api.MyWeekStat
 import app.assister.week.api.MyWeekSummaryItem
+import app.assister.week.api.MyWeekPlanItem
+import app.assister.week.api.MyWeekPlanProjectItem
 import app.assister.week.api.MyWeekUiState
 import app.assister.week.impl.store.MyWeekStore
+import app.assister.domain.api.usecase.CalculateWeekPlanUseCase
 import dev.zacsweers.metro.Inject
 import kotlin.time.Clock
 import kotlinx.collections.immutable.toImmutableList
@@ -24,7 +27,7 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 
 @Inject
-class MyWeekUiStateMapper(private val clock: Clock, private val timeZone: AccountTimeZoneProvider) {
+class MyWeekUiStateMapper(private val clock: Clock, private val timeZone: AccountTimeZoneProvider, private val calculateWeekPlan: CalculateWeekPlanUseCase) {
 
     fun map(state: MyWeekStore.State): MyWeekUiState {
         if (state.error && state.groups.isEmpty()) return MyWeekUiState.Error
@@ -51,6 +54,10 @@ class MyWeekUiStateMapper(private val clock: Clock, private val timeZone: Accoun
                         if (group.cards.isEmpty()) 0f else group.doneCount.toFloat() / group.cards.size)
                 }.toImmutableList(),
                 forecast = state.forecast?.let(::forecastItem),
+                weeklyPlan = state.weeklyTarget?.let { target ->
+                    val plan = calculateWeekPlan(state.groups, target)
+                    MyWeekPlanItem(target, plan.open, plan.projects.map { MyWeekPlanProjectItem(it.name, it.color.toUi(), it.open) }.toImmutableList())
+                },
             ),
             filterBusy = state.filterBusy,
             overdueCount = state.groups.sumOf { group -> group.cards.count { !it.isDone && it.deadline?.let { date -> date < today } == true } },

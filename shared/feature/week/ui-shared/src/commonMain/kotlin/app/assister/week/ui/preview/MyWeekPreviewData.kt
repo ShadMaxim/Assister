@@ -9,6 +9,8 @@ import app.assister.week.api.MyWeekIntent
 import app.assister.week.api.MyWeekProjectBar
 import app.assister.week.api.MyWeekStat
 import app.assister.week.api.MyWeekSummaryItem
+import app.assister.week.api.MyWeekPlanItem
+import app.assister.week.api.MyWeekPlanProjectItem
 import app.assister.week.api.MyWeekUiState
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +33,7 @@ val previewWeekSummary = MyWeekSummaryItem(
     stats = persistentListOf(MyWeekStat("2", "всего"), MyWeekStat("1", "выполнена")),
     projects = persistentListOf(MyWeekProjectBar("Android", ProjectColor.Green, "1/2", .5f)),
     forecast = MyWeekForecastItem("ЗАКРЫТИЕ · ПН 07.12 00:00", "Через 4 дня", persistentListOf("1 задача уйдёт в архив", "1 задача будет перенесена")),
+    weeklyPlan = MyWeekPlanItem(5, 1, persistentListOf(MyWeekPlanProjectItem("Android", ProjectColor.Green, 1))),
 )
 
 val previewMyWeek = MyWeekUiState.Content(

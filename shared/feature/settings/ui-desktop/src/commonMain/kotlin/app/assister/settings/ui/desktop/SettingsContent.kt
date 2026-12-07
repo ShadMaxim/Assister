@@ -38,6 +38,7 @@ import app.assister.settings.ui.preview.previewSettingsComponent
 fun SettingsContent(component: SettingsComponent) {
     val state by component.uiState.collectAsState()
     var query by remember(state.zone, state.pending) { mutableStateOf(state.pending ?: state.zone) }
+    var weeklyTarget by remember(state.weeklyTarget) { mutableStateOf(state.weeklyTarget?.toString().orEmpty()) }
     var choosing by remember { mutableStateOf(false) }
     var voiceSelected by remember { mutableStateOf(false) }
     var appSelected by remember { mutableStateOf(false) }
@@ -92,6 +93,24 @@ fun SettingsContent(component: SettingsComponent) {
                         Box(Modifier.width(AssisterSizes.Desktop.projectSwitchWidth).height(AssisterSizes.Desktop.projectSwitchHeight).semantics { contentDescription = "Подсказывать распознавателю названия" }.toggleable(enabled, enabled = !state.busy && state.speechContextEnabled != null, role = Role.Switch, onValueChange = component::setSpeechContextEnabled).background(if (enabled) colors.accent else colors.controlOff, CircleShape).padding(AssisterSizes.Stroke.progress)) {
                             Box(Modifier.size(AssisterSizes.Desktop.projectSwitchThumb).align(if (enabled) Alignment.CenterEnd else Alignment.CenterStart).background(colors.textSecondary, CircleShape))
                         }
+                    }
+                    Spacer(Modifier.fillMaxWidth().height(AssisterSizes.Stroke.hairline).background(colors.borderDefault))
+                    Row(Modifier.fillMaxWidth().padding(AssisterSpacing.xl), horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.toast), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) {
+                            Text("Ориентир на неделю", color = colors.textPrimary, style = type.bodyStrong)
+                            Text("Сколько открытых карточек держать в плане. Пустое значение отключает ориентир.", color = colors.textMuted, style = type.caption)
+                        }
+                        AssisterTextField(
+                            value = weeklyTarget,
+                            onValueChange = { value -> weeklyTarget = value.filter(Char::isDigit).take(4) },
+                            readOnly = state.busy,
+                            placeholder = "Например, 12",
+                            onSubmit = {
+                                val value = weeklyTarget.toIntOrNull()?.takeIf { it > 0 }
+                                if (weeklyTarget.isBlank() || value != null) component.setWeeklyTarget(value)
+                            },
+                            modifier = Modifier.width(AssisterSizes.Desktop.sidebar),
+                        )
                     }
                 }
                 state.speechError?.let { Text(it, color = colors.danger); Text("Обновить", Modifier.clickable { component.retry() }, color = colors.textPrimary) }

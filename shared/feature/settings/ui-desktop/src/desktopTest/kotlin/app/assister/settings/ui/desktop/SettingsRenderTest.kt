@@ -26,6 +26,7 @@ class SettingsRenderTest {
             override val uiState = MutableStateFlow(SettingsState(zone = "Europe/Minsk", pending = "Europe/Berlin", boundary = "2026-12-07 00:00", appliesFrom = "2026-12-07", zones = listOf("Europe/Minsk", "Europe/Berlin"), loading = false))
             override fun setZone(value: String) = Unit
             override fun setHideCompleted(value: Boolean) = Unit
+            override fun setWeeklyTarget(value: Int?) = Unit
             override fun setSpeechContextEnabled(value: Boolean) = Unit
             override fun setBackgroundMode(value: Boolean) = Unit
             override fun setLaunchAtLogin(value: Boolean) = Unit
@@ -43,6 +44,7 @@ class SettingsRenderTest {
             override val uiState = MutableStateFlow(SettingsState(loading = false, speechStatus = "ru-RU · может использовать сеть Apple", speechDetail = "Разрешения будут запрошены при начале записи.", speechContextEnabled = true))
             override fun setZone(value: String) = Unit
             override fun setHideCompleted(value: Boolean) = Unit
+            override fun setWeeklyTarget(value: Int?) = Unit
             override fun setSpeechContextEnabled(value: Boolean) { selected = value }
             override fun setBackgroundMode(value: Boolean) = Unit
             override fun setLaunchAtLogin(value: Boolean) = Unit

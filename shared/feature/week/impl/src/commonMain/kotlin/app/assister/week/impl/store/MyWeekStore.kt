@@ -13,6 +13,7 @@ import app.assister.domain.api.usecase.ObserveBoardUseCase
 import app.assister.domain.api.usecase.ObserveCurrentWeekUseCase
 import app.assister.domain.api.usecase.ObserveHideCompletedUseCase
 import app.assister.domain.api.usecase.ObserveMyWeekUseCase
+import app.assister.domain.api.usecase.ObserveWeeklyTargetUseCase
 import app.assister.domain.api.usecase.SetCardDoneUseCase
 import app.assister.domain.api.usecase.SetHideCompletedUseCase
 import app.assister.week.impl.store.MyWeekStore.Intent
@@ -61,6 +62,7 @@ interface MyWeekStore : Store<Intent, State, Label> {
         val reviewKeptCardIds: Set<CardId> = emptySet(),
         val reviewFailureCardIds: Set<CardId> = emptySet(),
         val clockTick: Long = 0,
+        val weeklyTarget: Int? = null,
     ) {
         /** Видимые строки по порядку: выбор ↑/↓ идёт по ним через границы групп. */
         val visibleCards: List<MyWeekCard>
@@ -86,6 +88,7 @@ class MyWeekStoreFactory(
     private val observeCurrentWeek: ObserveCurrentWeekUseCase,
     private val observeForecast: app.assister.domain.api.usecase.ObserveWeekForecastUseCase,
     private val observeHideCompleted: ObserveHideCompletedUseCase,
+    private val observeWeeklyTarget: ObserveWeeklyTargetUseCase,
     private val setHideCompleted: SetHideCompletedUseCase,
     private val setCardDone: SetCardDoneUseCase,
     private val observeBoard: ObserveBoardUseCase,
@@ -106,6 +109,7 @@ class MyWeekStoreFactory(
         data object Loading : Message
         data class Week(val week: CurrentWeekState) : Message
         data class Forecast(val forecast: app.assister.domain.api.model.week.WeekForecast) : Message
+        data class WeeklyTarget(val value: Int?) : Message
         data class Filter(val value: Boolean) : Message
         data class FilterBusy(val busy: Boolean) : Message
         data class Selected(val cardId: CardId?) : Message
@@ -141,6 +145,11 @@ class MyWeekStoreFactory(
             }
             scope.launch {
                 try { observeHideCompleted().collect { dispatch(Message.Filter(it)) } }
+                catch (error: CancellationException) { throw error }
+                catch (_: Exception) { }
+            }
+            scope.launch {
+                try { observeWeeklyTarget().collect { dispatch(Message.WeeklyTarget(it)) } }
                 catch (error: CancellationException) { throw error }
                 catch (_: Exception) { }
             }
@@ -231,6 +240,7 @@ class MyWeekStoreFactory(
             Message.Failed -> copy(loading = false, error = true)
             is Message.Week -> copy(week = msg.week)
             is Message.Forecast -> copy(forecast = msg.forecast)
+            is Message.WeeklyTarget -> copy(weeklyTarget = msg.value)
             is Message.Filter -> copy(hideCompleted = msg.value).keepSelection()
             is Message.FilterBusy -> copy(filterBusy = msg.busy)
             is Message.Selected -> copy(selectedCardId = msg.cardId)

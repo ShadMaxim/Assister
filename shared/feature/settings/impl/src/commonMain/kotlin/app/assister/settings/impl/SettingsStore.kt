@@ -11,6 +11,8 @@ import app.assister.domain.api.usecase.ObserveCurrentWeekUseCase
 import app.assister.domain.api.usecase.ObserveHideCompletedUseCase
 import app.assister.domain.api.usecase.ScheduleAccountTimeZoneChangeUseCase
 import app.assister.domain.api.usecase.SetHideCompletedUseCase
+import app.assister.domain.api.usecase.ObserveWeeklyTargetUseCase
+import app.assister.domain.api.usecase.SetWeeklyTargetUseCase
 import app.assister.core.files.FilePicker
 import app.assister.domain.api.export.ExportProfileResult
 import app.assister.domain.api.export.profileExportFileName
@@ -25,8 +27,8 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
 internal interface SettingsStore : Store<SettingsStore.Intent, SettingsStore.State, Nothing> {
-    sealed interface Intent { data class Zone(val value: String) : Intent; data class Filter(val value: Boolean) : Intent; data class SpeechContext(val value: Boolean) : Intent; data class BackgroundMode(val value: Boolean) : Intent; data class LaunchAtLogin(val value: Boolean) : Intent; data object Export : Intent; data object Retry : Intent }
-    data class State(val zone: AccountTimeZoneSettings? = null, val week: CurrentWeekState? = null, val filter: Boolean? = null, val busy: Boolean = false, val error: String? = null, val speechContext: Boolean? = null, val speechCapabilities: SpeechCapabilities? = null, val speechChecking: Boolean = true, val speechError: String? = null, val speechPreferenceError: String? = null, val exportBusy: Boolean = false, val exportPath: String? = null, val exportError: String? = null, val system: SystemIntegrationState? = null)
+    sealed interface Intent { data class Zone(val value: String) : Intent; data class Filter(val value: Boolean) : Intent; data class WeeklyTarget(val value: Int?) : Intent; data class SpeechContext(val value: Boolean) : Intent; data class BackgroundMode(val value: Boolean) : Intent; data class LaunchAtLogin(val value: Boolean) : Intent; data object Export : Intent; data object Retry : Intent }
+    data class State(val zone: AccountTimeZoneSettings? = null, val week: CurrentWeekState? = null, val filter: Boolean? = null, val weeklyTarget: Int? = null, val busy: Boolean = false, val error: String? = null, val speechContext: Boolean? = null, val speechCapabilities: SpeechCapabilities? = null, val speechChecking: Boolean = true, val speechError: String? = null, val speechPreferenceError: String? = null, val exportBusy: Boolean = false, val exportPath: String? = null, val exportError: String? = null, val system: SystemIntegrationState? = null)
 }
 
 @Inject
@@ -34,6 +36,8 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
     private val zones: ObserveAccountTimeZoneUseCase, private val weeks: ObserveCurrentWeekUseCase,
     private val filters: ObserveHideCompletedUseCase, private val schedule: ScheduleAccountTimeZoneChangeUseCase,
     private val setFilter: SetHideCompletedUseCase,
+    private val weeklyTargets: ObserveWeeklyTargetUseCase,
+    private val setWeeklyTarget: SetWeeklyTargetUseCase,
     private val observeSpeechContext: ObserveSpeechContextEnabledUseCase,
     private val setSpeechContext: SetSpeechContextEnabledUseCase,
     private val speechAvailability: SpeechAvailabilityUseCase,
@@ -47,6 +51,7 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
         data class Zone(val value: AccountTimeZoneSettings) : Msg
         data class Week(val value: CurrentWeekState) : Msg
         data class Filter(val value: Boolean) : Msg
+        data class WeeklyTarget(val value: Int?) : Msg
         data class SpeechContext(val value: Boolean) : Msg
         data object SpeechChecking : Msg
         data class SpeechCapabilitiesResult(val value: SpeechCapabilities?, val error: String?) : Msg
@@ -68,6 +73,7 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
                 scope.launch { try { zones().collect { dispatch(Msg.Zone(it)) } } catch (e: CancellationException) { throw e } catch (_: Exception) { dispatch(Msg.Error("Не удалось загрузить настройки времени")) } },
                 scope.launch { try { weeks().collect { dispatch(Msg.Week(it)) } } catch (e: CancellationException) { throw e } catch (_: Exception) { dispatch(Msg.Error("Не удалось загрузить неделю")) } },
                 scope.launch { try { filters().collect { dispatch(Msg.Filter(it)) } } catch (e: CancellationException) { throw e } catch (_: Exception) { dispatch(Msg.Error("Не удалось загрузить фильтр")) } },
+                scope.launch { try { weeklyTargets().collect { dispatch(Msg.WeeklyTarget(it)) } } catch (e: CancellationException) { throw e } catch (_: Exception) { dispatch(Msg.Error("Не удалось загрузить ориентир недели")) } },
                 scope.launch { try { observeSpeechContext().collect { dispatch(Msg.SpeechContext(it)) } } catch (e: CancellationException) { throw e } catch (_: Exception) { dispatch(Msg.SpeechError("Не удалось загрузить настройку подсказок")) } },
                 scope.launch { try { dispatch(Msg.SpeechCapabilitiesResult(speechAvailability(), null)) } catch (e: CancellationException) { throw e } catch (_: Exception) { dispatch(Msg.SpeechCapabilitiesResult(null, "Не удалось проверить доступность распознавания")) } },
                 scope.launch { system.observe().collect { dispatch(Msg.System(it)) } },
@@ -80,6 +86,7 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
                 SettingsStore.Intent.Retry -> observe()
                 is SettingsStore.Intent.Zone -> save { schedule(TimeZone.of(intent.value)) }
                 is SettingsStore.Intent.Filter -> save { setFilter(intent.value) }
+                is SettingsStore.Intent.WeeklyTarget -> save { setWeeklyTarget(intent.value) }
                 is SettingsStore.Intent.SpeechContext -> saveSpeechContext(intent.value)
                 is SettingsStore.Intent.BackgroundMode -> system.setBackgroundMode(intent.value)
                 is SettingsStore.Intent.LaunchAtLogin -> scope.launch { system.setLaunchAtLogin(intent.value) }
@@ -121,7 +128,7 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
     }
     private object ReducerImpl : Reducer<SettingsStore.State, Msg> {
         override fun SettingsStore.State.reduce(msg: Msg) = when (msg) {
-            is Msg.Zone -> copy(zone = msg.value); is Msg.Week -> copy(week = msg.value); is Msg.Filter -> copy(filter = msg.value)
+            is Msg.Zone -> copy(zone = msg.value); is Msg.Week -> copy(week = msg.value); is Msg.Filter -> copy(filter = msg.value); is Msg.WeeklyTarget -> copy(weeklyTarget = msg.value)
             is Msg.SpeechContext -> copy(speechContext = msg.value, speechPreferenceError = null)
             Msg.SpeechChecking -> copy(speechChecking = true, speechError = null)
             is Msg.SpeechCapabilitiesResult -> copy(speechCapabilities = msg.value, speechChecking = false, speechError = msg.error)
