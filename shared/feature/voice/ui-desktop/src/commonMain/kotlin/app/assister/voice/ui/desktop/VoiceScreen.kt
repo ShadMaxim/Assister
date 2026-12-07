@@ -2,6 +2,7 @@ package app.assister.voice.ui.desktop
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -122,7 +123,20 @@ internal fun VoiceScreen(state: VoiceUiState, onIntent: (VoiceIntent) -> Unit) {
                     },
                 )
             }
-            if (state.fields.isNotEmpty() && state.stage != VoiceStage.Candidates && state.stage != VoiceStage.Result) {
+            if (state.batchRows.isNotEmpty() && state.stage == VoiceStage.Editing) {
+                Column(
+                    Modifier.fillMaxWidth().clip(AssisterTheme.shapes.tag).background(colors.bgBase)
+                        .border(AssisterSizes.Stroke.hairline, colors.borderDefault, AssisterTheme.shapes.tag)
+                        .padding(AssisterSpacing.toast),
+                    verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s),
+                ) {
+                    Text("Проверьте задачи (${state.batchRows.count { it.selected }} из ${state.batchRows.size})", style = AssisterTheme.typography.label, color = colors.textMuted)
+                    state.batchRows.forEach { row ->
+                        VoiceBatchRowEditor(row, onIntent, colors)
+                    }
+                }
+            }
+            if (state.fields.isNotEmpty() && state.batchRows.isEmpty() && state.stage != VoiceStage.Candidates && state.stage != VoiceStage.Result) {
                 Column(Modifier.fillMaxWidth().clip(AssisterTheme.shapes.tag).background(colors.bgBase).border(AssisterSizes.Stroke.hairline, colors.borderDefault, AssisterTheme.shapes.tag).padding(AssisterSpacing.toast), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) {
                     state.fields.forEach { field -> Row(Modifier.fillMaxWidth()) {
                         Text(field.label, Modifier.width(AssisterSizes.Desktop.inboxRow + AssisterSizes.Desktop.searchHeader), style = AssisterTheme.typography.label, color = colors.textMuted)
@@ -165,6 +179,53 @@ internal fun VoiceScreen(state: VoiceUiState, onIntent: (VoiceIntent) -> Unit) {
                 else -> Unit
             }
         }
+    }
+}
+
+@Composable
+private fun VoiceBatchRowEditor(
+    row: VoiceBatchUiRow,
+    onIntent: (VoiceIntent) -> Unit,
+    colors: app.assister.core.ui.theme.AssisterColors,
+) {
+    val error = row.error
+    Column(
+        Modifier.fillMaxWidth().clip(AssisterTheme.shapes.card)
+            .background(if (row.selected) colors.surfaceRaised else colors.surfaceSelected)
+            .clickable { onIntent(VoiceIntent.ToggleBatchRow(row.id)) }
+            .padding(AssisterSpacing.s),
+        verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (row.selected) "☑" else "☐", color = colors.accentText)
+            Spacer(Modifier.width(AssisterSpacing.s))
+            BasicTextField(
+                value = row.title,
+                onValueChange = { onIntent(VoiceIntent.EditBatchRow(row.id, it, row.project, row.column)) },
+                modifier = Modifier.weight(1f),
+                textStyle = AssisterTheme.typography.body.copy(color = colors.textPrimary),
+                singleLine = true,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
+            BasicTextField(
+                value = row.project,
+                onValueChange = { onIntent(VoiceIntent.EditBatchRow(row.id, row.title, it, row.column)) },
+                modifier = Modifier.weight(1f),
+                textStyle = AssisterTheme.typography.caption.copy(color = colors.textSecondary),
+                singleLine = true,
+                decorationBox = { field -> if (row.project.isEmpty()) Text("Проект", style = AssisterTheme.typography.caption, color = colors.textMuted); field() },
+            )
+            BasicTextField(
+                value = row.column,
+                onValueChange = { onIntent(VoiceIntent.EditBatchRow(row.id, row.title, row.project, it)) },
+                modifier = Modifier.weight(1f),
+                textStyle = AssisterTheme.typography.caption.copy(color = colors.textSecondary),
+                singleLine = true,
+                decorationBox = { field -> if (row.column.isEmpty()) Text("Колонка", style = AssisterTheme.typography.caption, color = colors.textMuted); field() },
+            )
+        }
+        error?.let { Text(it, style = AssisterTheme.typography.caption, color = colors.warning) }
     }
 }
 

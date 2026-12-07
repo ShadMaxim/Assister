@@ -315,6 +315,31 @@ class VoiceStoreTest {
         } finally { isAssertOnMainThreadEnabled = old }
     }
 
+    @Test fun voiceBatchShowsPreviewCanDeselectAndSavesOnlySelectedRows() = runTest {
+        val old = isAssertOnMainThreadEnabled; isAssertOnMainThreadEnabled = false
+        val fake = FakeSpeech()
+        val store = factory(StandardTestDispatcher(testScheduler), fake).create()
+        try {
+            runCurrent(); store.accept(VoiceIntent.Begin); runCurrent()
+            fake.speechState.value = SpeechState.Listening; runCurrent()
+            fake.speechState.value = SpeechState.Partial("Добавь купить молоко. Добавь купить хлеб"); runCurrent()
+            fake.speechState.value = SpeechState.Success("Добавь купить молоко. Добавь купить хлеб"); runCurrent()
+            advanceTimeBy(2_000); runCurrent()
+            assertEquals(2, store.state.ui.batchRows.size)
+            assertEquals(VoiceStage.Editing, store.state.ui.stage)
+            val firstRowId = store.state.ui.batchRows.first().id
+            val secondRowId = store.state.ui.batchRows.last().id
+            assertTrue(firstRowId != secondRowId, "ids=$firstRowId,$secondRowId")
+            store.accept(VoiceIntent.ToggleBatchRow(firstRowId)); advanceUntilIdle()
+            assertEquals(1, store.state.ui.batchRows.count { it.selected })
+            store.accept(VoiceIntent.EditBatchRow(secondRowId, "Купить хлеб", "Дом", "Текущая неделя")); advanceUntilIdle()
+            store.accept(VoiceIntent.Submit); advanceUntilIdle()
+            assertEquals(1, fake.executions.size)
+            assertEquals("Купить хлеб", (fake.executions.single().draft as CommandDraft.AddCard).title)
+            assertEquals("Дом", (fake.executions.single().draft as CommandDraft.AddCard).project)
+        } finally { store.dispose(); isAssertOnMainThreadEnabled = old }
+    }
+
     private fun factory(dispatcher: kotlinx.coroutines.CoroutineDispatcher, fake: FakeSpeech, context: MutableStateFlow<Boolean> = MutableStateFlow(true)): VoiceStoreFactory = VoiceStoreFactory(
         DefaultStoreFactory(), object : AppDispatchers {
             override val main = dispatcher

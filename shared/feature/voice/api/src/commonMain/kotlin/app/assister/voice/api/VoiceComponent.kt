@@ -36,6 +36,8 @@ sealed interface VoiceIntent {
     data class EditText(val text: String) : VoiceIntent
     data object Submit : VoiceIntent
     data class SelectCandidate(val id: String) : VoiceIntent
+    data class ToggleBatchRow(val id: Int) : VoiceIntent
+    data class EditBatchRow(val id: Int, val title: String, val project: String, val column: String) : VoiceIntent
     data object Confirm : VoiceIntent
     data object Undo : VoiceIntent
     data object TextInput : VoiceIntent
@@ -53,6 +55,17 @@ data class VoiceField(val label: String, val value: String)
 data class VoiceCandidate(val id: String, val title: String, val place: String)
 
 @Immutable
+data class VoiceBatchUiRow(
+    val id: Int,
+    val text: String,
+    val title: String,
+    val project: String,
+    val column: String,
+    val selected: Boolean = true,
+    val error: String? = null,
+)
+
+@Immutable
 data class VoiceUiState(
     val stage: VoiceStage = VoiceStage.Checking,
     val title: String = "Проверяем голосовой ввод…",
@@ -64,6 +77,7 @@ data class VoiceUiState(
     val selectedCandidateId: String? = null,
     val canUndo: Boolean = false,
     val target: VoiceInputTarget = VoiceInputTarget.Command,
+    val batchRows: ImmutableList<VoiceBatchUiRow> = persistentListOf(),
 )
 
 /** Голосовая команда. */

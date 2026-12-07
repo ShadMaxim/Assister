@@ -66,6 +66,7 @@ class VoiceStoreFactory(
     private val speechContextEnabled: ObserveSpeechContextEnabledUseCase,
     private val observeProjects: ObserveProjectsUseCase = EmptyObserveProjects,
 ) {
+    private val batchParser = VoiceBatchParser(parse)
     internal fun create(activeProjectId: ProjectId? = null, target: VoiceInputTarget = VoiceInputTarget.Command, initialText: String = ""): VoiceStore = object : VoiceStore,
         Store<VoiceIntent, VoiceStore.State, VoiceStore.Label> by storeFactory.create(
             name = "VoiceStore", initialState = VoiceStore.State(ui = VoiceUiState(text = initialText, target = target, title = if (target == VoiceInputTarget.Comment) "Диктовка комментария" else "Проверяем голосовой ввод…")), executorFactory = { Executor(activeProjectId, target) }, reducer = ReducerImpl,
@@ -80,6 +81,7 @@ class VoiceStoreFactory(
         private var session: SpeechSession? = null
         private var pauseJob: Job? = null
         private var previewJob: Job? = null
+        private var batchDrafts: Map<Int, CommandDraft.AddCard> = emptyMap()
         init { scope.launch { checkAvailability() } }
 
         private fun update(ui: VoiceUiState, mode: SpeechMode? = state().mode) = dispatch(Message.Update(state().copy(ui = ui, mode = mode)))
@@ -114,6 +116,16 @@ class VoiceStoreFactory(
                 }
                 is VoiceIntent.SelectCandidate -> if (current.ui.stage == VoiceStage.Candidates && current.candidates.any { it.id.value == intent.id })
                     update(current.ui.copy(selectedCandidateId = intent.id))
+                is VoiceIntent.ToggleBatchRow -> if (current.ui.stage == VoiceStage.Editing) {
+                    update(current.ui.copy(batchRows = current.ui.batchRows.map { row ->
+                        if (row.id == intent.id) row.copy(selected = !row.selected) else row
+                    }.toImmutableList()))
+                }
+                is VoiceIntent.EditBatchRow -> if (current.ui.stage == VoiceStage.Editing) {
+                    update(current.ui.copy(batchRows = current.ui.batchRows.map { row ->
+                        if (row.id == intent.id) row.copy(title = intent.title, project = intent.project, column = intent.column) else row
+                    }.toImmutableList()))
+                }
                 VoiceIntent.Confirm -> if (current.ui.stage == VoiceStage.Candidates) confirm()
                 VoiceIntent.Undo -> if (current.ui.stage == VoiceStage.Result && current.undoId != null) undo(current.undoId)
                 VoiceIntent.TextInput -> if (current.ui.stage != VoiceStage.Submitting) { stopSession(); publish(VoiceStore.Label.TextInput(current.ui.text)) }
@@ -208,9 +220,11 @@ class VoiceStoreFactory(
                 return
             }
             update(state().ui.copy(stage = VoiceStage.Editing, title = "Голосовая команда", detail = "Проверьте текст команды.", text = text))
+            setBatchPreview(text)
             refreshPreview(text)
             val parsed = parse(text, CommandInputMode.Explicit)
-            if (action == VoiceStore.FinishAction.Submit || action == VoiceStore.FinishAction.AutoAdd && parsed is CommandParseResult.Parsed && parsed.draft is CommandDraft.AddCard) submit()
+            val isBatch = batchParser.parse(text).size > 1
+            if (action == VoiceStore.FinishAction.Submit || !isBatch && action == VoiceStore.FinishAction.AutoAdd && parsed is CommandParseResult.Parsed && parsed.draft is CommandDraft.AddCard) submit()
             else if (action == VoiceStore.FinishAction.AutoAdd && parsed is CommandParseResult.Parsed && parsed.draft is CommandDraft.CompleteCard) submit()
         }
 
@@ -220,7 +234,28 @@ class VoiceStoreFactory(
             refreshPreview(state().ui.text)
         }
         private fun stopSession() { pauseJob?.cancel(); session?.cancel(); session = null }
-        private fun changeText(text: String) { update(state().ui.copy(text = text, detail = if (state().ui.stage == VoiceStage.Editing) "Проверьте текст перед выполнением." else state().ui.detail)); refreshPreview(text) }
+        private fun changeText(text: String) {
+            update(state().ui.copy(text = text, detail = if (state().ui.stage == VoiceStage.Editing) "Проверьте текст перед выполнением." else state().ui.detail))
+            if (state().ui.stage == VoiceStage.Editing) setBatchPreview(text)
+            refreshPreview(text)
+        }
+        private fun setBatchPreview(text: String) {
+            val rows = batchParser.parse(text)
+            batchDrafts = rows.mapNotNull { row -> row.draft?.let { row.id to it } }.toMap()
+            val uiRows = rows.map { row ->
+                app.assister.voice.api.VoiceBatchUiRow(
+                    id = row.id,
+                    text = row.text,
+                    title = row.title,
+                    project = row.project,
+                    column = row.column,
+                    selected = row.selected,
+                    error = row.error,
+                )
+            }
+            if (uiRows.size <= 1) batchDrafts = emptyMap()
+            update(state().ui.copy(batchRows = if (uiRows.size > 1) uiRows.toImmutableList() else kotlinx.collections.immutable.persistentListOf()))
+        }
         private fun refreshPreview(text: String) {
             previewJob?.cancel()
             previewJob = scope.launch {
@@ -262,6 +297,10 @@ class VoiceStoreFactory(
 
         private fun submit() {
             if (state().ui.stage != VoiceStage.Editing) return
+            if (state().ui.batchRows.isNotEmpty()) {
+                submitBatch()
+                return
+            }
             val parsed = parse(state().ui.text, CommandInputMode.Explicit)
             if (parsed !is CommandParseResult.Parsed) {
                 update(state().ui.copy(detail = "Не удалось разобрать команду. Измените текст.")); return
@@ -285,6 +324,43 @@ class VoiceStoreFactory(
                     is CommandExecutionResult.InvalidDeadline -> update(state().ui.copy(stage = VoiceStage.Editing, title = "Уточните дату", detail = "Не удалось разобрать дату «${result.expression}»."))
                 }
             }
+        }
+
+        private fun submitBatch() {
+            val rows = state().ui.batchRows.filter { it.selected }
+            if (rows.isEmpty()) {
+                update(state().ui.copy(detail = "Выберите хотя бы одну строку."))
+                return
+            }
+            val invalid = rows.firstOrNull { it.error != null || it.title.isBlank() }
+            if (invalid != null) {
+                update(state().ui.copy(detail = "Исправьте строки с ошибками перед сохранением."))
+                return
+            }
+            update(state().ui.copy(stage = VoiceStage.Submitting, title = "Добавляем карточки…", detail = ""))
+            scope.launch {
+                var created = 0
+                for (row in rows) {
+                    val result = try {
+                        execute(CommandExecutionRequest(row.toDraft(), activeProjectId, CardSource.Voice))
+                    } catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { null }
+                    if (result is CommandExecutionResult.CardCreated) created++ else {
+                        update(state().ui.copy(stage = VoiceStage.Editing, title = "Уточните строки", detail = "Не удалось добавить «${row.title}»."))
+                        return@launch
+                    }
+                }
+                result("Добавлено карточек: $created", "Выбранные строки сохранены", null)
+            }
+        }
+
+        private fun app.assister.voice.api.VoiceBatchUiRow.toDraft(): CommandDraft.AddCard {
+            val original = batchDrafts[id]
+            return (original ?: CommandDraft.AddCard(title = title)).copy(
+            title = title.trim(),
+            project = project.trim().takeIf(String::isNotEmpty),
+            column = column.trim().takeIf(String::isNotEmpty),
+            )
         }
 
         private fun confirm() {

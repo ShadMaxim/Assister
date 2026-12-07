@@ -6,6 +6,14 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(libs.kotlinx.serialization.json)
+            implementation(projects.shared.core.database)
+            implementation(projects.shared.data.board)
+        }
+        named("desktopTest") {
+            dependencies {
+                implementation(libs.coroutines.test)
+                implementation(projects.shared.domain.api)
+            }
         }
     }
 }
