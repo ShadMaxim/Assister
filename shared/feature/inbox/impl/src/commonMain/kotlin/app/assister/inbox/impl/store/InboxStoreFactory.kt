@@ -1,7 +1,7 @@
 package app.assister.inbox.impl.store
 
 import app.assister.core.coroutines.AppDispatchers
-import app.assister.core.time.parseCardDeadline
+import app.assister.core.time.parseCardDeadlineInput
 import app.assister.domain.api.model.CardId
 import app.assister.domain.api.model.CardSource
 import app.assister.domain.api.model.ColumnId
@@ -244,12 +244,12 @@ class InboxStoreFactory(
         private fun deadlineChange(triage: Triage): InboxDeadlineChange? {
             val text = triage.deadlineDraft ?: return InboxDeadlineChange.Keep
             if (text.isBlank()) return InboxDeadlineChange.Set(null)
-            val date = parseCardDeadline(text)
-            if (date == null) {
+            val deadline = parseCardDeadlineInput(text)
+            if (deadline == null) {
                 dispatch(Message.DeadlineInvalid)
                 return null
             }
-            return InboxDeadlineChange.Set(date)
+            return InboxDeadlineChange.Set(deadline.date, deadline.time)
         }
 
         private fun keepInInbox() {
@@ -263,7 +263,7 @@ class InboxStoreFactory(
                         recovering(onFailure = {
                             dispatch(Message.TriageFailed(triage.cardId, "Не удалось сохранить дедлайн"))
                         }) {
-                            if (setInboxDeadline(triage.cardId, change.date)) closeTriage(triage.cardId)
+                            if (setInboxDeadline.withTime(triage.cardId, change.date, change.time)) closeTriage(triage.cardId)
                             else dispatch(Message.TriageFailed(triage.cardId, "Карточка больше недоступна"))
                         }
                     }

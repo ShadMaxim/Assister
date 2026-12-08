@@ -28,7 +28,12 @@ class AppStartup(private val steps: Set<StartupStep>) {
         val (background, foreground) = steps.sortedBy { it.order }.partition { it.runsInBackground }
         foreground.forEach { report(runStep(it)) }
         if (background.isNotEmpty()) {
-            backgroundScope.launch { background.forEach { report(runStep(it)) } }
+            backgroundScope.launch {
+                background.filterNot { it.ongoing }.forEach { report(runStep(it)) }
+                background.filter { it.ongoing }.forEach { step ->
+                    launch { report(runStep(step)) }
+                }
+            }
         }
     }
 

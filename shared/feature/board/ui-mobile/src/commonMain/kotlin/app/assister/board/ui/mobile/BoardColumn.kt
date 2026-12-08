@@ -17,6 +17,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import app.assister.board.api.*
 import app.assister.core.ui.components.AssisterStateMessage
 import app.assister.core.ui.theme.AssisterSizes
@@ -33,7 +36,7 @@ import app.assister.core.ui.preview.AssisterMobilePreview
 
 @Composable
 internal fun BoardColumn(column: ColumnItem, columns: List<ColumnItem>, hideCompleted: Boolean, movingIds: Set<String>, failedIds: Set<String>, onIntent: (BoardIntent) -> Unit, modifier: Modifier = Modifier) {
-    var expanded by rememberSaveable { mutableStateOf(!hideCompleted) }
+    var expanded by rememberSaveable(column.id, hideCompleted) { mutableStateOf(!hideCompleted) }
     val done = column.allCards.filter { it.isDone }
     val open = column.allCards.filterNot { it.isDone }
     val listState = rememberLazyListState()
@@ -85,7 +88,7 @@ internal fun BoardColumn(column: ColumnItem, columns: List<ColumnItem>, hideComp
         if (open.isEmpty() && done.isEmpty()) item { AssisterStateMessage("Нет карточек", Modifier.fillMaxWidth().padding(AssisterSpacing.xl)) }
         if (done.isNotEmpty()) {
             item(key = "done-header") {
-                Row(Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget).clickable { expanded = !expanded }.padding(horizontal = AssisterSpacing.xl), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget).semantics { stateDescription = if (expanded) "Развернуто" else "Свернуто" }.clickable(role = Role.Button) { expanded = !expanded }.padding(horizontal = AssisterSpacing.xl), verticalAlignment = Alignment.CenterVertically) {
                     Text("Выполнено · ${done.size}", Modifier.weight(1f), style = AssisterTheme.typography.body, color = AssisterTheme.colors.textSecondary)
                     Text(if (expanded) "скрыть" else "показать", style = AssisterTheme.typography.meta, color = AssisterTheme.colors.textSecondary)
                 }

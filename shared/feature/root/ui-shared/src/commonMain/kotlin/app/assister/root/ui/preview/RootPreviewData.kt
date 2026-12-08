@@ -29,7 +29,7 @@ import app.assister.board.api.WeekSummaryCardItem
 val previewRootProject = ProjectItem("android", "Android", true, isPinned = true)
 
 val previewRootBoard = BoardUiState.Content(
-    weekLabel = "W49 · 30.11–06.12",
+    weekLabel = "30 ноя — 6 дек",
     projects = persistentListOf(previewRootProject, ProjectItem("home", "Дом", false, ProjectColor.Blue)),
     board = BoardItem("Android", "1/2", persistentListOf(
         ColumnItem("current", "Текущая неделя", "1/2", .5f, persistentListOf(

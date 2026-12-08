@@ -13,6 +13,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -25,6 +27,7 @@ import app.assister.board.api.CardDetailsItem
 import app.assister.board.api.UndoNoticeItem
 import app.assister.core.ui.components.AssisterCheckbox
 import app.assister.core.ui.components.AssisterTextField
+import app.assister.core.ui.components.DeadlinePickerButton
 import app.assister.core.ui.components.AssisterUndoNotice
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
@@ -43,6 +46,7 @@ internal fun CardScreen(
 ) {
     val colors = AssisterTheme.colors
     val typography = AssisterTheme.typography
+    val haptic = LocalHapticFeedback.current
     var menu by rememberSaveable(card.id) { mutableStateOf(false) }
     var confirmDelete by rememberSaveable(card.id) { mutableStateOf(false) }
     var attemptedDelete by rememberSaveable(card.id) { mutableStateOf(false) }
@@ -149,6 +153,7 @@ internal fun CardScreen(
                         AssisterTheme.shapes.control
                     )
                     .clickable(enabled = !card.statusSaving, role = Role.Button) {
+                        if (!card.isDone) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                         onIntent(
                             BoardIntent.SetCardDone(card.id, !card.isDone)
                         )
@@ -158,7 +163,7 @@ internal fun CardScreen(
             ) {
                 AssisterCheckbox(
                     card.isDone,
-                    { onIntent(BoardIntent.SetCardDone(card.id, it)) },
+                    { if (it) haptic.performHapticFeedback(HapticFeedbackType.Confirm); onIntent(BoardIntent.SetCardDone(card.id, it)) },
                     enabled = !card.statusSaving
                 )
                 Spacer(Modifier.width(AssisterSpacing.s))
@@ -203,8 +208,9 @@ internal fun CardScreen(
                         ::saveDeadline,
                         Modifier.fillMaxWidth()
                     )
+                    DeadlinePickerButton(deadlineDraft, { deadlineDraft = it; deadlineInvalid = false; deadlinePending = false }, enabled = !card.deadlineSaving)
                     if (deadlineInvalid) Text(
-                        "Введите дату в формате ДД.ММ.ГГГГ.",
+                        "Введите дату и, при необходимости, время: ДД.ММ.ГГГГ ЧЧ:ММ.",
                         style = typography.caption,
                         color = colors.danger
                     )
@@ -262,29 +268,7 @@ internal fun CardScreen(
                 {})
             ChecklistSection(card, onIntent, {})
             CardLinksSection(card, onIntent, {})
-            Column(verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
-                Text(
-                    text = "ЖУРНАЛ",
-                    style = typography.meta,
-                    color = colors.textSecondary,
-                )
-                card.timeline.forEach { item ->
-                    key(item.id) {
-                        Column {
-                            Text(
-                                "${item.source} · ${item.date}",
-                                style = typography.meta,
-                                color = colors.textSecondary
-                            )
-                            Text(
-                                item.text,
-                                style = if (item.isComment) typography.body else typography.caption,
-                                color = if (item.isComment) colors.textPrimary else colors.textSecondary
-                            )
-                        }
-                    }
-                }
-            }
+            CardTimelineSection(card)
         }
         undoNotice?.let { notice ->
             AssisterUndoNotice(
@@ -302,6 +286,7 @@ internal fun CardScreen(
                 style = typography.caption,
                 color = colors.danger
             )
+            Text("Комментарии сохраняются в журнале карточки", style = typography.caption, color = colors.textMuted)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)
@@ -313,7 +298,7 @@ internal fun CardScreen(
                             comment = it; commentVersion = null
                         }
                     },
-                    "Комментарий",
+                    "Комментарий к карточке",
                     ::sendComment,
                     Modifier.weight(1f).semantics { contentDescription = "Новый комментарий" },
                     readOnly = card.commentAdding

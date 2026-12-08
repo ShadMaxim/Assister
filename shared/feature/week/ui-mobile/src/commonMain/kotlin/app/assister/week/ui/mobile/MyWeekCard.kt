@@ -8,6 +8,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.geometry.CornerRadius
@@ -35,9 +37,10 @@ import app.assister.week.ui.preview.previewWeekCard
 @Composable
 internal fun MyWeekCard(card: MyWeekCardItem, onIntent: (MyWeekIntent) -> Unit) {
     val colors = AssisterTheme.colors
+    val haptic = LocalHapticFeedback.current
     Row(Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.listRow), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Выполнено: ${card.title}" }
-            .toggleable(card.isDone, enabled = !card.statusSaving, role = Role.Checkbox) { onIntent(MyWeekIntent.SetCardDone(card.id, it)) }, contentAlignment = Alignment.Center) {
+            .toggleable(card.isDone, enabled = !card.statusSaving, role = Role.Checkbox) { if (it) haptic.performHapticFeedback(HapticFeedbackType.Confirm); onIntent(MyWeekIntent.SetCardDone(card.id, it)) }, contentAlignment = Alignment.Center) {
             val corner = AssisterRadius.tag
             val stroke = AssisterSizes.Stroke.control
             Canvas(Modifier.size(AssisterSizes.Android.checkbox)) {

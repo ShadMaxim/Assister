@@ -46,10 +46,11 @@ class DefaultExecuteCommandUseCase(
             DeadlineResolution.None, is DeadlineResolution.Date -> Unit
         }
         val title = matched.draft.title ?: return CommandExecutionResult.NoMatch("")
-        val deadline = (dates.deadline as? DeadlineResolution.Date)?.value
+        val resolvedDeadline = dates.deadline as? DeadlineResolution.Date
+        val deadline = resolvedDeadline?.value
         // Без контекста проекта добавление попадает во «Входящие».
         if (matched.projects == CommandMatches.NotRequested) {
-            val created = repository.addCommandInboxCard(title, deadline, request.source) ?: return CommandExecutionResult.NoMatch(title)
+            val created = repository.addCommandInboxCardWithTime(title, deadline, resolvedDeadline?.time, request.source) ?: return CommandExecutionResult.NoMatch(title)
             return CommandExecutionResult.CardCreated(created.id, null, null, deadline, created.undoId)
         }
         val project = when (val resolution = projectResolution(matched.projects, matched.draft)) {
@@ -67,7 +68,7 @@ class DefaultExecuteCommandUseCase(
                 it.kind == if (dates.draft.plannedWeek == PlannedWeek.Next) ColumnKind.NextWeek else ColumnKind.CurrentWeek
             }
         } ?: return CommandExecutionResult.NoMatch(title)
-        val created = repository.addCommandCard(selected.id, title, deadline, request.source) ?: return CommandExecutionResult.NoMatch(title)
+        val created = repository.addCommandCardWithTime(selected.id, title, deadline, resolvedDeadline?.time, request.source) ?: return CommandExecutionResult.NoMatch(title)
         return CommandExecutionResult.CardCreated(created.id, board.project.name, selected.title, deadline, created.undoId)
     }
 

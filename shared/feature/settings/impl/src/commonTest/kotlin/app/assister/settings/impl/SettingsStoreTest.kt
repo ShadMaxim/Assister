@@ -49,10 +49,12 @@ class SettingsStoreTest {
             override fun reportIconUnavailable() { state.value = state.value.copy(iconAvailable = false) }
         }
         val hotKey = object : GlobalHotKey {
+            override val enabled get() = state.value != GlobalHotKeyState.Disabled
             override val state = MutableStateFlow<GlobalHotKeyState>(GlobalHotKeyState.Registered)
             override val events = kotlinx.coroutines.flow.emptyFlow<GlobalHotKeyEvent>()
             override fun start() = Unit
             override fun stop() = Unit
+            override fun setEnabled(enabled: Boolean) { state.value = if (enabled) GlobalHotKeyState.Registered else GlobalHotKeyState.Disabled }
             override fun restoreFocus(sourceProcessId: Int?) = Unit
         }
         val week = CurrentWeekState(WeekPeriod(49, LocalDate(2026, 11, 30), LocalDate(2026, 12, 6), boundary), 1.days)
@@ -61,6 +63,7 @@ class SettingsStoreTest {
             object : ObserveHideCompletedUseCase { override fun invoke() = filter },
             ScheduleAccountTimeZoneChangeUseCase { selected -> AccountTimeZoneSettings(zone.value.current, selected, boundary).also { zone.value = it } },
             object : SetHideCompletedUseCase { override suspend fun invoke(value: Boolean) { if (!value) error("failed"); filter.value = value } },
+            { flowOf(null) }, { _ -> },
             { speechContext }, { value -> if (value) error("failed") else speechContext.value = value }, SpeechAvailabilityUseCase(object : SpeechRecognizer {
                 override suspend fun capabilities(locale: String) = SpeechCapabilities(true, true, true, SpeechModelStatus.SystemManaged, SpeechPermission.Undetermined, SpeechPermission.Undetermined)
                 override suspend fun requestPermissions(): SpeechPermissions = error("settings must not request permissions")
@@ -83,6 +86,8 @@ class SettingsStoreTest {
             store.accept(SettingsStore.Intent.Filter(false)); assertEquals(true, store.state.filter); assertNotNull(store.state.error); assertFalse(store.state.busy)
             // Состояние системы приходит из core/system; при открытии экрана автозапуск перечитывается.
             assertEquals(SystemIntegrationState(LaunchAtLoginState(false, LoginItemStatus.Disabled), BackgroundModeState(enabled = true), GlobalHotKeyState.Registered), store.state.system)
+            store.accept(SettingsStore.Intent.HotKeyEnabled(false)); assertEquals(GlobalHotKeyState.Disabled, store.state.system?.hotKey)
+            store.accept(SettingsStore.Intent.HotKeyEnabled(true)); assertEquals(GlobalHotKeyState.Registered, store.state.system?.hotKey)
             store.accept(SettingsStore.Intent.BackgroundMode(false)); assertEquals(false, store.state.system?.backgroundMode?.enabled)
             store.accept(SettingsStore.Intent.LaunchAtLogin(true)); assertEquals(LaunchAtLoginState(true, LoginItemStatus.RequiresApproval), store.state.system?.launchAtLogin)
         } finally { store.dispose(); isAssertOnMainThreadEnabled = previous }

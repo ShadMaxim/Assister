@@ -1,8 +1,11 @@
 package app.assister.core.ui.theme
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.shape.RoundedCornerShape
+import app.assister.core.ui.components.NoRippleIndication
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -21,6 +24,7 @@ import app.assister.core.ui.theme.AssisterFormFactor
 /** Форм-фактор определяет размеры текста: desktop или телефон. Цвета и формы общие. */
 enum class AssisterFormFactor { Desktop, Mobile }
 
+private val LocalAssisterFormFactor = staticCompositionLocalOf { AssisterFormFactor.Desktop }
 private val LocalAssisterColors = staticCompositionLocalOf { DarkAssisterColors }
 private val LocalAssisterTypography = staticCompositionLocalOf {
     assisterTypography(AssisterFormFactor.Desktop, AssisterFonts.System)
@@ -43,6 +47,7 @@ fun AssisterTheme(
     val typography = remember(formFactor, fonts) { assisterTypography(formFactor, fonts) }
     val shapes = DefaultAssisterShapes
     CompositionLocalProvider(
+        LocalAssisterFormFactor provides formFactor,
         LocalAssisterColors provides colors,
         LocalAssisterTypography provides typography,
         LocalAssisterShapes provides shapes,
@@ -53,12 +58,15 @@ fun AssisterTheme(
             typography = remember(typography) { typography.toMaterialTypography() },
             shapes = remember { materialShapes() },
         ) {
-            CompositionLocalProvider(LocalContentColor provides colors.textPrimary, content = content)
+            CompositionLocalProvider(LocalContentColor provides colors.textPrimary, LocalIndication provides NoRippleIndication, LocalRippleConfiguration provides null, content = content)
         }
     }
 }
 
 object AssisterTheme {
+    val formFactor: AssisterFormFactor
+        @Composable @ReadOnlyComposable get() = LocalAssisterFormFactor.current
+
     val colors: AssisterColors
         @Composable @ReadOnlyComposable get() = LocalAssisterColors.current
 

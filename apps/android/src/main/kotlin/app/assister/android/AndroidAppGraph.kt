@@ -2,6 +2,7 @@ package app.assister.android
 
 import android.content.Context
 import app.assister.core.coroutines.AppDispatchers
+import app.assister.core.database.dao.BoardDao
 import app.assister.core.files.impl.AndroidFilePicker
 import app.assister.core.platform.AppDirectories
 import app.assister.core.speech.impl.AndroidSpeechRecognizer
@@ -33,6 +34,7 @@ interface AndroidAppGraph {
 
     val dispatchers: AppDispatchers
     val appDirectories: AppDirectories
+    val boardDao: BoardDao
 
     /** Activity регистрирует в них свои лаунчеры: оба — синглтоны графа. */
     val filePicker: AndroidFilePicker

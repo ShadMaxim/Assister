@@ -23,4 +23,5 @@ data class MyWeekCard(
     val checklistTotal: Int = 0,
     val commentCount: Int = 0,
     val carryCount: Int = 0,
+    val deadlineTime: kotlinx.datetime.LocalTime? = null,
 )

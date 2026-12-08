@@ -266,7 +266,7 @@ class WeekCatchUpTest {
         val dir = Files.createTempDirectory("assister-summary-migration")
         val path = dir.resolve("db").toString()
         fun open() = Room.databaseBuilder<AssisterDatabase>(name = path)
-            .addMigrations(Migration10To11, Migration11To12, Migration12To13).setDriver(BundledSQLiteDriver()).build()
+            .addMigrations(*app.assister.core.database.AssisterMigrations.toTypedArray()).setDriver(BundledSQLiteDriver()).build()
         val clock = MutableClock(Instant.parse("2026-11-26T12:00:00Z"))
         try {
             var db = open()

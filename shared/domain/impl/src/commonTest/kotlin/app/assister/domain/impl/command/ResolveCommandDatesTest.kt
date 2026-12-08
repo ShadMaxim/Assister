@@ -28,6 +28,13 @@ class ResolveCommandDatesTest {
         assertEquals(date("2026-12-05"), resolve("2026-11-26T09:00:00Z", "5 декабря", PlannedWeek.Next).deadline)
     }
 
+    @Test fun pickerExpressionKeepsOptionalTime() {
+        assertEquals(DeadlineResolution.Date(LocalDate(2026, 12, 7), kotlinx.datetime.LocalTime(14, 30)),
+            resolve("2026-11-26T09:00:00Z", "07.12.2026 14:30").deadline)
+        assertEquals(DeadlineResolution.Invalid("07.12.2026 25:00"),
+            resolve("2026-11-26T09:00:00Z", "07.12.2026 25:00").deadline)
+    }
+
     @Test fun parsedCommandKeepsIndependentDateAndWeek() {
         val parsed = DefaultParseCommandUseCase()("Добавь демо на следующую неделю до 5 декабря", CommandInputMode.Explicit) as CommandParseResult.Parsed
         val result = DefaultResolveCommandDatesUseCase(object : Clock { override fun now() = Instant.parse("2026-11-26T09:00:00Z") }, AccountTimeZoneProvider { TimeZone.of("Europe/Minsk") })(parsed.draft as CommandDraft.AddCard)

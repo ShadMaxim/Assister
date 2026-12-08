@@ -34,7 +34,7 @@ class SearchIndexTest {
     }
 
     private fun open(path: String) = Room.databaseBuilder<AssisterDatabase>(name = path)
-        .addMigrations(Migration11To12, Migration12To13).setDriver(BundledSQLiteDriver()).build()
+        .addMigrations(*app.assister.core.database.AssisterMigrations.toTypedArray()).setDriver(BundledSQLiteDriver()).build()
     private fun repo(db: AssisterDatabase) =
         RoomBoardRepository(db.boardDao(), clock, db.checklistDao(), db.labelDao(), db.cardLinkDao(), db.commentDao())
     private suspend fun RoomBoardRepository.board(id: ProjectId): Board = assertNotNull(observeBoard(id).first())
@@ -106,6 +106,10 @@ class SearchIndexTest {
         DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
             connection.createStatement().use { sql ->
                 sql.execute("DROP TABLE search_index")
+                sql.execute("DROP INDEX index_cards_recurrence_id_recurrence_week_start")
+                sql.execute("ALTER TABLE cards DROP COLUMN recurrence_id")
+                sql.execute("ALTER TABLE cards DROP COLUMN recurrence_week_start")
+                sql.execute("ALTER TABLE cards DROP COLUMN deadline_time")
                 sql.execute("DELETE FROM meta WHERE key = 'search_index_version'")
                 sql.execute("PRAGMA user_version = 12")
             }

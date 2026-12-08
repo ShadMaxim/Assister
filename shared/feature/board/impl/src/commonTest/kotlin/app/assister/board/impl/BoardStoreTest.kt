@@ -112,14 +112,14 @@ class BoardStoreTest {
         val store = createStore()
         fun content() = assertIs<BoardUiState.Content>(mapper.map(store.state))
         try {
-            assertEquals("W53 · 28.12–03.01", content().weekLabel)
+            assertEquals("28 дек 2026 — 3 янв 2027", content().weekLabel)
             assertEquals("закрытие через 1д 6ч", content().timeUntilClose)
             source.value = CurrentWeekState(before, kotlin.time.Duration.parse("10s"))
             assertEquals("закрытие через 1м", content().timeUntilClose)
             source.value = CurrentWeekState(before, kotlin.time.Duration.ZERO)
             assertEquals("закрытие недели", content().timeUntilClose)
             source.value = CurrentWeekState(after, kotlin.time.Duration.parse("7d"))
-            assertEquals("W1 · 4–10.01", content().weekLabel)
+            assertEquals("4 янв — 10 янв", content().weekLabel)
             assertEquals("закрытие через 7д 0ч", content().timeUntilClose)
         } finally {
             store.dispose()
@@ -176,6 +176,25 @@ class BoardStoreTest {
         dispatcher.scheduler.advanceTimeBy(30_001)
         assertEquals(false, card().isOverdue)
         store.dispose()
+    }
+
+    @Test
+    fun deadlineTimeBecomesOverdueInAccountTimeZone() {
+        now = Instant.parse("2026-11-29T10:29:30Z")
+        repository.boards.update { boards -> boards.map { board -> board.copy(columns = board.columns.map { col ->
+            col.copy(cards = col.cards.map { card -> if (card.id.value == "c2") card.copy(deadline = LocalDate(2026, 11, 29), deadlineTime = kotlinx.datetime.LocalTime(13, 30)) else card })
+        }) } }
+        val store = createStore()
+        try {
+            fun card() = assertIs<BoardUiState.Content>(mapper.map(store.state)).board!!.columns.first().cards.last()
+            assertEquals("2026-11-29T13:30", card().deadline)
+            assertEquals(false, card().isOverdue)
+            now = Instant.parse("2026-11-29T10:30:01Z")
+            dispatcher.scheduler.advanceTimeBy(30_001)
+            assertEquals(true, card().isOverdue)
+            repository.setDone(CardId("c2"), true)
+            assertEquals(false, card().isOverdue)
+        } finally { store.dispose() }
     }
 
     @Test
@@ -394,7 +413,7 @@ class BoardStoreTest {
         val store = createStore()
 
         val content = assertIs<BoardUiState.Content>(mapper.map(store.state))
-        assertEquals("W48 · 23–29.11", content.weekLabel)
+        assertEquals("23 ноя — 29 ноя", content.weekLabel)
         assertEquals(listOf("Android", "Assister"), content.projects.map { it.name })
         assertEquals(listOf(true, false), content.projects.map { it.isSelected })
         val board = requireNotNull(content.board)

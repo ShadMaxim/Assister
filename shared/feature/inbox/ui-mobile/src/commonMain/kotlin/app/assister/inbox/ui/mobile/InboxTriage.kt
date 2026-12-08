@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.selected
 import app.assister.board.api.ProjectColor
 import app.assister.core.ui.components.AssisterStateMessage
 import app.assister.core.ui.components.AssisterTextField
+import app.assister.core.ui.components.DeadlinePickerButton
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
@@ -51,7 +52,8 @@ internal fun InboxTriage(triage: InboxTriageItem, onIntent: (InboxIntent) -> Uni
         Text("ДЕДЛАЙН", style = AssisterTheme.typography.meta, color = colors.textSecondary)
         AssisterTextField(triage.deadline, { onIntent(InboxIntent.EditDeadline(it)) }, "ДД.ММ.ГГГГ", onDeadlineDone,
             Modifier.fillMaxWidth().semantics { contentDescription = "Дедлайн" }, readOnly = triage.saving)
-        if (triage.deadlineInvalid) Text("Укажите дату в формате ДД.ММ.ГГГГ", style = AssisterTheme.typography.caption, color = colors.danger)
+        DeadlinePickerButton(triage.deadline, { onIntent(InboxIntent.EditDeadline(it)) }, enabled = !triage.saving)
+        if (triage.deadlineInvalid) Text("Укажите дату и, при необходимости, время: ДД.ММ.ГГГГ ЧЧ:ММ", style = AssisterTheme.typography.caption, color = colors.danger)
         triage.error?.let { Text(it, style = AssisterTheme.typography.caption, color = colors.danger) }
         if (triage.saving) Text("Сохранение…", style = AssisterTheme.typography.caption, color = colors.textSecondary)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {

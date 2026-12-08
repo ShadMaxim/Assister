@@ -4,6 +4,7 @@ import app.assister.board.impl.store.BoardStore.Intent
 import app.assister.board.impl.store.BoardStore.State
 import app.assister.core.coroutines.AppDispatchers
 import app.assister.core.time.AccountTimeZoneProvider
+import app.assister.core.time.parseIsoCardDeadline
 import app.assister.domain.api.usecase.SetCardDeadlineUseCase
 import app.assister.domain.api.usecase.SetCardTitleUseCase
 import app.assister.domain.api.usecase.SetCardDescriptionUseCase
@@ -127,7 +128,7 @@ class BoardStoreFactory(
         data class UndoStarted(val id: Long) : Message
         data class UndoFinished(val id: Long, val error: String?) : Message
         data class CardSelected(val id: CardId?) : Message
-        data class TodayChanged(val date: LocalDate) : Message
+        data class TodayChanged(val date: kotlinx.datetime.LocalDateTime, val now: kotlin.time.Instant) : Message
         data class CardDeleteStarted(val id: CardId) : Message
         data class CardDeleteFinished(val id: CardId, val success: Boolean) : Message
         data class StatusStarted(val id: CardId) : Message
@@ -352,13 +353,13 @@ class BoardStoreFactory(
                     }
                 }
                 is Intent.SetCardDeadline -> if (intent.cardId !in state().savingDeadlines) {
-                    val parsed = try { intent.deadline?.let(LocalDate::parse) } catch (_: IllegalArgumentException) { null }
+                    val parsed = intent.deadline?.let(::parseIsoCardDeadline)
                     if (intent.deadline != null && parsed == null) {
                         dispatch(Message.DeadlineFinished(intent.cardId, false))
                     } else {
                         dispatch(Message.DeadlineStarted(intent.cardId))
                         scope.launch {
-                            try { dispatch(Message.DeadlineFinished(intent.cardId, setCardDeadline(intent.cardId, parsed))) }
+                            try { dispatch(Message.DeadlineFinished(intent.cardId, setCardDeadline.withTime(intent.cardId, parsed?.date, parsed?.time))) }
                             catch (error: CancellationException) { throw error }
                             catch (error: Exception) { dispatch(Message.DeadlineFinished(intent.cardId, false)) }
                         }
@@ -442,7 +443,8 @@ class BoardStoreFactory(
             }
             scope.launch {
                 while (isActive) {
-                    dispatch(Message.TodayChanged(clock.now().toLocalDateTime(timeZoneProvider.current()).date))
+                    val now = clock.now()
+                    dispatch(Message.TodayChanged(now.toLocalDateTime(timeZoneProvider.current()), now))
                     delay(30_000)
                 }
             }
@@ -535,7 +537,7 @@ class BoardStoreFactory(
                 is Message.UndoStarted -> if (undoNotice?.id == msg.id) copy(undoBusy = true, undoError = null) else this
                 is Message.UndoFinished -> if (undoNotice?.id != msg.id) this else if (msg.error == null) copy(undoNotice = null, undoBusy = false, undoError = null) else copy(undoBusy = false, undoError = msg.error)
                 is Message.CardSelected -> copy(selectedCardId = msg.id)
-                is Message.TodayChanged -> copy(today = msg.date)
+                is Message.TodayChanged -> copy(today = msg.date.date, nowLocal = msg.date, nowInstant = msg.now)
                 is Message.CardDeleteStarted -> copy(deletingCards = deletingCards + msg.id, cardDeleteFailures = cardDeleteFailures - msg.id)
                 is Message.CardDeleteFinished -> copy(deletingCards = deletingCards - msg.id, cardDeleteFailures = if (msg.success) cardDeleteFailures - msg.id else cardDeleteFailures + msg.id)
                 is Message.StatusStarted -> copy(savingStatuses = savingStatuses + msg.id, statusFailures = statusFailures - msg.id)

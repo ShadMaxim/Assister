@@ -271,7 +271,7 @@ class QuickAddStoreFactory(
             val resolved = dates(effective)
             val deadlineLabel = when (val deadline = resolved.deadline) {
                 DeadlineResolution.None -> QuickAddStore.NO_DEADLINE
-                is DeadlineResolution.Date -> formatChipDate(deadline.value)
+                is DeadlineResolution.Date -> formatChipDate(deadline.value) + (deadline.time?.let { " ${it.toString().take(5)}" } ?: "")
                 is DeadlineResolution.Ambiguous -> {
                     issues += "Уточните дату: ${deadline.options.joinToString(" или ") { formatChipDate(it) }}"
                     "уточнить"

@@ -59,6 +59,16 @@ abstract class BoardDao {
     )
     abstract fun observeCards(projectId: String): Flow<List<CardEntity>>
 
+    /** Активные задачи с дедлайном из проектов и «Входящих». */
+    @Query(
+        "SELECT cards.* FROM cards LEFT JOIN board_columns ON board_columns.id = cards.column_id " +
+            "LEFT JOIN projects ON projects.id = board_columns.project_id " +
+            "WHERE cards.deleted_at IS NULL AND cards.archived_week_start IS NULL AND cards.is_done = 0 " +
+            "AND cards.deadline IS NOT NULL AND (cards.column_id IS NULL OR " +
+            "(board_columns.deleted_at IS NULL AND projects.id IS NOT NULL AND projects.deleted_at IS NULL AND projects.archived_at IS NULL))",
+    )
+    abstract fun observeReminderCards(): Flow<List<CardEntity>>
+
     /** Операции карточек доски проекта и закрытия недель — источник хронологии карточки (C09). */
     @Query(
         "SELECT * FROM operations WHERE entity_type = 'week' OR (entity_type = 'card' AND entity_id IN (SELECT cards.id FROM cards " +
@@ -76,7 +86,7 @@ abstract class BoardDao {
      * боковой панели, карточек — как на доске. Счётчики чек-листа и комментариев считаются здесь же.
      */
     @Query(
-        "SELECT cards.id AS cardId, cards.title AS title, cards.is_done AS isDone, cards.deadline AS deadline, cards.carry_count AS carryCount, " +
+        "SELECT cards.id AS cardId, cards.title AS title, cards.is_done AS isDone, cards.deadline AS deadline, cards.deadline_time AS deadlineTime, cards.carry_count AS carryCount, " +
             "projects.id AS projectId, projects.name AS projectName, projects.color AS projectColor, " +
             "(SELECT COUNT(*) FROM checklist_items WHERE checklist_items.card_id = cards.id AND checklist_items.deleted_at IS NULL) AS checklistTotal, " +
             "(SELECT COUNT(*) FROM checklist_items WHERE checklist_items.card_id = cards.id AND checklist_items.deleted_at IS NULL AND checklist_items.is_done = 1) AS checklistDone, " +
@@ -228,21 +238,32 @@ abstract class BoardDao {
         return true
     }
 
-    @Query("UPDATE cards SET deadline = :deadline, updated_at = :updatedAt WHERE id = :cardId")
-    protected abstract suspend fun updateCardDeadline(cardId: String, deadline: String?, updatedAt: Long)
+    @Query("UPDATE cards SET deadline = :deadline, deadline_time = :deadlineTime, updated_at = :updatedAt WHERE id = :cardId")
+    protected abstract suspend fun updateCardDeadline(cardId: String, deadline: String?, deadlineTime: String?, updatedAt: Long)
 
     @Transaction
     open suspend fun setCardDeadline(cardId: String, deadline: String?, updatedAt: Long, operation: OperationEntity): Boolean {
         val card = activeBoardCard(cardId) ?: return false
-        writeCardDeadline(card, deadline, updatedAt, operation)
+        writeCardDeadline(card, deadline, if (deadline == null) null else card.deadlineTime, updatedAt, operation)
         return true
     }
 
-    private suspend fun writeCardDeadline(card: CardEntity, deadline: String?, now: Long, operation: OperationEntity) {
-        if (card.deadline == deadline) return
+    @Transaction
+    open suspend fun setCardDeadlineWithTime(cardId: String, deadline: String?, deadlineTime: String?, now: Long): Boolean {
+        val card = activeBoardCard(cardId) ?: return false
+        writeCardDeadline(card, deadline, deadlineTime, now, cardOperation(cardId, "deadline", deadline, now))
+        return true
+    }
+
+    private suspend fun writeCardDeadline(card: CardEntity, deadline: String?, deadlineTime: String?, now: Long, operation: OperationEntity) {
+        require(deadline != null || deadlineTime == null)
+        if (card.deadline == deadline && card.deadlineTime == deadlineTime) return
         invalidateUndo(card.id, "voice_create", now)
-        updateCardDeadline(card.id, deadline, now)
-        insertOperations(listOf(operation))
+        updateCardDeadline(card.id, deadline, deadlineTime, now)
+        val changes = mutableListOf<OperationEntity>()
+        if (card.deadline != deadline) changes.add(operation)
+        if (card.deadlineTime != deadlineTime) changes.add(cardOperation(card.id, "deadline_time", deadlineTime, now))
+        insertOperations(changes)
     }
 
 
@@ -563,10 +584,11 @@ abstract class BoardDao {
         source: String,
         now: Long,
         nextKey: (String?) -> String,
+        deadlineTime: String? = null,
     ): Long? {
         if (title.isBlank() || columnId != null && activeColumn(columnId) == null) return null
         val key = nextKey(if (columnId == null) lastInboxSortKey() else lastCardSortKey(columnId))
-        val card = CardEntity(id, columnId, title, "", key, false, null, deadline, 0, null, now, now, null, source = source)
+        val card = CardEntity(id, columnId, title, "", key, false, null, deadline, 0, null, now, now, null, source = source, deadlineTime = deadlineTime)
         insertCards(listOf(card))
         indexCards(listOf(card))
         val operations = buildList {
@@ -575,6 +597,7 @@ abstract class BoardDao {
             add(cardOperation(id, "sort_key", key, now))
             add(cardOperation(id, "source", source, now))
             if (deadline != null) add(cardOperation(id, "deadline", deadline, now))
+            if (deadlineTime != null) add(cardOperation(id, "deadline_time", deadlineTime, now))
         }
         insertOperations(operations)
         return insertUndo(undoSnapshot("create", card, card, now))
@@ -608,7 +631,14 @@ abstract class BoardDao {
     @Transaction
     open suspend fun setInboxCardDeadline(cardId: String, deadline: String?, now: Long): Boolean {
         val card = activeInboxCard(cardId) ?: return false
-        writeCardDeadline(card, deadline, now, cardOperation(cardId, "deadline", deadline, now))
+        writeCardDeadline(card, deadline, if (deadline == null) null else card.deadlineTime, now, cardOperation(cardId, "deadline", deadline, now))
+        return true
+    }
+
+    @Transaction
+    open suspend fun setInboxCardDeadlineWithTime(cardId: String, deadline: String?, deadlineTime: String?, now: Long): Boolean {
+        val card = activeInboxCard(cardId) ?: return false
+        writeCardDeadline(card, deadline, deadlineTime, now, cardOperation(cardId, "deadline", deadline, now))
         return true
     }
 
@@ -622,6 +652,7 @@ abstract class BoardDao {
         deadline: String?,
         now: Long,
         nextKey: (String?) -> String,
+        deadlineTime: String? = null,
     ): Long? {
         val card = activeInboxCard(cardId) ?: return null
         val target = activeColumn(columnId)?.takeIf { it.projectId == projectId } ?: return null
@@ -632,7 +663,7 @@ abstract class BoardDao {
             cardOperation(card.id, "column_id", target.id, now),
             cardOperation(card.id, "sort_key", key, now),
         ))
-        if (updateDeadline) writeCardDeadline(card, deadline, now, cardOperation(card.id, "deadline", deadline, now))
+        if (updateDeadline) writeCardDeadline(card, deadline, deadlineTime, now, cardOperation(card.id, "deadline", deadline, now))
         return insertUndo(undoSnapshot("move", card, card.copy(columnId = target.id, sortKey = key), now))
     }
 
@@ -955,6 +986,7 @@ data class MyWeekRow(
     val title: String,
     val isDone: Boolean,
     val deadline: String?,
+    val deadlineTime: String?,
     val carryCount: Int,
     val projectId: String,
     val projectName: String,

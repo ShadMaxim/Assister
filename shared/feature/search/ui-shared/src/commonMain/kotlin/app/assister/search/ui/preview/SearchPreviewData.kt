@@ -18,7 +18,7 @@ val previewArchivedSearchItem = previewSearchItem.copy(
     id = "archived-release",
     title = "Релиз desktop",
     titleMatches = persistentListOf(0..4),
-    metadata = "Android · Архив · W44",
+    metadata = "Android · Архив · 26 окт — 1 ноя 2026",
     isDone = true,
 )
 
@@ -28,7 +28,7 @@ val previewSearch = SearchUiState(
         id = "record", title = "Подготовить релиз для Windows", metadata = "Android · Позже",
     )),
     selectedId = previewSearchItem.id,
-    archiveHint = "В архиве ещё 1 совпадение — «Релиз desktop», W44. Нажмите ⌥A, чтобы показать.",
+    archiveHint = "В архиве ещё 1 совпадение — «Релиз desktop», 26 окт — 1 ноя 2026. Нажмите ⌥A, чтобы показать.",
     commands = persistentListOf(
         SearchCommandItem(SearchCommand.ToggleDone, "Отметить выполненной"),
         SearchCommandItem(SearchCommand.MoveNext, "Перенести в «Следующая неделя»"),

@@ -33,7 +33,7 @@ internal fun WeekSummaryScreen(summary: WeekSummaryItem, onWeek: () -> Unit, onA
             Text("×", Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Закрыть" }.clickable(enabled = !summary.dismissing, role = Role.Button, onClick = onDismiss), style = type.screenTitle, color = colors.textPrimary)
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.l)) {
-            Text("W${summary.weekStart.takeLast(2)} ЗАКРЫТА · ПН ${summary.weekStart}", style = type.meta, color = colors.textMuted)
+            Text("НЕДЕЛЯ ЗАКРЫТА", style = type.meta, color = colors.textMuted)
             Text("Неделя ${summary.dates} закрыта", style = type.screenTitle, color = colors.textPrimary)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
                 SummaryStat(summary.archived.toString(), "в архив", colors.accent, Modifier.weight(1f))
@@ -60,8 +60,8 @@ internal fun WeekSummaryScreen(summary: WeekSummaryItem, onWeek: () -> Unit, onA
             if (summary.dismissFailed) Text("Не удалось закрыть сводку. Попробуйте ещё раз.", style = type.caption, color = colors.danger)
         }
         Column(Modifier.fillMaxWidth().padding(top = AssisterSpacing.s), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
-            Text("К неделе ${summary.weekStart.takeLast(2).toIntOrNull()?.plus(1) ?: ""}", Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget).background(if (summary.dismissing) colors.controlOff else colors.accent, AssisterTheme.shapes.control).clickable(enabled = !summary.dismissing, role = Role.Button, onClick = onWeek).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = AssisterSpacing.l), style = type.bodyStrong, color = if (summary.dismissing) colors.textMuted else colors.onAccent)
-            onArchive?.let { archive -> Text("Открыть архив W${summary.weekStart.takeLast(2)}", Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget).border(AssisterSizes.Stroke.hairline, colors.borderStrong, AssisterTheme.shapes.control).clickable(enabled = !summary.dismissing, role = Role.Button, onClick = archive).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = AssisterSpacing.l), style = type.bodyStrong, color = colors.textPrimary) }
+            Text("К текущей неделе", Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget).background(if (summary.dismissing) colors.controlOff else colors.accent, AssisterTheme.shapes.control).clickable(enabled = !summary.dismissing, role = Role.Button, onClick = onWeek).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = AssisterSpacing.l), style = type.bodyStrong, color = if (summary.dismissing) colors.textMuted else colors.onAccent)
+            onArchive?.let { archive -> Text("Открыть архив · ${summary.dates}", Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget).border(AssisterSizes.Stroke.hairline, colors.borderStrong, AssisterTheme.shapes.control).clickable(enabled = !summary.dismissing, role = Role.Button, onClick = archive).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = AssisterSpacing.l), style = type.bodyStrong, color = colors.textPrimary) }
         }
     }
 }

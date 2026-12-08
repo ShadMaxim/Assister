@@ -17,12 +17,12 @@ import app.assister.core.ui.theme.ShortcutLabels
 internal data class MenuBarClick(val x: Int, val y: Int)
 
 @Composable
-internal fun DesktopMenuBarWindow(position: MenuBarClick, state: BoardUiState, shortcuts: ShortcutLabels, onQuickAdd: () -> Unit, onVoice: () -> Unit, onOpen: () -> Unit, onSettings: () -> Unit, onQuit: () -> Unit, onDismiss: () -> Unit) {
+internal fun DesktopMenuBarWindow(position: MenuBarClick, state: BoardUiState, shortcuts: ShortcutLabels, onQuickAdd: () -> Unit, onVoice: () -> Unit, onOpen: () -> Unit, onSettings: () -> Unit, onQuit: () -> Unit, onDismiss: () -> Unit, hotKeyAvailable: Boolean) {
     val windowState = rememberWindowState(
         width = AssisterSizes.Desktop.menuBarWidth, height = AssisterSizes.Desktop.menuBarHeight,
         position = WindowPosition.Absolute(position.x.dp, position.y.dp),
     )
     Window(onCloseRequest = onDismiss, state = windowState, undecorated = true, transparent = true, alwaysOnTop = true, resizable = false) {
-        AssisterTheme(formFactor = AssisterFormFactor.Desktop, shortcuts = shortcuts) { MenuContent(state, onQuickAdd, onVoice, onOpen, onSettings, onQuit) }
+        AssisterTheme(formFactor = AssisterFormFactor.Desktop, shortcuts = shortcuts) { MenuContent(state, onQuickAdd, onVoice, onOpen, onSettings, onQuit, hotKeyAvailable) }
     }
 }

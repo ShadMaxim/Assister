@@ -48,7 +48,7 @@ fun SettingsContent(component: SettingsComponent) {
         Column(Modifier.width(AssisterSizes.Desktop.sidebar).fillMaxHeight().border(AssisterSizes.Stroke.hairline, colors.borderDefault).padding(AssisterSpacing.l)) {
             Text("Настройки", style = type.bodyStrong, color = colors.textPrimary)
             Spacer(Modifier.height(AssisterSpacing.l))
-            Text("Неделя и время", Modifier.fillMaxWidth().background(if (!voiceSelected) colors.surfaceSelected else colors.bgBase, AssisterTheme.shapes.item).clickable { voiceSelected = false }.padding(AssisterSpacing.s), color = colors.textPrimary, style = type.body)
+            Text("Неделя и время", Modifier.fillMaxWidth().background(if (!voiceSelected && !appSelected) colors.surfaceSelected else colors.bgBase, AssisterTheme.shapes.item).clickable { voiceSelected = false; appSelected = false }.padding(AssisterSpacing.s), color = colors.textPrimary, style = type.body)
             Text("Голос", Modifier.fillMaxWidth().background(if (voiceSelected) colors.surfaceSelected else colors.bgBase, AssisterTheme.shapes.item).clickable { voiceSelected = true; appSelected = false }.padding(AssisterSpacing.s), color = colors.textPrimary, style = type.body)
             Text("Приложение", Modifier.fillMaxWidth().background(if (appSelected) colors.surfaceSelected else colors.bgBase, AssisterTheme.shapes.item).clickable { appSelected = true; voiceSelected = false }.padding(AssisterSpacing.s), color = colors.textPrimary, style = type.body)
         }
@@ -60,10 +60,8 @@ fun SettingsContent(component: SettingsComponent) {
                     Spacer(Modifier.fillMaxWidth().height(AssisterSizes.Stroke.hairline).background(colors.borderDefault))
                     AppToggleRow("Запускать при входе в систему", state.launchAtLogin, state.launchStatus, component::setLaunchAtLogin, colors, type)
                     Spacer(Modifier.fillMaxWidth().height(AssisterSizes.Stroke.hairline).background(colors.borderDefault))
-                    Row(Modifier.fillMaxWidth().padding(AssisterSpacing.xl), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) { Text("Быстро добавить поверх приложений", style = type.bodyStrong, color = colors.textPrimary); Text("Глобальное сочетание", style = type.caption, color = colors.textMuted) }
-                        Text("${AssisterTheme.shortcuts.quickAdd} · ${state.hotKeyStatus}", style = type.meta, color = colors.textPrimary)
-                    }
+                    AppToggleRow("Быстро добавить поверх приложений", state.hotKeyEnabled,
+                        "${AssisterTheme.shortcuts.quickAdd} · ${state.hotKeyStatus}", component::setHotKeyEnabled, colors, type)
                 }
             } else if (voiceSelected) {
                 Text("ГОЛОС", style = type.label, color = colors.textMuted)

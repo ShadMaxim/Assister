@@ -172,4 +172,26 @@ class BoardScreenTest {
             assertTrue(tabs.config[SemanticsProperties.HorizontalScrollAxisRange].value() > 0f)
         } finally { scene.close() }
     }
+    @Test fun changingCompletedPreferenceUpdatesTheVisibleGroup() {
+        val hideCompleted = mutableStateOf(false)
+        val scene = ImageComposeScene(width = 320, height = 700, density = Density(1f)) {
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) {
+                BoardScreen(previewBoardState.copy(hideCompleted = hideCompleted.value), {}, {}, {}, {})
+            }
+        }
+        try {
+            fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
+            fun hasDone() = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
+                .any { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Прогнать UI-тесты" } == true }
+            scene.render()
+            assertTrue(hasDone())
+            hideCompleted.value = true
+            repeat(3) { scene.render() }
+            assertTrue(!hasDone())
+            hideCompleted.value = false
+            repeat(3) { scene.render() }
+            assertTrue(hasDone())
+        } finally { scene.close() }
+    }
+
 }

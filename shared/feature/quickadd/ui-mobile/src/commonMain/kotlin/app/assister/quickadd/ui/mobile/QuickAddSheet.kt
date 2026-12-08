@@ -13,6 +13,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -46,6 +48,8 @@ internal fun QuickAddSheet(state: QuickAddUiState, onIntent: (QuickAddIntent) ->
     val colors = AssisterTheme.colors
     val typography = AssisterTheme.typography
     val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(state.text)) }
     var pendingText by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(state.text) {
@@ -85,7 +89,10 @@ internal fun QuickAddSheet(state: QuickAddUiState, onIntent: (QuickAddIntent) ->
                 onSubmit = { if (!locked && field.text.isNotBlank()) onIntent(QuickAddIntent.Submit) })
             Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.columnInset)) {
-                    state.chips.forEach { chip -> QuickAddChip(chip, !locked) { onIntent(QuickAddIntent.ToggleChip(chip.kind)) } }
+                    state.chips.forEach { chip -> QuickAddChip(chip, !locked) {
+                        if (chip.kind == QuickAddChipKind.Deadline) { keyboard?.hide(); focusManager.clearFocus() }
+                        onIntent(QuickAddIntent.ToggleChip(chip.kind))
+                    } }
                 }
                 if (expanded != null && !locked) QuickAddChipEditor(expanded, onIntent)
                 QuickAddNote(state, onIntent)

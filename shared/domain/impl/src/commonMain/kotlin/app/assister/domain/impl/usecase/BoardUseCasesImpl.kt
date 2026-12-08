@@ -235,6 +235,7 @@ class DefaultSetCardDescriptionUseCase(private val repository: BoardRepository) 
 @ContributesBinding(AppScope::class)
 class DefaultSetCardDeadlineUseCase(private val repository: BoardRepository) : SetCardDeadlineUseCase {
     override suspend fun invoke(cardId: CardId, deadline: LocalDate?) = repository.setCardDeadline(cardId, deadline)
+    override suspend fun withTime(cardId: CardId, deadline: LocalDate?, time: kotlinx.datetime.LocalTime?) = repository.setCardDeadlineWithTime(cardId, deadline, time)
 }
 
 @ContributesBinding(AppScope::class)

@@ -62,17 +62,9 @@ fun CardCommentsSection(card: CardDetailsItem, onIntent: (BoardIntent) -> Unit, 
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(CardCommentsSectionDimens.spacingS)) {
-        Text("ЖУРНАЛ", style = typography.meta, color = colors.textMuted)
-        card.timeline.forEach { item ->
-            androidx.compose.runtime.key(item.id) {
-                Column(verticalArrangement = Arrangement.spacedBy(CardCommentsSectionDimens.spacingXs)) {
-                    Text("${item.source} · ${item.date}", style = typography.meta, color = colors.textMuted)
-                    if (item.isComment) Text(item.text, style = typography.body, color = colors.textPrimary)
-                    else Text(item.text, style = typography.caption, color = colors.textMuted)
-                }
-            }
-        }
-        AssisterTextField(draft, { if (!card.commentAdding) { draft = it; submittedVersion = null } }, "Комментарий… (C)", ::send,
+        CardTimelineSection(card)
+        Text("Комментарии сохраняются в журнале карточки", style = typography.caption, color = colors.textMuted)
+        AssisterTextField(draft, { if (!card.commentAdding) { draft = it; submittedVersion = null } }, "Комментарий к карточке… (C)", ::send,
             Modifier.fillMaxWidth().bringIntoViewRequester(bring).focusRequester(focus).semantics { contentDescription = "Новый комментарий" }.onPreviewKeyEvent { event ->
                 if (event.key == Key.Escape && event.type == KeyEventType.KeyDown) { if (!card.commentAdding) returnFocus(); true } else false
             })

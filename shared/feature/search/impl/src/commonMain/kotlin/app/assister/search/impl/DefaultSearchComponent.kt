@@ -7,6 +7,7 @@ import app.assister.core.decompose.componentScope
 import app.assister.core.decompose.consumeLabels
 import app.assister.core.decompose.mapStateIn
 import app.assister.core.time.formatCardDeadline
+import app.assister.core.time.formatWeekDates
 import app.assister.domain.api.model.SearchHit
 import app.assister.domain.api.model.SearchTarget
 import app.assister.domain.api.model.UndoKind
@@ -101,7 +102,7 @@ private fun SearchStore.State.toUiState() = SearchUiState(
             count % 10 in 2..4 -> "совпадения"
             else -> "совпадений"
         }
-        val week = (hit as? SearchHit.CardHit)?.archivedWeekNumber?.let { ", W${it.toString().padStart(2, '0')}" }.orEmpty()
+        val week = (hit as? SearchHit.CardHit)?.archivedWeekStart?.let { ", ${formatWeekDates(it, includeYear = true)}" }.orEmpty()
         "В архиве ещё $count $word — «${hit.title}»$week. Нажмите ⌥A, чтобы показать."
     },
 )
@@ -118,13 +119,13 @@ private fun SearchHit.toItem(): SearchItem = when (this) {
         key, title, titleMatches.toImmutableList(),
         metadata = buildList {
             add(projectName ?: "Входящие")
-            val week = archivedWeekNumber
+            val week = archivedWeekStart
             when {
-                week != null -> add("Архив · W${week.toString().padStart(2, '0')}")
+                week != null -> add("Архив · ${formatWeekDates(week, includeYear = true)}")
                 isArchived -> add("Архив")
                 else -> columnTitle?.let(::add)
             }
-            deadline?.let { add("до ${formatCardDeadline(it).substringBeforeLast('.')}") }
+            deadline?.let { add("до ${formatCardDeadline(it).substringBeforeLast('.')}" + (deadlineTime?.let { time -> " ${time.toString().take(5)}" } ?: "")) }
             if (checklistTotal > 0) add("[$checklistDone/$checklistTotal]")
         }.joinToString(" · "),
         projectColor = projectColor?.let { ProjectColor.valueOf(it.name) },

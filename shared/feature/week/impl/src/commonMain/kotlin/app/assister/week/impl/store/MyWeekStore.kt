@@ -241,7 +241,7 @@ class MyWeekStoreFactory(
             is Message.Week -> copy(week = msg.week)
             is Message.Forecast -> copy(forecast = msg.forecast)
             is Message.WeeklyTarget -> copy(weeklyTarget = msg.value)
-            is Message.Filter -> copy(hideCompleted = msg.value).keepSelection()
+            is Message.Filter -> copy(hideCompleted = msg.value, expanded = if (hideCompleted != msg.value) emptySet() else expanded).keepSelection()
             is Message.FilterBusy -> copy(filterBusy = msg.busy)
             is Message.Selected -> copy(selectedCardId = msg.cardId)
             is Message.Toggled -> copy(expanded = if (msg.projectId in expanded) expanded - msg.projectId else expanded + msg.projectId).keepSelection()

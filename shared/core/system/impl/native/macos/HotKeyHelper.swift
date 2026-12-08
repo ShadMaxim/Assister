@@ -38,6 +38,17 @@ final class HotKeyDelegate {
             return
         }
 
+        listenForCommands()
+        if !isOptionSpaceProbe && CommandLine.arguments.contains("--hotkey-disabled") {
+            send("disabled")
+        } else {
+            registerHotKey(isOptionSpaceProbe: isOptionSpaceProbe)
+        }
+        NSApplication.shared.run()
+    }
+
+    private func registerHotKey(isOptionSpaceProbe: Bool = false) {
+        guard hotKey == nil else { send("registered"); return }
         var reference: EventHotKeyRef?
         let id = EventHotKeyID(signature: OSType(0x4153484B), id: 1)
         let status = RegisterEventHotKey(
@@ -50,13 +61,16 @@ final class HotKeyDelegate {
         )
         guard status == success, let reference else {
             send(status == duplicateHotKey ? "conflict=\(status)" : "error=register:\(status)")
-            cleanup()
             return
         }
         hotKey = reference
         send("registered")
-        listenForCommands()
-        NSApplication.shared.run()
+    }
+
+    private func unregisterHotKey() {
+        if let hotKey { UnregisterEventHotKey(hotKey) }
+        hotKey = nil
+        send("disabled")
     }
 
     private func didPressHotKey() {
@@ -71,8 +85,13 @@ final class HotKeyDelegate {
     private func listenForCommands() {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             while let line = readLine() {
-                guard line.hasPrefix("restore="), let processId = Int32(String(line.dropFirst("restore=".count))) else { continue }
-                DispatchQueue.main.async { self?.restoreFocus(processId: processId) }
+                if line == "hotkey=on" {
+                    DispatchQueue.main.async { self?.registerHotKey() }
+                } else if line == "hotkey=off" {
+                    DispatchQueue.main.async { self?.unregisterHotKey() }
+                } else if line.hasPrefix("restore="), let processId = Int32(String(line.dropFirst("restore=".count))) {
+                    DispatchQueue.main.async { self?.restoreFocus(processId: processId) }
+                }
             }
         }
     }

@@ -52,7 +52,10 @@ import app.assister.board.api.BoardIntent
 import app.assister.board.api.CardDetailsItem
 import app.assister.board.api.UndoNoticeItem
 import app.assister.board.ui.preview.previewCardDetails
-import app.assister.core.time.parseCardDeadline
+import app.assister.core.time.parseCardDeadlineInput
+import app.assister.core.time.parseIsoCardDeadline
+import app.assister.core.time.formatCardDeadlineInput
+import app.assister.core.ui.components.DeadlinePickerButton
 import app.assister.core.ui.components.AssisterCheckbox
 import app.assister.core.ui.components.AssisterTextField
 import app.assister.core.ui.preview.AssisterPreview
@@ -157,7 +160,8 @@ fun CardDetailsPanel(card: CardDetailsItem, onClose: () -> Unit, onDeadline: (St
                     AssisterTextField(draft, { draft = it; invalid = false; pending = false }, "ДД.ММ.ГГГГ", ::save, Modifier.fillMaxWidth().focusRequester(deadlineFocus).onPreviewKeyEvent { event ->
                         if (event.key == Key.Escape && event.type == KeyEventType.KeyDown && !card.deadlineSaving) { editing = false; focus.requestFocus(); true } else false
                     })
-                    if (invalid) Text("Введите дату в формате ДД.ММ.ГГГГ.", style = typography.caption, color = colors.danger)
+                    DeadlinePickerButton(draft, { draft = it; invalid = false; pending = false }, enabled = !card.deadlineSaving)
+                    if (invalid) Text("Введите дату и, при необходимости, время: ДД.ММ.ГГГГ ЧЧ:ММ.", style = typography.caption, color = colors.danger)
                     if (card.deadlineError && pending) Text("Не удалось сохранить дату. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
                     Row(horizontalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingM)) {
                         Text("Сохранить", Modifier.clickable(enabled = !card.deadlineSaving, onClick = ::save).padding(CardDetailsPanelDimens.spacingXs), style = typography.caption, color = colors.textPrimary)
@@ -186,11 +190,9 @@ fun CardDetailsPanel(card: CardDetailsItem, onClose: () -> Unit, onDeadline: (St
     }
 }
 
-fun displayDeadline(iso: String): String = iso.split("-").let { parts ->
-    if (parts.size == 3) "${parts[2]}.${parts[1]}.${parts[0]}" else iso
-}
+fun displayDeadline(iso: String): String = parseIsoCardDeadline(iso)?.let(::formatCardDeadlineInput) ?: iso
 
-fun parseDeadline(text: String): String? = parseCardDeadline(text)?.toString()
+fun parseDeadline(text: String): String? = parseCardDeadlineInput(text)?.toIsoString()
 
 @Composable
 @Preview(name = "Карточка с деталями", widthDp = 360, heightDp = 800)

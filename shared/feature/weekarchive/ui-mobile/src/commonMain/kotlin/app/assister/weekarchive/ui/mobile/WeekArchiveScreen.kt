@@ -46,8 +46,7 @@ internal fun WeekArchiveScreen(state: WeekArchiveState, onSelectWeek: (String) -
             state.weeks.forEach { week ->
                 val selected = week.start == state.selectedWeek
                 Column(Modifier.height(AssisterSizes.Android.touchTarget).background(if (selected) colors.accent else colors.bgBase, RoundedCornerShape(AssisterRadius.item)).border(AssisterSizes.Stroke.hairline, if (selected) colors.accent else colors.borderDefault, RoundedCornerShape(AssisterRadius.item)).clickable(role = Role.Tab) { onSelectWeek(week.start) }.padding(horizontal = AssisterSpacing.m, vertical = AssisterSpacing.xs), verticalArrangement = Arrangement.Center) {
-                    Text("W${week.start.takeLast(2)}", style = type.meta, color = if (selected) colors.onAccent else colors.textPrimary)
-                    Text(week.dates.substringAfter(" — ").take(11), style = type.caption, color = if (selected) colors.onAccent else colors.textSecondary)
+                    Text(week.dates, style = type.bodyStrong, color = if (selected) colors.onAccent else colors.textPrimary, maxLines = 1)
                 }
             }
         }

@@ -47,7 +47,7 @@ import app.assister.core.database.entity.SearchIndexEntity
         MetaEntity::class,
         SearchIndexEntity::class,
     ],
-    version = 14,
+    version = 15,
 )
 @ConstructedBy(AssisterDatabaseConstructor::class)
 abstract class AssisterDatabase : RoomDatabase() {

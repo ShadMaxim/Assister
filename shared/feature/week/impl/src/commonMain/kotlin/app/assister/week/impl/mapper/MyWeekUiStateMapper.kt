@@ -2,6 +2,8 @@ package app.assister.week.impl.mapper
 
 import app.assister.board.api.ProjectColor
 import app.assister.core.time.AccountTimeZoneProvider
+import app.assister.core.time.isCardDeadlineOverdue
+import app.assister.core.time.formatWeekDates
 import app.assister.domain.api.model.MyWeekGroup
 import app.assister.domain.api.model.WeekPeriod
 import app.assister.week.api.MyWeekCardItem
@@ -32,17 +34,19 @@ class MyWeekUiStateMapper(private val clock: Clock, private val timeZone: Accoun
     fun map(state: MyWeekStore.State): MyWeekUiState {
         if (state.error && state.groups.isEmpty()) return MyWeekUiState.Error
         if (state.loading) return MyWeekUiState.Loading
-        val today = clock.now().toLocalDateTime(timeZone.current()).date
+        val instant = clock.now()
+        val now = instant.toLocalDateTime(timeZone.current())
+        val today = now.date
         val period = state.week?.period
         val open = state.groups.sumOf { group -> group.cards.count { !it.isDone } }
         val done = state.groups.sumOf { it.doneCount }
         return MyWeekUiState.Content(
             header = listOfNotNull(period?.let(::weekLabel), "все проекты", "$open открыто").joinToString(" · "),
             hideCompleted = state.hideCompleted,
-            groups = state.groups.map { group -> groupItem(group, state, today) }.toImmutableList(),
+            groups = state.groups.map { group -> groupItem(group, state, instant) }.toImmutableList(),
             selectedCardId = state.selectedCardId?.value,
             summary = MyWeekSummaryItem(
-                weekTitle = period?.let { "НЕДЕЛЯ ${it.number}" } ?: "НЕДЕЛЯ",
+                weekTitle = "ТЕКУЩАЯ НЕДЕЛЯ",
                 dates = period?.let { longRange(it.start, it.end) } ?: "",
                 stats = listOf(
                     MyWeekStat(open.toString(), "открыто"),
@@ -60,17 +64,17 @@ class MyWeekUiStateMapper(private val clock: Clock, private val timeZone: Accoun
                 },
             ),
             filterBusy = state.filterBusy,
-            overdueCount = state.groups.sumOf { group -> group.cards.count { !it.isDone && it.deadline?.let { date -> date < today } == true } },
+            overdueCount = state.groups.sumOf { group -> group.cards.count { it.overdue(instant) } },
             fridayReview = if (today.dayOfWeek == DayOfWeek.FRIDAY) {
                 FridayReviewItem(state.groups.filter { it.cards.isNotEmpty() }.map { group ->
                     FridayReviewGroupItem(group.projectId.value, group.projectName, group.projectColor.toUi(),
-                        group.cards.map { cardItem(it, state, today) }.toImmutableList())
+                        group.cards.map { cardItem(it, state, instant) }.toImmutableList())
                 }.toImmutableList())
             } else null,
         )
     }
 
-    private fun groupItem(group: MyWeekGroup, state: MyWeekStore.State, today: LocalDate): MyWeekGroupItem {
+    private fun groupItem(group: MyWeekGroup, state: MyWeekStore.State, instant: kotlin.time.Instant): MyWeekGroupItem {
         val expanded = group.projectId in state.expanded
         val visible = group.cards.filter { !state.hideCompleted || !it.isDone || expanded }
         return MyWeekGroupItem(
@@ -78,20 +82,20 @@ class MyWeekUiStateMapper(private val clock: Clock, private val timeZone: Accoun
             name = group.projectName,
             color = group.projectColor.toUi(),
             progress = "${group.doneCount}/${group.cards.size}",
-            cards = visible.map { card -> cardItem(card, state, today) }.toImmutableList(),
+            cards = visible.map { card -> cardItem(card, state, instant) }.toImmutableList(),
             hiddenDone = if (state.hideCompleted) group.doneCount else 0,
             expanded = expanded,
         )
     }
 
-    private fun cardItem(card: app.assister.domain.api.model.MyWeekCard, state: MyWeekStore.State, today: LocalDate) =
+    private fun cardItem(card: app.assister.domain.api.model.MyWeekCard, state: MyWeekStore.State, instant: kotlin.time.Instant) =
         MyWeekCardItem(
             id = card.id.value,
             projectId = card.projectId.value,
             title = card.title,
             isDone = card.isDone,
-            deadline = card.deadline?.let { "${it.day.twoDigits()}.${it.month.number.twoDigits()}.${it.year}" },
-            isOverdue = card.deadline?.let { it < today && !card.isDone } == true,
+            deadline = card.deadline?.let { "${it.day.twoDigits()}.${it.month.number.twoDigits()}.${it.year}" + (card.deadlineTime?.let { time -> " ${time.toString().take(5)}" } ?: "") },
+            isOverdue = card.overdue(instant),
             checklistDone = card.checklistDone,
             checklistTotal = card.checklistTotal,
             commentCount = card.commentCount,
@@ -112,13 +116,19 @@ class MyWeekUiStateMapper(private val clock: Clock, private val timeZone: Accoun
             "${local.hour.twoDigits()}:${local.minute.twoDigits()} · ${zone.id.uppercase()}"
         val remaining = forecast.week.timeUntilClose
         val lead = (if (remaining <= kotlin.time.Duration.ZERO) "Закрытие недели…" else "Через ${duration(remaining)}.") + " Если ничего не менять:"
-        val next = isoWeek(period.start.plus(kotlinx.datetime.DatePeriod(days = 7)))
+        val currentDates = formatWeekDates(period.start, period.end)
+        val nextDates = formatWeekDates(period.start.plus(kotlinx.datetime.DatePeriod(days = 7)))
         val summary = forecast.summary
         return MyWeekForecastItem(title, lead, listOf(
-            "${summary.archived} ${plural(summary.archived, "выполненная", "выполненные", "выполненных")} → архив W${period.number}",
-            "${summary.carried} ${plural(summary.carried, "открытая", "открытые", "открытых")} → W$next, ↻+1",
-            "${summary.raised} из «Следующей» → W$next",
+            "${summary.archived} ${plural(summary.archived, "выполненная", "выполненные", "выполненных")} → архив $currentDates",
+            "${summary.carried} ${plural(summary.carried, "открытая", "открытые", "открытых")} → $nextDates, ↻+1",
+            "${summary.raised} из «Следующей» → $nextDates",
         ).toImmutableList())
+    }
+
+    private fun app.assister.domain.api.model.MyWeekCard.overdue(instant: kotlin.time.Instant): Boolean {
+        val date = deadline ?: return false
+        return !isDone && isCardDeadlineOverdue(date, deadlineTime, instant, timeZone.current())
     }
 
     private fun duration(value: kotlin.time.Duration): String {
@@ -139,17 +149,7 @@ class MyWeekUiStateMapper(private val clock: Clock, private val timeZone: Accoun
         else -> many
     }
 
-    /** Номер недели по ISO 8601: неделя принадлежит году своего четверга. */
-    private fun isoWeek(monday: LocalDate): Int = (monday.plus(kotlinx.datetime.DatePeriod(days = 3)).dayOfYear - 1) / 7 + 1
-
-    /** «W49 · 30.11–06.12», как на доске. */
-    private fun weekLabel(week: WeekPeriod): String {
-        val start = week.start
-        val end = week.end
-        val range = if (start.month == end.month) "${start.day}–${end.day.twoDigits()}.${end.month.number.twoDigits()}"
-        else "${start.day.twoDigits()}.${start.month.number.twoDigits()}–${end.day.twoDigits()}.${end.month.number.twoDigits()}"
-        return "W${week.number} · $range"
-    }
+    private fun weekLabel(week: WeekPeriod): String = formatWeekDates(week.start, week.end)
 
     /** «30 ноября – 6 декабря». */
     private fun longRange(start: LocalDate, end: LocalDate): String = "${start.day} ${MONTHS[start.month.number - 1]} – ${end.day} ${MONTHS[end.month.number - 1]}"

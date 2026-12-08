@@ -5,6 +5,8 @@ import app.assister.board.api.ProjectItem
 import app.assister.board.api.UndoNoticeItem
 import app.assister.core.time.AccountTimeZoneProvider
 import app.assister.core.time.formatCardDeadline
+import app.assister.core.time.formatCardDeadlineInput
+import app.assister.core.time.CardDeadlineInput
 import app.assister.domain.api.model.CardSource
 import app.assister.domain.api.model.InboxCard
 import app.assister.inbox.api.InboxCardItem
@@ -34,7 +36,7 @@ class InboxUiStateMapper(private val timeZone: AccountTimeZoneProvider) {
             cards = cards.map { card ->
                 val created = shortDate(card.createdAt.toLocalDateTime(zone).date)
                 val completed = card.doneAt?.takeIf { card.isDone }?.let { "выполнено ${shortDate(it.toLocalDateTime(zone).date)}" }
-                val deadline = card.deadline?.let { "до ${shortDate(it)}" }
+                val deadline = card.deadline?.let { "до ${shortDate(it)}" + (card.deadlineTime?.let { time -> " ${time.toString().take(5)}" } ?: "") }
                 InboxCardItem(
                     id = card.id.value,
                     title = card.title,
@@ -63,7 +65,7 @@ class InboxUiStateMapper(private val timeZone: AccountTimeZoneProvider) {
             cardId = card.id.value,
             cardTitle = card.title,
             source = "${sourceName(card.source)} · ${shortDate(created.date)}, ${created.hour.twoDigits()}:${created.minute.twoDigits()}",
-            deadline = triage.deadlineDraft ?: card.deadline?.let(::formatCardDeadline).orEmpty(),
+            deadline = triage.deadlineDraft ?: card.deadline?.let { formatCardDeadlineInput(CardDeadlineInput(it, card.deadlineTime)) }.orEmpty(),
             deadlineInvalid = triage.deadlineInvalid,
             projects = triage.projects.orEmpty().map { project ->
                 ProjectItem(project.id.value, project.name, project.id == triage.projectId, ProjectColor.valueOf(project.color.name), project.isPinned)

@@ -5,6 +5,8 @@ import androidx.compose.ui.backhandler.BackHandler
 import app.assister.search.ui.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Modifier
 import app.assister.search.api.*
 
@@ -14,5 +16,12 @@ fun SearchContent(component: SearchComponent, modifier: Modifier = Modifier) {
     val state by component.uiState.collectAsState()
     // Системное «назад» работает как Esc: закрывает редактор дедлайна, затем поиск.
     BackHandler { component.onIntent(SearchIntent.Dismiss) }
-    SearchScreen(state, component::onIntent, { component.onIntent(SearchIntent.Dismiss) }, modifier)
+    val haptic = LocalHapticFeedback.current
+    SearchScreen(state, { intent ->
+        if (intent is SearchIntent.RunCommand && intent.command == SearchCommand.ToggleDone &&
+            state.items.any { it.id == intent.id && !it.isDone }) {
+            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+        }
+        component.onIntent(intent)
+    }, { component.onIntent(SearchIntent.Dismiss) }, modifier)
 }

@@ -41,6 +41,7 @@ internal fun buildProfileJson(data: ProfileExportData, exportedAt: Instant, appV
     fun card(c: app.assister.core.database.entity.CardEntity) = buildJsonObject {
         put("id", c.id); put("title", c.title); put("description", c.description)
         put("isDone", c.isDone); put("doneAt", time(c.doneAt)); put("deadline", str(c.deadline))
+        if (c.deadlineTime != null) put("deadlineTime", c.deadlineTime)
         put("carryCount", c.carryCount); put("archivedWeekStart", str(c.archivedWeekStart))
         put("source", c.source); put("createdAt", time(c.createdAt)); put("updatedAt", time(c.updatedAt))
         put("labelIds", buildJsonArray { labelIds[c.id].orEmpty().forEach { add(JsonPrimitive(it.labelId)) } })

@@ -268,6 +268,11 @@ class RoomBoardRepository(
     override suspend fun setInboxCardDeadline(cardId: CardId, deadline: LocalDate?): Boolean =
         dao.setInboxCardDeadline(cardId.value, deadline?.toString(), clock.now().toEpochMilliseconds())
 
+    override suspend fun setInboxCardDeadlineWithTime(cardId: CardId, deadline: LocalDate?, time: kotlinx.datetime.LocalTime?): Boolean {
+        require(deadline != null || time == null)
+        return dao.setInboxCardDeadlineWithTime(cardId.value, deadline?.toString(), time?.toString(), clock.now().toEpochMilliseconds())
+    }
+
     override suspend fun moveInboxCard(
         cardId: CardId,
         projectId: ProjectId,
@@ -279,6 +284,7 @@ class RoomBoardRepository(
         columnId = columnId.value,
         updateDeadline = deadline is InboxDeadlineChange.Set,
         deadline = (deadline as? InboxDeadlineChange.Set)?.date?.toString(),
+        deadlineTime = (deadline as? InboxDeadlineChange.Set)?.time?.toString(),
         now = clock.now().toEpochMilliseconds(),
         nextKey = SortKeys::after,
     )
@@ -288,6 +294,7 @@ class RoomBoardRepository(
         if (source == app.assister.core.database.entity.CardSourceValue.VOICE) app.assister.domain.api.model.CardSource.Voice else app.assister.domain.api.model.CardSource.Manual,
         archivedWeekStart?.let(LocalDate::parse),
         deadline?.let(LocalDate::parse),
+        deadlineTime?.let(kotlinx.datetime.LocalTime::parse),
     )
 
     override fun observeMyWeek(): Flow<List<app.assister.domain.api.model.MyWeekGroup>> = dao.observeMyWeek().map { rows ->
@@ -299,7 +306,7 @@ class RoomBoardRepository(
                 ProjectColor.entries.firstOrNull { it.name.equals(first.projectColor, ignoreCase = true) } ?: ProjectColor.Green,
                 group.map { row ->
                     app.assister.domain.api.model.MyWeekCard(CardId(row.cardId), ProjectId(row.projectId), row.title, row.isDone,
-                        row.deadline?.let(LocalDate::parse), row.checklistDone, row.checklistTotal, row.commentCount, row.carryCount)
+                        row.deadline?.let(LocalDate::parse), row.checklistDone, row.checklistTotal, row.commentCount, row.carryCount, row.deadlineTime?.let(kotlinx.datetime.LocalTime::parse))
                 },
             )
         }
@@ -353,6 +360,7 @@ class RoomBoardRepository(
                 projectColor = row.projectColor?.toProjectColor(),
                 columnTitle = row.columnTitle,
                 deadline = row.card.deadline?.let(LocalDate::parse),
+                deadlineTime = row.card.deadlineTime?.let(kotlinx.datetime.LocalTime::parse),
                 checklistTotal = row.checklistTotal,
                 checklistDone = row.checklistDone,
                 nextColumn = row.nextColumnId?.let { SearchMoveTarget(ColumnId(it), requireNotNull(row.nextColumnTitle)) },
@@ -471,6 +479,20 @@ class RoomBoardRepository(
         return CommandCardCreation(CardId(id), undoId)
     }
 
+    override suspend fun addCommandCardWithTime(columnId: ColumnId, title: String, deadline: LocalDate?, time: kotlinx.datetime.LocalTime?, source: CardSource): CommandCardCreation? {
+        require(deadline != null || time == null)
+        val id = newId()
+        val undoId = dao.addCommandCard(id, columnId.value, title.trim(), deadline?.toString(), source.toStorageValue(), clock.now().toEpochMilliseconds(), SortKeys::after, time?.toString())
+        return undoId?.let { CommandCardCreation(CardId(id), it) }
+    }
+
+    override suspend fun addCommandInboxCardWithTime(title: String, deadline: LocalDate?, time: kotlinx.datetime.LocalTime?, source: CardSource): CommandCardCreation? {
+        require(deadline != null || time == null)
+        val id = newId()
+        val undoId = dao.addCommandCard(id, null, title.trim(), deadline?.toString(), source.toStorageValue(), clock.now().toEpochMilliseconds(), SortKeys::after, time?.toString())
+        return undoId?.let { CommandCardCreation(CardId(id), it) }
+    }
+
     override suspend fun addCommandInboxCard(title: String, deadline: LocalDate?, source: CardSource): CommandCardCreation? {
         val id = newId()
         val undoId = dao.addCommandCard(id, null, title.trim(), deadline?.toString(), source.toStorageValue(), clock.now().toEpochMilliseconds(), SortKeys::after)
@@ -534,6 +556,11 @@ class RoomBoardRepository(
         val operation = OperationEntity(id = newId(), entityType = EntityType.CARD, entityId = cardId.value,
             action = OperationAction.SET, field = "deadline", value = value, createdAt = now, syncedAt = null)
         return dao.setCardDeadline(cardId.value, value, now, operation)
+    }
+
+    override suspend fun setCardDeadlineWithTime(cardId: CardId, deadline: LocalDate?, time: kotlinx.datetime.LocalTime?): Boolean {
+        require(deadline != null || time == null)
+        return dao.setCardDeadlineWithTime(cardId.value, deadline?.toString(), time?.toString(), clock.now().toEpochMilliseconds())
     }
 
     override suspend fun deleteCard(cardId: CardId): Boolean {
@@ -729,7 +756,7 @@ class RoomBoardRepository(
                     kind = column.kind.toColumnKind(),
                     cards = cardsByColumn[column.id].orEmpty().map { Card(CardId(it.id), it.title, it.isDone, it.deadline?.let(LocalDate::parse), it.description,
                         itemsByCard[it.id].orEmpty().map { item -> ChecklistItem(ChecklistItemId(item.id), item.title, item.isDone) },
-                        history = history[it.id].orEmpty(), carryCount = it.carryCount) },
+                        history = history[it.id].orEmpty(), carryCount = it.carryCount, deadlineTime = it.deadlineTime?.let(kotlinx.datetime.LocalTime::parse)) },
                 )
             },
         )

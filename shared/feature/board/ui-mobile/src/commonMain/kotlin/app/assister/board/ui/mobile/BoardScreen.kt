@@ -35,10 +35,20 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 
 @Composable
-internal fun BoardScreen(state: BoardUiState, onIntent: (BoardIntent) -> Unit, onProjects: () -> Unit, onSearch: () -> Unit, onQuickAdd: () -> Unit, onCommentVoice: ((String, (String) -> Unit) -> Unit)? = null, modifier: Modifier = Modifier) {
+internal fun BoardScreen(
+    state: BoardUiState,
+    onIntent: (BoardIntent) -> Unit,
+    onProjects: () -> Unit,
+    onSearch: () -> Unit,
+    onQuickAdd: () -> Unit,
+    onCommentVoice: ((String, (String) -> Unit) -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
     val undo = (state as? BoardUiState.Content)?.undoNotice
     LaunchedEffect(undo?.id, undo?.busy, undo?.error) {
-        if (undo != null && !undo.busy) { delay(8_000); onIntent(BoardIntent.DismissUndo(undo.id)) }
+        if (undo != null && !undo.busy) {
+            delay(8_000); onIntent(BoardIntent.DismissUndo(undo.id))
+        }
     }
     val columnStates = rememberSaveableStateHolder()
     val boardState = (state as? BoardUiState.Content)?.board
@@ -54,47 +64,131 @@ internal fun BoardScreen(state: BoardUiState, onIntent: (BoardIntent) -> Unit, o
     val colors = AssisterTheme.colors
     Box(modifier.background(colors.bgBase)) {
         when (state) {
-            BoardUiState.Loading -> AssisterStateMessage("Загрузка проектов…", Modifier.align(Alignment.Center))
-            BoardUiState.ProjectsError -> AssisterStateMessage("Не удалось загрузить проекты", Modifier.align(Alignment.Center)) { onIntent(BoardIntent.RetryProjects) }
+            BoardUiState.Loading -> AssisterStateMessage(
+                "Загрузка проектов…",
+                Modifier.align(Alignment.Center)
+            )
+
+            BoardUiState.ProjectsError -> AssisterStateMessage(
+                "Не удалось загрузить проекты",
+                Modifier.align(Alignment.Center)
+            ) { onIntent(BoardIntent.RetryProjects) }
+
             is BoardUiState.Content -> {
                 val board = state.board
                 if (board == null) {
-                    AssisterStateMessage(if (state.boardLoading) "Загрузка доски…" else if (state.boardError) "Не удалось загрузить доску" else "Проект недоступен", Modifier.align(Alignment.Center), onRetry = if (state.boardError) ({ onIntent(BoardIntent.RetryBoard) }) else null)
+                    AssisterStateMessage(
+                        if (state.boardLoading) "Загрузка доски…" else if (state.boardError) "Не удалось загрузить доску" else "Проект недоступен",
+                        Modifier.align(Alignment.Center),
+                        onRetry = if (state.boardError) ({ onIntent(BoardIntent.RetryBoard) }) else null
+                    )
                 } else {
                     Column(Modifier.fillMaxSize()) {
-                        Row(Modifier.fillMaxWidth().padding(start = AssisterSpacing.xl, top = AssisterSpacing.toast), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f).heightIn(min = AssisterSizes.Android.touchTarget).clickable(onClick = onProjects), verticalArrangement = Arrangement.Center) {
-                                Text("${board.projectName} ▾", style = AssisterTheme.typography.screenTitle, color = colors.textPrimary, maxLines = 1)
-                                Text("${state.weekLabel} · ${board.progressLabel} · ${state.timeUntilClose}", style = AssisterTheme.typography.meta, color = colors.textSecondary, maxLines = 1)
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .padding(start = AssisterSpacing.xl, top = AssisterSpacing.toast),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                Modifier.weight(1f)
+                                    .heightIn(min = AssisterSizes.Android.touchTarget)
+                                    .clickable(onClick = onProjects),
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    "${board.projectName} ▾",
+                                    style = AssisterTheme.typography.screenTitle,
+                                    color = colors.textPrimary,
+                                    maxLines = 1
+                                )
                             }
                             BoardHeaderButton("Поиск", "⌕", onSearch)
                             BoardHeaderButton("Быстро добавить", "+", onQuickAdd)
                         }
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = AssisterSpacing.s)) {
+                        Text(
+                            "${state.weekLabel} · ${board.progressLabel} · ${state.timeUntilClose}",
+                            Modifier.padding(horizontal = AssisterSpacing.xl),
+                            style = AssisterTheme.typography.meta,
+                            color = colors.textSecondary,
+                            maxLines = 2
+                        )
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = AssisterSpacing.s)
+                        ) {
                             board.columns.forEachIndexed { index, column ->
                                 val active = pagerState.currentPage == index
-                                Column(Modifier.height(AssisterSizes.Android.touchTarget).selectable(selected = active, role = Role.Tab) { scope.launch { pagerState.animateScrollToPage(index) } }.padding(horizontal = AssisterSpacing.m), verticalArrangement = Arrangement.Bottom) {
-                                    Text("${column.title}  ${column.counter}", Modifier.padding(bottom = AssisterSpacing.s), style = AssisterTheme.typography.bodyStrong, color = if (active) colors.textPrimary else colors.textSecondary, maxLines = 1)
-                                    Box(Modifier.fillMaxWidth().height(AssisterSizes.Stroke.progress).background(if (active) colors.accent else colors.bgBase))
+                                Column(
+                                    Modifier
+                                        .heightIn(min = AssisterSizes.Android.touchTarget)
+                                        .selectable(
+                                        selected = active,
+                                        role = Role.Tab
+                                    ) { scope.launch { pagerState.animateScrollToPage(index) } }
+                                        .padding(horizontal = AssisterSpacing.m),
+                                    verticalArrangement = Arrangement.Bottom
+                                ) {
+                                    Text(
+                                        "${column.title}  ${column.counter}",
+                                        Modifier.padding(bottom = AssisterSpacing.s),
+                                        style = AssisterTheme.typography.bodyStrong,
+                                        color = if (active) colors.accent else colors.textSecondary,
+                                        maxLines = 1
+                                    )
+                                    Box(
+                                        Modifier.fillMaxWidth()
+                                            .height(AssisterSizes.Stroke.progress)
+                                            .background(if (active) colors.accent else colors.bgBase)
+                                    )
                                 }
                             }
                         }
-                        val progress = board.columns.firstOrNull { it.progress != null }?.progress ?: 0f
-                        Box(Modifier.fillMaxWidth().height(AssisterSizes.Stroke.progress).background(colors.borderDefault)) {
-                            Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(colors.accent))
+                        val progress =
+                            board.columns.firstOrNull { it.progress != null }?.progress ?: 0f
+                        Box(
+                            Modifier.fillMaxWidth().height(AssisterSizes.Stroke.progress)
+                                .background(colors.borderDefault)
+                        ) {
+                            Box(
+                                Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight()
+                                    .background(colors.accent)
+                            )
                         }
-                        if (state.boardError) AssisterStateMessage("Не удалось обновить доску", onRetry = { onIntent(BoardIntent.RetryBoard) })
-                        if (board.columns.isEmpty()) AssisterStateMessage("Нет колонок") else HorizontalPager(pagerState, Modifier.weight(1f), key = { board.columns[it].id }, verticalAlignment = Alignment.Top) { page ->
+                        if (state.boardError) AssisterStateMessage(
+                            "Не удалось обновить доску",
+                            onRetry = { onIntent(BoardIntent.RetryBoard) })
+                        if (board.columns.isEmpty()) AssisterStateMessage("Нет колонок") else HorizontalPager(
+                            pagerState,
+                            Modifier.weight(1f),
+                            key = { board.columns[it].id },
+                            verticalAlignment = Alignment.Top
+                        ) { page ->
                             val column = board.columns[page]
                             columnStates.SaveableStateProvider(column.id) {
-                                BoardColumn(column, board.columns, state.hideCompleted, state.movingCardIds, state.moveFailedCardIds, onIntent, Modifier.fillMaxSize())
+                                BoardColumn(
+                                    column,
+                                    board.columns,
+                                    state.hideCompleted,
+                                    state.movingCardIds,
+                                    state.moveFailedCardIds,
+                                    onIntent,
+                                    Modifier.fillMaxSize()
+                                )
                             }
                         }
                     }
 
                 }
                 state.undoNotice?.let { notice ->
-                    AssisterUndoNotice(notice.message, { onIntent(BoardIntent.Undo(notice.id)) }, Modifier.align(Alignment.BottomCenter).padding(AssisterSpacing.xl), notice.destination, notice.busy, notice.error)
+                    AssisterUndoNotice(
+                        notice.message,
+                        { onIntent(BoardIntent.Undo(notice.id)) },
+                        Modifier.align(Alignment.BottomCenter).padding(AssisterSpacing.xl),
+                        notice.destination,
+                        notice.busy,
+                        notice.error
+                    )
                 }
             }
         }
@@ -120,15 +214,18 @@ private fun BoardScreen_ProjectsErrorPreview() = BoardScreenPreview(BoardUiState
 
 @Composable
 @Preview(name = "Загрузка доски", widthDp = 412, heightDp = 915)
-private fun BoardScreen_BoardLoadingPreview() = BoardScreenPreview(previewBoardState.copy(board = null, boardLoading = true))
+private fun BoardScreen_BoardLoadingPreview() =
+    BoardScreenPreview(previewBoardState.copy(board = null, boardLoading = true))
 
 @Composable
 @Preview(name = "Ошибка доски", widthDp = 412, heightDp = 915)
-private fun BoardScreen_BoardErrorPreview() = BoardScreenPreview(previewBoardState.copy(board = null, boardError = true))
+private fun BoardScreen_BoardErrorPreview() =
+    BoardScreenPreview(previewBoardState.copy(board = null, boardError = true))
 
 @Composable
 @Preview(name = "Ошибка обновления доски", widthDp = 412, heightDp = 915)
-private fun BoardScreen_RefreshErrorPreview() = BoardScreenPreview(previewBoardState.copy(boardError = true))
+private fun BoardScreen_RefreshErrorPreview() =
+    BoardScreenPreview(previewBoardState.copy(boardError = true))
 
 @Composable
 @Preview(name = "Проект недоступен", widthDp = 412, heightDp = 915)
@@ -136,18 +233,32 @@ private fun BoardScreen_NoBoardPreview() = BoardScreenPreview(previewBoardState.
 
 @Composable
 @Preview(name = "Нет колонок", widthDp = 412, heightDp = 915)
-private fun BoardScreen_NoColumnsPreview() = BoardScreenPreview(previewBoardState.copy(board = previewBoard.copy(columns = persistentListOf())))
+private fun BoardScreen_NoColumnsPreview() =
+    BoardScreenPreview(previewBoardState.copy(board = previewBoard.copy(columns = persistentListOf())))
 
 @Composable
 @Preview(name = "Скрыты выполненные, перенос", widthDp = 412, heightDp = 915)
 private fun BoardScreen_HiddenDonePreview() = BoardScreenPreview(
-    previewBoardState.copy(hideCompleted = true, movingCardIds = persistentSetOf("release"), moveFailedCardIds = persistentSetOf("tests")),
+    previewBoardState.copy(
+        hideCompleted = true,
+        movingCardIds = persistentSetOf("release"),
+        moveFailedCardIds = persistentSetOf("tests")
+    ),
 )
 
 @Composable
 @Preview(name = "Отмена действия", widthDp = 412, heightDp = 915)
-private fun BoardScreen_UndoPreview() = BoardScreenPreview(previewBoardState.copy(undoNotice = UndoNoticeItem(1, "Карточка удалена", "Текущая неделя")))
+private fun BoardScreen_UndoPreview() = BoardScreenPreview(
+    previewBoardState.copy(
+        undoNotice = UndoNoticeItem(
+            1,
+            "Карточка удалена",
+            "Текущая неделя"
+        )
+    )
+)
 
 @Composable
 @Preview(name = "Открыта карточка", widthDp = 412, heightDp = 915)
-private fun BoardScreen_CardPreview() = BoardScreenPreview(previewBoardState.copy(selectedCard = previewCardDetails))
+private fun BoardScreen_CardPreview() =
+    BoardScreenPreview(previewBoardState.copy(selectedCard = previewCardDetails))

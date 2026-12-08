@@ -88,6 +88,12 @@ interface BoardRepository {
     /** Создаёт карточку во «Входящих» с дедлайном и отменой в одной транзакции. */
     suspend fun addCommandInboxCard(title: String, deadline: LocalDate?, source: CardSource): app.assister.domain.api.command.CommandCardCreation?
 
+    suspend fun addCommandCardWithTime(columnId: ColumnId, title: String, deadline: LocalDate?, time: kotlinx.datetime.LocalTime?, source: CardSource): app.assister.domain.api.command.CommandCardCreation? =
+        if (time == null) addCommandCard(columnId, title, deadline, source) else null
+
+    suspend fun addCommandInboxCardWithTime(title: String, deadline: LocalDate?, time: kotlinx.datetime.LocalTime?, source: CardSource): app.assister.domain.api.command.CommandCardCreation? =
+        if (time == null) addCommandInboxCard(title, deadline, source) else null
+
     suspend fun addCardComment(cardId: CardId, text: String): Boolean
 
     suspend fun addCardLink(cardId: CardId, title: String, url: String): Boolean
@@ -107,6 +113,10 @@ interface BoardRepository {
     suspend fun setCardDescription(cardId: CardId, description: String): Boolean
 
     suspend fun setCardDeadline(cardId: CardId, deadline: LocalDate?): Boolean
+
+    /** Атомарно обновляет дату и необязательное локальное время. */
+    suspend fun setCardDeadlineWithTime(cardId: CardId, deadline: LocalDate?, time: kotlinx.datetime.LocalTime?): Boolean =
+        if (time == null) setCardDeadline(cardId, deadline) else false
 
     suspend fun deleteCard(cardId: CardId): Boolean
 
@@ -129,6 +139,8 @@ interface BoardRepository {
     fun observeInboxArchive(): Flow<List<app.assister.domain.api.model.InboxCard>>
     fun observeInboxColumns(projectId: ProjectId): Flow<List<InboxColumn>>
     suspend fun setInboxCardDeadline(cardId: CardId, deadline: LocalDate?): Boolean
+    suspend fun setInboxCardDeadlineWithTime(cardId: CardId, deadline: LocalDate?, time: kotlinx.datetime.LocalTime?): Boolean =
+        if (time == null) setInboxCardDeadline(cardId, deadline) else false
 
     /** Переносит карточку в конец колонки; возвращает ID отмены или null для недоступной цели/карточки. */
     suspend fun moveInboxCard(cardId: CardId, projectId: ProjectId, columnId: ColumnId, deadline: InboxDeadlineChange): Long?

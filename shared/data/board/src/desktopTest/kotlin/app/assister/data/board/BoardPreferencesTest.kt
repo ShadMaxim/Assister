@@ -15,7 +15,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.runTest
 
 class BoardPreferencesTest {
-    @Test fun filterDefaultsOffAndPersistsWithoutChangingProjects() = runTest {
+    @Test fun filterDefaultsOnAndPersistsWithoutChangingProjects() = runTest {
         val dir = Files.createTempDirectory("assister-board-preferences")
         val file = dir.resolve("room.db")
         try {
@@ -25,9 +25,11 @@ class BoardPreferencesTest {
             val repository = RoomBoardRepository(db.boardDao(), FixedClock(), db.checklistDao(), db.labelDao(), db.cardLinkDao(), db.commentDao())
             val project = repository.createProject("Проект")
             val before = db.boardDao().operationsFor(project.value)
-            assertEquals(false, preferences.observeHideCompleted().first())
+            assertEquals(true, preferences.observeHideCompleted().first())
             val updates = Channel<Boolean>(Channel.UNLIMITED)
             val subscription = backgroundScope.launch(Dispatchers.Default) { preferences.observeHideCompleted().collect { updates.send(it) } }
+            assertEquals(true, withContext(Dispatchers.Default) { withTimeout(5_000) { updates.receive() } })
+            preferences.setHideCompleted(false)
             assertEquals(false, withContext(Dispatchers.Default) { withTimeout(5_000) { updates.receive() } })
             preferences.setHideCompleted(true)
             assertEquals(true, withContext(Dispatchers.Default) { withTimeout(5_000) { updates.receive() } })

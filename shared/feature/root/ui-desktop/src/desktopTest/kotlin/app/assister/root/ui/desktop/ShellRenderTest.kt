@@ -128,7 +128,7 @@ class ShellRenderTest {
             scene.render()
             assertEquals(true, inboxItem().config[SemanticsProperties.Selected])
             assertTrue(all().any { row ->
-                row.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "2 открыто · 1 выполнено · в архив входящих при закрытии W48" } == true
+                row.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "2 открыто · 1 выполнено · в архив входящих при закрытии недели" } == true
             })
             val dir = File(requireNotNull(System.getProperty("assister.renderDir"))).apply { mkdirs() }
             File(dir, "desktop-inbox.png").writeBytes(requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG)).bytes)

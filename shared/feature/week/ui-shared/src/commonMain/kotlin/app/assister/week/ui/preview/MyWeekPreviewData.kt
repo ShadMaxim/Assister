@@ -28,7 +28,7 @@ val previewWeekGroup = MyWeekGroupItem(
 )
 
 val previewWeekSummary = MyWeekSummaryItem(
-    weekTitle = "НЕДЕЛЯ 49",
+    weekTitle = "ТЕКУЩАЯ НЕДЕЛЯ",
     dates = "30 ноября – 6 декабря",
     stats = persistentListOf(MyWeekStat("2", "всего"), MyWeekStat("1", "выполнена")),
     projects = persistentListOf(MyWeekProjectBar("Android", ProjectColor.Green, "1/2", .5f)),
@@ -37,7 +37,7 @@ val previewWeekSummary = MyWeekSummaryItem(
 )
 
 val previewMyWeek = MyWeekUiState.Content(
-    header = "W49 · 30.11–06.12 · все проекты · 1 открыта",
+    header = "30 ноя — 6 дек · все проекты · 1 открыта",
     hideCompleted = true,
     groups = persistentListOf(previewWeekGroup),
     selectedCardId = previewWeekCard.id,

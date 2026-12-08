@@ -4,6 +4,7 @@ import app.assister.core.time.AccountTimeZoneProvider
 import app.assister.domain.api.command.CommandDates
 import app.assister.domain.api.command.CommandDraft
 import app.assister.domain.api.command.DeadlineResolution
+import app.assister.core.time.parseCardDeadlineInput
 import app.assister.domain.api.command.PlannedWeek
 import app.assister.domain.api.command.ResolveCommandDatesUseCase
 import app.assister.domain.impl.week.WeekCalendar
@@ -38,6 +39,7 @@ class DefaultResolveCommandDatesUseCase(
     }
 
     private fun resolve(expression: String, today: LocalDate, week: LocalDate?): DeadlineResolution {
+        parseCardDeadlineInput(expression)?.let { return DeadlineResolution.Date(it.date, it.time) }
         val text = expression.trim().lowercase().replace('ё', 'е')
         val relative = when (text) { "сегодня" -> 0; "завтра" -> 1; "послезавтра" -> 2; else -> null }
         if (relative != null) return DeadlineResolution.Date(today.plus(DatePeriod(days = relative)))
@@ -57,7 +59,7 @@ class DefaultResolveCommandDatesUseCase(
         if (day == null || month == null) return DeadlineResolution.Invalid(expression)
         val explicitYear = yearText.toIntOrNull()
         fun date(year: Int): LocalDate? = try { LocalDate(year, month, day) } catch (_: IllegalArgumentException) { null }
-        if (explicitYear != null) return date(explicitYear)?.let(DeadlineResolution::Date) ?: DeadlineResolution.Invalid(expression)
+        if (explicitYear != null) return date(explicitYear)?.let { DeadlineResolution.Date(it) } ?: DeadlineResolution.Invalid(expression)
         // 29 февраля без года допустимо: выбираем ближайший високосный год.
         for (year in today.year..today.year + 8) {
             val candidate = date(year)

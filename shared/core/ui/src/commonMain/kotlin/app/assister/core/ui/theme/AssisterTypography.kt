@@ -33,17 +33,17 @@ data class AssisterTypography(
 fun assisterTypography(formFactor: AssisterFormFactor, fonts: AssisterFonts): AssisterTypography {
     val sans = fonts.sans
     val mono = fonts.mono
-    val columnTitle = style(sans, FontWeight.SemiBold, 12, 16, letterSpacing = 0.04.em)
-    val label = style(mono, FontWeight.Medium, 11, 14)
-    val meta = style(mono, FontWeight.Normal, 11, 14)
-    val caption = style(sans, FontWeight.Normal, 12, 16)
+    val columnTitle = style(sans, FontWeight.SemiBold, 13, 18, letterSpacing = 0.04.em)
+    val label = style(mono, FontWeight.Medium, 12, 16)
+    val meta = style(mono, FontWeight.Normal, 12, 16)
+    val caption = style(sans, FontWeight.Normal, 13, 18)
     val heroTitle = style(sans, FontWeight.SemiBold, 26, 32)
     return when (formFactor) {
         AssisterFormFactor.Desktop -> AssisterTypography(
-            body = style(sans, FontWeight.Normal, 13, 18),
-            bodyStrong = style(sans, FontWeight.SemiBold, 13, 18),
+            body = style(sans, FontWeight.Normal, 14, 20),
+            bodyStrong = style(sans, FontWeight.SemiBold, 14, 20),
             caption = caption,
-            listTitle = style(sans, FontWeight.Normal, 13, 18),
+            listTitle = style(sans, FontWeight.Normal, 14, 20),
             screenTitle = style(sans, FontWeight.SemiBold, 18, 24),
             searchInput = style(sans, FontWeight.Normal, 16, 22),
             quickAddInput = style(sans, FontWeight.Normal, 18, 26),
@@ -55,10 +55,10 @@ fun assisterTypography(formFactor: AssisterFormFactor, fonts: AssisterFonts): As
             number = style(mono, FontWeight.Normal, 22, 28),
         )
         AssisterFormFactor.Mobile -> AssisterTypography(
-            body = style(sans, FontWeight.Normal, 14, 20),
-            bodyStrong = style(sans, FontWeight.SemiBold, 14, 20),
+            body = style(sans, FontWeight.Normal, 16, 22),
+            bodyStrong = style(sans, FontWeight.SemiBold, 16, 22),
             caption = caption,
-            listTitle = style(sans, FontWeight.Normal, 15, 20),
+            listTitle = style(sans, FontWeight.Normal, 16, 22),
             screenTitle = style(sans, FontWeight.SemiBold, 22, 28),
             searchInput = style(sans, FontWeight.Normal, 16, 22),
             quickAddInput = style(sans, FontWeight.Normal, 18, 26),

@@ -53,7 +53,7 @@ val previewBoard = BoardItem(
 )
 
 val previewBoardState = BoardUiState.Content(
-    weekLabel = "W49 · 30.11–06.12",
+    weekLabel = "30 ноя — 6 дек",
     projects = persistentListOf(ProjectItem("android", "Android", true, isPinned = true), ProjectItem("home", "Дом", false, ProjectColor.Blue)),
     board = previewBoard,
     currentWeekDates = "30.11–06.12",

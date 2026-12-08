@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import app.assister.core.ui.components.AssisterTextField
+import app.assister.core.ui.components.DeadlinePickerButton
 import app.assister.core.ui.preview.AssisterPreview
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
@@ -48,8 +49,9 @@ fun SearchDeadlineField(editor: SearchDeadlineEditor, saving: Boolean, onIntent:
             { onIntent(SearchIntent.SaveDeadline()) },
             Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Дата дедлайна" }, readOnly = saving,
         )
+        DeadlinePickerButton(editor.draft, { onIntent(SearchIntent.EditDeadline(it)) }, enabled = !saving)
         if (editor.invalid) {
-            Text("Введите дату в формате ДД.ММ.ГГГГ.", style = typography.caption, color = colors.danger)
+            Text("Введите дату и, при необходимости, время: ДД.ММ.ГГГГ ЧЧ:ММ.", style = typography.caption, color = colors.danger)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(SearchDeadlineFieldDimens.spacingS)) {
             val actions = buildList {

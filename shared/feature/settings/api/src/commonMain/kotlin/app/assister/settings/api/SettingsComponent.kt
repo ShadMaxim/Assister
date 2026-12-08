@@ -14,6 +14,7 @@ data class SettingsState(
     val loading: Boolean = true, val busy: Boolean = false, val error: String? = null,
     val backgroundMode: Boolean = true,
     val backgroundModeDetail: String = "Фоновый режим скрывает окно и оставляет значок Assister.",
+    val hotKeyEnabled: Boolean = true,
     val launchAtLogin: Boolean = false,
     val launchStatus: String = "Проверяем…", val hotKeyStatus: String = "Проверяем…",
     val exportBusy: Boolean = false, val exportPath: String? = null, val exportError: String? = null,
@@ -25,6 +26,7 @@ interface SettingsComponent {
     fun setHideCompleted(value: Boolean)
     fun setWeeklyTarget(value: Int?)
     fun setSpeechContextEnabled(value: Boolean)
+    fun setHotKeyEnabled(value: Boolean)
     fun setBackgroundMode(value: Boolean)
     fun setLaunchAtLogin(value: Boolean)
     fun exportProfile() = Unit

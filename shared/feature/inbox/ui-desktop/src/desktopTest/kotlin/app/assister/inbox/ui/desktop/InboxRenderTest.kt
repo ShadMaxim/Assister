@@ -77,7 +77,7 @@ class InboxRenderTest {
                 weekNumber = 48,
             )
             save(scene, "inbox")
-            assertTrue("3 открыто · 1 выполнено · в архив входящих при закрытии W48" in texts())
+            assertTrue("3 открыто · 1 выполнено · в архив входящих при закрытии недели" in texts())
             assertTrue("голос · 26.11" in texts())
             assertTrue("Вернуть книгу в библиотеку" in texts())
             val completed = all().single { it.config.getOrNull(SemanticsProperties.ToggleableState) == ToggleableState.On }

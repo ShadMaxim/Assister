@@ -70,7 +70,7 @@ class BoardKeyboardUiTest {
             key(Key.J); assertEquals("Карточка C", selectedTitle())
             key(Key.K); assertEquals("Карточка B", selectedTitle())
             key(Key.X); assertEquals(BoardIntent.SetCardDone("b", true), intents.last())
-            board = board.copy(columns = board.columns.map { col -> col.copy(cards = col.cards.filterNot { it.id == "b" }.toPersistentList()) }.toPersistentList())
+            board = board.copy(columns = board.columns.map { col -> col.copy(cards = col.cards.filterNot { it.id == "b" }.toPersistentList(), allCards = col.allCards.filterNot { it.id == "b" }.toPersistentList()) }.toPersistentList())
             repeat(4) { scene.render() }; assertEquals("Карточка C", selectedTitle())
             val dir = File(requireNotNull(System.getProperty("assister.renderDir"))).apply { mkdirs() }
             File(dir, "board-keyboard-selection.png").writeBytes(requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG)).bytes)
@@ -94,7 +94,7 @@ class BoardKeyboardUiTest {
 
     @Test fun emptyBoardAndModifiersDoNotTriggerActions() {
         val intents = mutableListOf<BoardIntent>()
-        val empty = board().copy(columns = board().columns.map { it.copy(cards = persistentListOf()) }.toPersistentList())
+        val empty = board().copy(columns = board().columns.map { it.copy(cards = persistentListOf(), allCards = persistentListOf()) }.toPersistentList())
         val scene = ImageComposeScene(width = 800, height = 500, density = Density(1f)) {
             AssisterTheme(formFactor = AssisterFormFactor.Desktop) { BoardScreen(BoardUiState.Content("", persistentListOf(ProjectItem("p", "Проект", true)), empty), intents::add, Modifier.fillMaxSize()) }
         }

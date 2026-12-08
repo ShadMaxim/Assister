@@ -66,6 +66,19 @@ class QuickAddSheetTest {
         } finally { scene.close() }
     }
 
+    @Test fun deadlineEditorShowsPickerOnPhone() {
+        val expanded = persistentListOf(chips[0], chips[1], chips[2].copy(expanded = true))
+        val scene = ImageComposeScene(width = 360, height = 800, density = Density(1f)) {
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) { QuickAddSheet(QuickAddUiState(text = "Тест", chips = expanded), {}) }
+        }
+        try {
+            repeat(10) { scene.render(it * 16_000_000L) }
+            val all = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
+            val picker = all.first { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Выбрать дату и время" } == true }
+            assertTrue(picker.boundsInRoot.top >= 0f && picker.boundsInRoot.bottom <= 800f)
+        } finally { scene.close() }
+    }
+
     @Test fun delayedStoreUpdatesDoNotOverwriteNewerInput() {
         var state by mutableStateOf(QuickAddUiState())
         val intents = mutableListOf<QuickAddIntent>()

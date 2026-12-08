@@ -17,6 +17,7 @@ data class InboxCard(
     /** Неделя архива входящих; `null` — карточка во «Входящих». */
     val archivedWeekStart: LocalDate? = null,
     val deadline: LocalDate? = null,
+    val deadlineTime: kotlinx.datetime.LocalTime? = null,
 )
 
 data class InboxColumn(val id: ColumnId, val title: String, val kind: ColumnKind)
@@ -24,5 +25,5 @@ data class InboxColumn(val id: ColumnId, val title: String, val kind: ColumnKind
 /** Неизменённый черновик сохраняет актуальный дедлайн. Set(null) снимает дату явно. */
 sealed interface InboxDeadlineChange {
     data object Keep : InboxDeadlineChange
-    data class Set(val date: LocalDate?) : InboxDeadlineChange
+    data class Set(val date: LocalDate?, val time: kotlinx.datetime.LocalTime? = null) : InboxDeadlineChange
 }

@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import app.assister.core.ui.components.AssisterTextField
+import app.assister.core.ui.components.DeadlinePickerButton
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.quickadd.api.QuickAddChip
 import app.assister.quickadd.api.QuickAddChipKind
@@ -41,6 +42,7 @@ fun QuickAddChipEditor(chip: QuickAddChip, onIntent: (QuickAddIntent) -> Unit, o
                 Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { onDeadlineFocus(it.isFocused) }
                     .semantics { contentDescription = "Дедлайн" },
             )
+            DeadlinePickerButton(chip.draft.orEmpty(), { onIntent(QuickAddIntent.EditDeadline(it)) })
             LaunchedEffect(Unit) { focus.requestFocus() }
         } else {
             chip.options.forEach { option ->

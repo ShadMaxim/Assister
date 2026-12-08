@@ -49,17 +49,17 @@ internal fun ProjectRow(project: ProjectItem, week: String, onClick: () -> Unit)
 @Composable
 @Preview(name = "С прогрессом", widthDp = 412)
 private fun ProjectRow_ProgressPreview() {
-    AssisterMobilePreview { ProjectRow(ProjectItem("android", "Android", true, progressDone = 1, progressTotal = 2), "W49 · 30.11–06.12") {} }
+    AssisterMobilePreview { ProjectRow(ProjectItem("android", "Android", true, progressDone = 1, progressTotal = 2), "30 ноя — 6 дек") {} }
 }
 
 @Composable
 @Preview(name = "Пустая неделя", widthDp = 412)
 private fun ProjectRow_EmptyWeekPreview() {
-    AssisterMobilePreview { ProjectRow(ProjectItem("home", "Дом", false, ProjectColor.Blue, progressDone = 0, progressTotal = 0), "W49 · 30.11–06.12") {} }
+    AssisterMobilePreview { ProjectRow(ProjectItem("home", "Дом", false, ProjectColor.Blue, progressDone = 0, progressTotal = 0), "30 ноя — 6 дек") {} }
 }
 
 @Composable
 @Preview(name = "Без прогресса", widthDp = 412)
 private fun ProjectRow_NoProgressPreview() {
-    AssisterMobilePreview { ProjectRow(ProjectItem("garden", "Сад", false, ProjectColor.Pink), "W49 · 30.11–06.12") {} }
+    AssisterMobilePreview { ProjectRow(ProjectItem("garden", "Сад", false, ProjectColor.Pink), "30 ноя — 6 дек") {} }
 }

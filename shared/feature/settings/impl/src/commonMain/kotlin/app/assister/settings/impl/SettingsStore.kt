@@ -27,7 +27,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
 internal interface SettingsStore : Store<SettingsStore.Intent, SettingsStore.State, Nothing> {
-    sealed interface Intent { data class Zone(val value: String) : Intent; data class Filter(val value: Boolean) : Intent; data class WeeklyTarget(val value: Int?) : Intent; data class SpeechContext(val value: Boolean) : Intent; data class BackgroundMode(val value: Boolean) : Intent; data class LaunchAtLogin(val value: Boolean) : Intent; data object Export : Intent; data object Retry : Intent }
+    sealed interface Intent { data class Zone(val value: String) : Intent; data class Filter(val value: Boolean) : Intent; data class WeeklyTarget(val value: Int?) : Intent; data class SpeechContext(val value: Boolean) : Intent; data class BackgroundMode(val value: Boolean) : Intent; data class HotKeyEnabled(val value: Boolean) : Intent; data class LaunchAtLogin(val value: Boolean) : Intent; data object Export : Intent; data object Retry : Intent }
     data class State(val zone: AccountTimeZoneSettings? = null, val week: CurrentWeekState? = null, val filter: Boolean? = null, val weeklyTarget: Int? = null, val busy: Boolean = false, val error: String? = null, val speechContext: Boolean? = null, val speechCapabilities: SpeechCapabilities? = null, val speechChecking: Boolean = true, val speechError: String? = null, val speechPreferenceError: String? = null, val exportBusy: Boolean = false, val exportPath: String? = null, val exportError: String? = null, val system: SystemIntegrationState? = null)
 }
 
@@ -89,6 +89,7 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
                 is SettingsStore.Intent.WeeklyTarget -> save { setWeeklyTarget(intent.value) }
                 is SettingsStore.Intent.SpeechContext -> saveSpeechContext(intent.value)
                 is SettingsStore.Intent.BackgroundMode -> system.setBackgroundMode(intent.value)
+                is SettingsStore.Intent.HotKeyEnabled -> save { kotlinx.coroutines.withContext(dispatchers.io) { system.setHotKeyEnabled(intent.value) } }
                 is SettingsStore.Intent.LaunchAtLogin -> scope.launch { system.setLaunchAtLogin(intent.value) }
                 SettingsStore.Intent.Export -> export()
             }

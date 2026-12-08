@@ -59,6 +59,7 @@ data class Card(
     val history: List<CardHistoryEvent> = emptyList(),
     /** Сколько раз карточка переносилась на следующую неделю. */
     val carryCount: Int = 0,
+    val deadlineTime: kotlinx.datetime.LocalTime? = null,
 )
 
 /** Событие хронологии карточки из журнала операций. [isSystem] — событие закрытия недели, иначе действие пользователя. */

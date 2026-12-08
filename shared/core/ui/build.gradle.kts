@@ -10,6 +10,7 @@ kotlin {
             api(libs.compose.runtime)
             api(libs.compose.ui)
             implementation(libs.compose.components.resources)
+            implementation(projects.shared.core.time)
         }
 
         named("desktopTest") {

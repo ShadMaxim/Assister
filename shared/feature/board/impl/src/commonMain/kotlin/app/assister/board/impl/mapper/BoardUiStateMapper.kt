@@ -12,7 +12,9 @@ import app.assister.board.api.CardTimelineItem
 import app.assister.domain.api.model.Card
 import app.assister.domain.api.model.CardHistoryEvent
 import app.assister.domain.api.model.CardHistoryKind
+import app.assister.core.time.isCardDeadlineOverdue
 import app.assister.core.time.AccountTimeZoneProvider
+import app.assister.core.time.formatWeekDates
 import kotlinx.datetime.toLocalDateTime
 import app.assister.board.api.CardLinkEntry
 import app.assister.board.api.LabelOption
@@ -81,7 +83,7 @@ class BoardUiStateMapper(private val timeZoneProvider: AccountTimeZoneProvider) 
                     progressTotal = state.projectBoards[project.id]?.columns?.filter { it.kind == ColumnKind.CurrentWeek }?.sumOf { it.cards.size },
                 )
             }.toImmutableList(),
-            board = state.board?.let { boardItem(it, state.hideCompleted, state.today, state.savingStatuses, state.statusFailures) },
+            board = state.board?.let { boardItem(it, state.hideCompleted, state.today, state.nowLocal, state.nowInstant, state.savingStatuses, state.statusFailures) },
             projectDialogOpen = state.projectDialogOpen,
             isCreatingProject = state.isCreatingProject,
             projectCreationError = state.projectCreationError,
@@ -105,7 +107,7 @@ class BoardUiStateMapper(private val timeZoneProvider: AccountTimeZoneProvider) 
                 board.columns.firstNotNullOfOrNull { column ->
                     column.cards.firstOrNull { it.id == state.selectedCardId }?.let { card ->
                         CardDetailsItem(card.id.value, card.title, board.project.name, column.title, card.isDone, column.id.value,
-                            card.deadline?.toString(), card.deadline?.let { date -> state.today?.let { date < it && !card.isDone } } == true,
+                            card.deadlineIso(), card.overdue(state.today, state.nowLocal, state.nowInstant),
                             card.id in state.savingDeadlines, card.id in state.deadlineFailures,
                             card.description, card.id in state.savingTitles, card.id in state.titleFailures,
                             card.id in state.savingDescriptions, card.id in state.descriptionFailures,
@@ -153,17 +155,17 @@ class BoardUiStateMapper(private val timeZoneProvider: AccountTimeZoneProvider) 
         CardHistoryKind.Restored -> "Восстановлена"
     }
 
-    private fun boardItem(board: Board, hideCompleted: Boolean, today: LocalDate?, savingStatuses: Set<app.assister.domain.api.model.CardId>, statusFailures: Set<app.assister.domain.api.model.CardId>): BoardItem {
+    private fun boardItem(board: Board, hideCompleted: Boolean, today: LocalDate?, nowLocal: kotlinx.datetime.LocalDateTime?, nowInstant: kotlin.time.Instant?, savingStatuses: Set<app.assister.domain.api.model.CardId>, statusFailures: Set<app.assister.domain.api.model.CardId>): BoardItem {
         val currentWeek = board.columns.filter { it.kind == ColumnKind.CurrentWeek }.flatMap { it.cards }
         return BoardItem(
             projectName = board.project.name,
             projectId = board.project.id.value,
             progressLabel = "${currentWeek.count { it.isDone }}/${currentWeek.size}",
-            columns = board.columns.map { columnItem(it, hideCompleted, today, savingStatuses, statusFailures) }.toImmutableList(),
+            columns = board.columns.map { columnItem(it, hideCompleted, today, nowLocal, nowInstant, savingStatuses, statusFailures) }.toImmutableList(),
         )
     }
 
-    private fun columnItem(column: BoardColumn, hideCompleted: Boolean, today: LocalDate?, savingStatuses: Set<app.assister.domain.api.model.CardId>, statusFailures: Set<app.assister.domain.api.model.CardId>): ColumnItem {
+    private fun columnItem(column: BoardColumn, hideCompleted: Boolean, today: LocalDate?, nowLocal: kotlinx.datetime.LocalDateTime?, nowInstant: kotlin.time.Instant?, savingStatuses: Set<app.assister.domain.api.model.CardId>, statusFailures: Set<app.assister.domain.api.model.CardId>): ColumnItem {
         val done = column.cards.count { it.isDone }
         val isCurrentWeek = column.kind == ColumnKind.CurrentWeek
         return ColumnItem(
@@ -175,23 +177,22 @@ class BoardUiStateMapper(private val timeZoneProvider: AccountTimeZoneProvider) 
             } else {
                 null
             },
-            cards = column.cards.filter { !hideCompleted || !it.isDone }.map { CardItem(id = it.id.value, title = it.title, isDone = it.isDone, deadline = it.deadline?.toString(), isOverdue = it.deadline?.let { date -> today?.let { now -> date < now && !it.isDone } } == true, checklistDone = it.checklist.count { item -> item.isDone }, checklistTotal = it.checklist.size, commentCount = it.comments.size, carryCount = it.carryCount, statusSaving = it.id in savingStatuses, statusError = it.id in statusFailures) }.toImmutableList(),
-            allCards = column.cards.map { CardItem(id = it.id.value, title = it.title, isDone = it.isDone, deadline = it.deadline?.toString(), isOverdue = it.deadline?.let { date -> today?.let { now -> date < now && !it.isDone } } == true, checklistDone = it.checklist.count { item -> item.isDone }, checklistTotal = it.checklist.size, commentCount = it.comments.size, carryCount = it.carryCount, statusSaving = it.id in savingStatuses, statusError = it.id in statusFailures) }.toImmutableList(),
+            cards = column.cards.filter { !hideCompleted || !it.isDone }.map { CardItem(id = it.id.value, title = it.title, isDone = it.isDone, deadline = it.deadlineIso(), isOverdue = it.overdue(today, nowLocal, nowInstant), checklistDone = it.checklist.count { item -> item.isDone }, checklistTotal = it.checklist.size, commentCount = it.comments.size, carryCount = it.carryCount, statusSaving = it.id in savingStatuses, statusError = it.id in statusFailures) }.toImmutableList(),
+            allCards = column.cards.map { CardItem(id = it.id.value, title = it.title, isDone = it.isDone, deadline = it.deadlineIso(), isOverdue = it.overdue(today, nowLocal, nowInstant), checklistDone = it.checklist.count { item -> item.isDone }, checklistTotal = it.checklist.size, commentCount = it.comments.size, carryCount = it.carryCount, statusSaving = it.id in savingStatuses, statusError = it.id in statusFailures) }.toImmutableList(),
             isCustom = column.kind == ColumnKind.Custom,
         )
     }
 
-    /** Маркер недели из дизайна: «W48 · 23–29.11» или «W49 · 30.11–06.12». */
-    private fun weekLabel(week: WeekPeriod): String {
-        val start = week.start
-        val end = week.end
-        val range = if (start.month == end.month) {
-            "${start.day}–${end.day.twoDigits()}.${end.month.number.twoDigits()}"
-        } else {
-            "${start.day.twoDigits()}.${start.month.number.twoDigits()}–${end.day.twoDigits()}.${end.month.number.twoDigits()}"
-        }
-        return "W${week.number} · $range"
+    private fun Card.deadlineIso(): String? = deadline?.let { date -> date.toString() + (deadlineTime?.let { "T${it.toString().take(5)}" } ?: "") }
+
+    private fun Card.overdue(today: LocalDate?, now: kotlinx.datetime.LocalDateTime?, instant: kotlin.time.Instant?): Boolean {
+        val date = deadline ?: return false
+        if (isDone || today == null) return false
+        if (instant != null) return isCardDeadlineOverdue(date, deadlineTime, instant, timeZoneProvider.current())
+        return date < today || (date == today && now != null && deadlineTime?.let { it < now.time } == true)
     }
+
+    private fun weekLabel(week: WeekPeriod): String = formatWeekDates(week.start, week.end)
 
     private fun timeUntilClose(duration: kotlin.time.Duration): String {
         if (duration <= kotlin.time.Duration.ZERO) return "закрытие недели"

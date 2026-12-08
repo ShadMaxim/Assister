@@ -1,5 +1,7 @@
 package app.assister.weekarchive.impl
 
+import app.assister.core.time.formatWeekDates
+
 import app.assister.core.coroutines.AppDispatchers
 import app.assister.core.decompose.componentScope
 import app.assister.core.decompose.mapStateIn
@@ -55,7 +57,7 @@ class DefaultWeekArchiveComponent(
             projectName = projectName,
             isInbox = projectId.isEmpty(),
             weeks = state.weeks.map { week ->
-                WeekArchiveItem(week.start.toString(), "${week.start} — ${week.end}", week.archived, week.carried, week.raised)
+                WeekArchiveItem(week.start.toString(), formatWeekDates(week.start, week.end, includeYear = true), week.archived, week.carried, week.raised)
             },
             selectedWeek = state.selected?.toString(),
             cards = state.cards.map { card ->

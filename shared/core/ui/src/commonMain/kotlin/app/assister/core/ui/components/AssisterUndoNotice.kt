@@ -3,7 +3,8 @@ package app.assister.core.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import app.assister.core.ui.components.clickableWithoutRipple
+import app.assister.core.ui.theme.AssisterFormFactor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -68,6 +69,7 @@ fun AssisterUndoNotice(
     val colors = AssisterTheme.colors
     val typography = AssisterTheme.typography
     val shape = AssisterTheme.shapes.panel
+    val undoShortcut = if (AssisterTheme.formFactor == AssisterFormFactor.Desktop) AssisterTheme.shortcuts.undo else ""
     Row(
         modifier.widthIn(max = AssisterUndoNoticeDimens.toastMaxWidth)
             .assisterShadow(AssisterShadows.toast, shape)
@@ -102,8 +104,11 @@ fun AssisterUndoNotice(
             if (error != null) Text(error, style = typography.caption, color = colors.danger)
         }
         val label = buildAnnotatedString {
-            append("Отменить ")
-            withStyle(typography.meta.toSpanStyle().copy(color = colors.textMuted)) { append("⌘Z") }
+            append("Отменить")
+            if (undoShortcut.isNotEmpty()) {
+                append(" ")
+                withStyle(typography.meta.toSpanStyle().copy(color = colors.textMuted)) { append(undoShortcut) }
+            }
         }
         Text(
             label,
@@ -111,7 +116,7 @@ fun AssisterUndoNotice(
                 .height(AssisterUndoNoticeDimens.toastButton)
                 .background(colors.borderStrong, AssisterTheme.shapes.item)
                 .semantics { contentDescription = "Отменить действие" }
-                .clickable(enabled = !busy, role = Role.Button, onClick = onUndo)
+                .clickableWithoutRipple(enabled = !busy, role = Role.Button, onClick = onUndo)
                 .padding(horizontal = AssisterUndoNoticeDimens.spacingM)
                 .wrapContentHeight(Alignment.CenterVertically),
             style = typography.body,

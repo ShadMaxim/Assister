@@ -63,6 +63,12 @@ class BoardFilterUiTest {
             render("board-filter-on.png")
             assertEquals(ToggleableState.On, toggle().config[SemanticsProperties.ToggleableState])
             assertFalse(has("Готовая")); assertFalse(has("Готовая 2")); assertTrue(has("1/2"))
+            val collapsed = all().first { it.config.getOrNull(SemanticsProperties.StateDescription) == "Свернуто" && it.config.getOrNull(SemanticsActions.OnClick) != null }
+            requireNotNull(collapsed.config[SemanticsActions.OnClick].action)(); scene.render()
+            assertTrue(has("Готовая"))
+            val expanded = all().first { it.config.getOrNull(SemanticsProperties.StateDescription) == "Развернуто" && it.config.getOrNull(SemanticsActions.OnClick) != null }
+            requireNotNull(expanded.config[SemanticsActions.OnClick].action)(); scene.render()
+            assertFalse(has("Готовая"))
             fun label(text: String) = all().first { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == text } == true }
             val from = label("Открытая A").positionInRoot + Offset(20f, 8f)
             val to = label("Открытая B").positionInRoot + Offset(15f, 1f)

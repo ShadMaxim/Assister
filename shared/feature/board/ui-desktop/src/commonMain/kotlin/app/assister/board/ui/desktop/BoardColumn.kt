@@ -4,6 +4,7 @@ import app.assister.board.ui.*
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,9 +12,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -26,6 +29,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.selected
@@ -60,7 +65,8 @@ internal fun BoardColumn(column: ColumnItem, columns: List<ColumnItem>, onIntent
     onColumnBounds: (Rect) -> Unit, onColumnDispose: () -> Unit, onScrollState: (ScrollState) -> Unit,
     onCardBounds: (String, Rect) -> Unit, onCardDispose: (String) -> Unit,
     onCardDragStart: (String, Offset) -> Unit, onCardDragUpdate: (String, Offset) -> Unit,
-    onCardDragEnd: (String) -> Unit, onCardDragCancel: () -> Unit) {
+    onCardDragEnd: (String) -> Unit, onCardDragCancel: () -> Unit,
+    doneExpanded: Boolean = true, onToggleDone: () -> Unit = {}) {
     val colors = AssisterTheme.colors
     val typography = AssisterTheme.typography
     val verticalScroll = rememberScrollState()
@@ -81,7 +87,7 @@ internal fun BoardColumn(column: ColumnItem, columns: List<ColumnItem>, onIntent
                 }
             }
         }
-        column.cards.forEach { card ->
+        @Composable fun renderCard(card: app.assister.board.api.CardItem) {
             key(card.id) {
                 if (cardDrag?.targetColumnId == column.id && cardDrag.beforeCardId == card.id) CardInsertionMarker()
                 BoardCard(card = card, columns = columns, currentColumnId = column.id, onIntent = onIntent, selected = card.id == selectedCardId, dragging = cardDrag?.id == card.id,
@@ -90,6 +96,16 @@ internal fun BoardColumn(column: ColumnItem, columns: List<ColumnItem>, onIntent
                     onDragStart = { onCardDragStart(card.id, it) }, onDragUpdate = { onCardDragUpdate(card.id, it) },
                     onDragEnd = { onCardDragEnd(card.id) }, onDragCancel = onCardDragCancel)
             }
+        }
+        column.cards.filterNot { it.isDone }.forEach { renderCard(it) }
+        val doneCount = column.allCards.count { it.isDone }
+        if (doneCount > 0) {
+            Row(Modifier.fillMaxWidth().semantics { stateDescription = if (doneExpanded) "Развернуто" else "Свернуто" }
+                .clickable(role = Role.Button, onClick = onToggleDone).padding(BoardColumnDimens.spacingColumnInset)) {
+                Text("Выполнено · $doneCount", Modifier.weight(1f), style = typography.caption, color = colors.textSecondary)
+                Text(if (doneExpanded) "скрыть" else "показать", style = typography.meta, color = colors.textSecondary)
+            }
+            if (doneExpanded) column.cards.filter { it.isDone }.forEach { renderCard(it) }
         }
         if (cardDrag?.targetColumnId == column.id && cardDrag.beforeCardId == null) CardInsertionMarker()
         AddCardControl(column.title, addRequest, onDismiss = { boardFocus.requestFocus() }) { onIntent(BoardIntent.AddCard(column.id, it)) }

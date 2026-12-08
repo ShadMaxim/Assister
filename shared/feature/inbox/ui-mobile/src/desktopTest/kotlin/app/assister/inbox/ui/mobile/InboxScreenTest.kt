@@ -100,7 +100,7 @@ class InboxScreenTest {
             scene.render()
             val all = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
             val texts = all.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { text -> text.text } }
-            assertTrue(texts.contains("Укажите дату в формате ДД.ММ.ГГГГ"))
+            assertTrue(texts.contains("Укажите дату и, при необходимости, время: ДД.ММ.ГГГГ ЧЧ:ММ"))
             assertTrue(texts.contains("Не удалось загрузить проект или колонки"))
             val retryText = all.first { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text.contains("Повторить") } == true }
             val retry = all.first { it.config.getOrNull(SemanticsActions.OnClick) != null && it.boundsInRoot.contains(retryText.boundsInRoot.center) }

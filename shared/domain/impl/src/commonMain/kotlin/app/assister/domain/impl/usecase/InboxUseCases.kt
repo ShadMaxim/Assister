@@ -39,6 +39,7 @@ class DefaultObserveInboxColumnsUseCase(private val repository: BoardRepository)
 @ContributesBinding(AppScope::class)
 class DefaultSetInboxCardDeadlineUseCase(private val repository: BoardRepository) : SetInboxCardDeadlineUseCase {
     override suspend fun invoke(cardId: CardId, deadline: LocalDate?) = repository.setInboxCardDeadline(cardId, deadline)
+    override suspend fun withTime(cardId: CardId, deadline: LocalDate?, time: kotlinx.datetime.LocalTime?) = repository.setInboxCardDeadlineWithTime(cardId, deadline, time)
 }
 
 @ContributesBinding(AppScope::class)

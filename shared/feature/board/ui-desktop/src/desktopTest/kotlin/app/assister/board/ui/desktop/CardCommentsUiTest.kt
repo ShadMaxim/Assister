@@ -24,6 +24,7 @@ import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
@@ -72,7 +73,10 @@ class CardCommentsUiTest {
             val button = all().first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Отправить комментарий") == true && it.config.getOrNull(SemanticsActions.OnClick) != null }
             requireNotNull(button.config[SemanticsActions.OnClick].action)(); repeat(5) { scene.render() }
             assertEquals("", field().config[SemanticsProperties.EditableText].text)
-            assertTrue(has("ЖУРНАЛ")); assertTrue(has("1 комм")); assertTrue(has("Вы · 29.11.2026 12:00"))
+            assertTrue(has("ЖУРНАЛ")); assertTrue(has("1 комм")); assertFalse(has("Вы · 29.11.2026 12:00"))
+            val journal = all().first { it.config.getOrNull(SemanticsProperties.StateDescription) == "Свернут" && it.config.getOrNull(SemanticsActions.OnClick) != null }
+            requireNotNull(journal.config[SemanticsActions.OnClick].action)(); repeat(5) { scene.render() }
+            assertTrue(has("Вы · 29.11.2026 12:00"))
             val dir = File(requireNotNull(System.getProperty("assister.renderDir"))).apply { mkdirs() }
             File(dir, "card-comments.png").writeBytes(requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG)).bytes)
             key(Key.Escape); key(Key.C)

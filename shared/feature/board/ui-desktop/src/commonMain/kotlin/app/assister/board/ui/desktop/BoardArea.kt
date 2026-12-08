@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.toImmutableList
 import app.assister.board.api.BoardIntent
 import app.assister.board.api.BoardItem
 import app.assister.board.api.ColumnItem
@@ -118,7 +119,14 @@ internal fun BoardArea(
     var previousIndex by rememberSaveable(board.projectId) { mutableStateOf(0) }
     var boardFocused by remember { mutableStateOf(false) }
     var addRequest by remember { mutableStateOf<Pair<String, Int>?>(null) }
-    val cards = board.columns.flatMap { column -> column.cards.map { column.id to it } }
+    val doneExpansion = remember(board.projectId, hideCompleted) { mutableStateMapOf<String, Boolean>() }
+    val displayColumns = board.columns.map { column ->
+        val open = column.allCards.filterNot { it.isDone }
+        val done = column.allCards.filter { it.isDone }
+        val expanded = doneExpansion[column.id] ?: !hideCompleted
+        column.copy(cards = (open + if (expanded) done else emptyList()).toImmutableList())
+    }
+    val cards = displayColumns.flatMap { column -> column.cards.map { column.id to it } }
     LaunchedEffect(selectedCardId) { if (selectedCardId != null) keyboardCardId = selectedCardId }
     LaunchedEffect(cards.map { it.second.id }, keyboardCardId) {
         val id = keyboardCardId ?: return@LaunchedEffect
@@ -142,7 +150,7 @@ internal fun BoardArea(
     }
     fun updateCardDrag(id: String, point: Offset) {
         if (!viewport.contains(point)) { cardDrag = CardDrag(id, point, null, null); return }
-        val target = board.columns.firstOrNull { columnBounds[it.id]?.contains(point) == true }
+        val target = displayColumns.firstOrNull { columnBounds[it.id]?.contains(point) == true }
         if (target == null) { cardDrag = CardDrag(id, point, null, null); return }
         val before = target.cards.firstOrNull { card -> card.id != id && (cardBounds[card.id]?.center?.y ?: Float.POSITIVE_INFINITY) > point.y }
         cardDrag = CardDrag(id, point, target.id, before?.id)
@@ -239,9 +247,9 @@ internal fun BoardArea(
         if (filterError) AssisterStateMessage("Не удалось загрузить или сохранить настройку фильтра.", onRetry = { onIntent(BoardIntent.RetryFilter) })
         Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { viewport = it.boundsInRoot() }) {
             Row(Modifier.fillMaxHeight().horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(BoardAreaDimens.spacingM)) {
-                board.columns.forEachIndexed { index, column ->
+                displayColumns.forEachIndexed { index, column ->
                     key(column.id) {
-                        BoardColumn(column = column, columns = board.columns, onIntent = onIntent, renaming = column.id in renaming,
+                        BoardColumn(column = column, columns = displayColumns, onIntent = onIntent, renaming = column.id in renaming,
                             renameFailed = column.id in renameFailures, deleting = column.id in deleting,
                             deleteFailed = column.id in deleteFailures, moving = column.id in moving, moveFailed = column.id in moveFailures,
                             canMoveLeft = index > 0, canMoveRight = index < board.columns.lastIndex,
@@ -262,6 +270,8 @@ internal fun BoardArea(
                             onCardBounds = { id, rect -> cardBounds[id] = rect }, onCardDispose = { cardBounds.remove(it) },
                             onCardDragStart = { id, point -> dragFocus.requestFocus(); updateCardDrag(id, point) },
                             onCardDragUpdate = { id, point -> if (cardDrag?.id == id) updateCardDrag(id, point) },
+                            doneExpanded = doneExpansion[column.id] ?: !hideCompleted,
+                            onToggleDone = { doneExpansion[column.id] = !(doneExpansion[column.id] ?: !hideCompleted) },
                             onCardDragEnd = { id ->
                                 val current = cardDrag
                                 if (current?.id == id && current.targetColumnId != null) {

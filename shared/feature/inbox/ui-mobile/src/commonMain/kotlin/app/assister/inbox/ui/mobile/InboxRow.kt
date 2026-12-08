@@ -9,6 +9,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -34,10 +36,11 @@ import app.assister.inbox.ui.preview.previewInboxCard
 @Composable
 internal fun InboxRow(card: InboxCardItem, selected: Boolean, enabled: Boolean, onIntent: (InboxIntent) -> Unit) {
     val colors = AssisterTheme.colors
+    val haptic = LocalHapticFeedback.current
     Row(Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.projectRow)
         .background(if (selected) colors.surfaceSelected else colors.bgBase).semantics { this.selected = selected }, verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Выполнено: ${card.title}" }
-            .toggleable(card.isDone, enabled = enabled && !card.statusSaving, role = Role.Checkbox) { onIntent(InboxIntent.SetDone(card.id, it)) }, contentAlignment = Alignment.Center) {
+            .toggleable(card.isDone, enabled = enabled && !card.statusSaving, role = Role.Checkbox) { if (it) haptic.performHapticFeedback(HapticFeedbackType.Confirm); onIntent(InboxIntent.SetDone(card.id, it)) }, contentAlignment = Alignment.Center) {
             val corner = AssisterRadius.tag
             val stroke = AssisterSizes.Stroke.control
             Canvas(Modifier.size(AssisterSizes.Android.checkbox)) {

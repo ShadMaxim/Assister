@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import app.assister.core.ui.components.AssisterTextField
+import app.assister.core.ui.components.DeadlinePickerButton
 import app.assister.core.ui.preview.AssisterPreview
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
@@ -62,8 +63,9 @@ internal fun InboxTriageDeadline(
                 )
             }
         }
+        DeadlinePickerButton(triage.deadline, { onIntent(InboxIntent.EditDeadline(it)) }, enabled = !triage.saving)
         if (triage.deadlineInvalid) {
-            Text("Укажите дату в формате ДД.ММ.ГГГГ", style = typography.caption, color = colors.danger)
+            Text("Укажите дату и, при необходимости, время: ДД.ММ.ГГГГ ЧЧ:ММ", style = typography.caption, color = colors.danger)
         }
     }
 }

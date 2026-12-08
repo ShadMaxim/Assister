@@ -17,6 +17,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -53,8 +55,9 @@ internal fun BoardCard(card: CardItem, column: ColumnItem, columns: List<ColumnI
     val currentCancel by rememberUpdatedState(onCancel)
     val index = group.indexOfFirst { it.id == card.id }
     val colors = AssisterTheme.colors
+    val haptic = LocalHapticFeedback.current
     Row(Modifier.fillMaxWidth().onGloballyPositioned { onBounds(it.boundsInRoot()) }.alpha(if (dragging) 0.5f else 1f).heightIn(min = AssisterSizes.Android.projectRow), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Выполнено: ${card.title}" }.toggleable(card.isDone, enabled = !card.statusSaving, role = Role.Checkbox) { onIntent(BoardIntent.SetCardDone(card.id, it)) }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Выполнено: ${card.title}" }.toggleable(card.isDone, enabled = !card.statusSaving, role = Role.Checkbox) { if (it) haptic.performHapticFeedback(HapticFeedbackType.Confirm); onIntent(BoardIntent.SetCardDone(card.id, it)) }, contentAlignment = Alignment.Center) {
             val colors = AssisterTheme.colors
             val corner = AssisterRadius.tag
             val stroke = AssisterSizes.Stroke.control

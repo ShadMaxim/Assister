@@ -117,6 +117,8 @@ interface BoardStore : Store<Intent, State, Nothing> {
         val filterReadError: Boolean = false,
         val selectedCardId: CardId? = null,
         val today: LocalDate? = null,
+        val nowLocal: kotlinx.datetime.LocalDateTime? = null,
+        val nowInstant: kotlin.time.Instant? = null,
         val undoNotice: UndoAction? = null,
         val weekSummary: PendingWeekSummary? = null,
         val dismissingWeekSummary: Boolean = false,

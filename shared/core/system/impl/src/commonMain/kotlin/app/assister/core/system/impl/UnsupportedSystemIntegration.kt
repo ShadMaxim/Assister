@@ -34,12 +34,15 @@ internal object UnsupportedBackgroundMode : BackgroundMode {
 }
 
 internal object UnsupportedGlobalHotKey : GlobalHotKey {
+    override val enabled: Boolean = false
     override val state: StateFlow<GlobalHotKeyState> = MutableStateFlow(GlobalHotKeyState.Unsupported).asStateFlow()
     override val events: Flow<GlobalHotKeyEvent> = emptyFlow()
 
     override fun start() = Unit
 
     override fun stop() = Unit
+
+    override fun setEnabled(enabled: Boolean) = Unit
 
     override fun restoreFocus(sourceProcessId: Int?) = Unit
 }

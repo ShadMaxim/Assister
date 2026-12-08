@@ -136,3 +136,11 @@ val Migration13To14 = object : Migration(13, 14) {
         connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_cards_recurrence_id_recurrence_week_start ON cards (recurrence_id, recurrence_week_start)")
     }
 }
+
+
+/** Старые даты остаются датами без указанного времени. */
+val Migration14To15 = object : Migration(14, 15) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE cards ADD COLUMN deadline_time TEXT")
+    }
+}

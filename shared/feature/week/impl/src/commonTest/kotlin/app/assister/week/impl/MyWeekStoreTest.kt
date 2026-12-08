@@ -118,14 +118,14 @@ class MyWeekStoreTest {
         val store = createStore()
         try {
             val content = assertIs<MyWeekUiState.Content>(mapper.map(store.state))
-            assertEquals("W49 · 30.11–06.12 · все проекты · 3 открыто", content.header)
+            assertEquals("30 ноя — 6 дек · все проекты · 3 открыто", content.header)
             assertEquals(listOf("Дом", "Работа"), content.groups.map { it.name })
             assertEquals(listOf("1/2", "1/3"), content.groups.map { it.progress })
             assertEquals(listOf("h1", "h2"), content.groups[0].cards.map { it.id })
             assertEquals(true, content.groups[1].cards[0].isOverdue)
             assertEquals("01.12.2026", content.groups[1].cards[0].deadline)
             assertEquals(1, content.overdueCount)
-            assertEquals("НЕДЕЛЯ 49", content.summary.weekTitle)
+            assertEquals("ТЕКУЩАЯ НЕДЕЛЯ", content.summary.weekTitle)
             assertEquals("30 ноября – 6 декабря", content.summary.dates)
             assertEquals(listOf("3", "2", "0"), content.summary.stats.map { it.value })
             groups.value = listOf(MyWeekGroup(work, "Работа", ProjectColor.Blue, listOf(
@@ -158,8 +158,10 @@ class MyWeekStoreTest {
             store.accept(MyWeekStore.Intent.ToggleDone(home))
             assertEquals(listOf("h1", "h2"), content().groups[0].cards.map { it.id })
             assertEquals(listOf("w1", "w3"), content().groups[1].cards.map { it.id })
-            store.accept(MyWeekStore.Intent.ToggleDone(home))
+            store.accept(MyWeekStore.Intent.SetHideCompleted(false))
+            store.accept(MyWeekStore.Intent.SetHideCompleted(true))
             assertEquals(listOf("h1"), content().groups[0].cards.map { it.id })
+            assertEquals(false, content().groups[0].expanded)
         } finally { store.dispose() }
     }
 
@@ -203,11 +205,11 @@ class MyWeekStoreTest {
             fun block() = requireNotNull(assertIs<MyWeekUiState.Content>(mapper.map(store.state)).summary.forecast)
             assertEquals("ЗАКРЫТИЕ · ПН 07.12 00:00 · EUROPE/MINSK", block().title)
             assertEquals("Через 4 д 6 ч. Если ничего не менять:", block().lead)
-            assertEquals(listOf("1 выполненная → архив W49", "2 открытые → W50, ↻+1", "5 из «Следующей» → W50"), block().lines)
+            assertEquals(listOf("1 выполненная → архив 30 ноя — 6 дек", "2 открытые → 7 дек — 13 дек, ↻+1", "5 из «Следующей» → 7 дек — 13 дек"), block().lines)
             forecast.value = forecast.value.copy(week = CurrentWeekState(period, kotlin.time.Duration.ZERO),
                 summary = forecast.value.summary.copy(archived = 0, carried = 11, raised = 0))
             assertEquals("Закрытие недели… Если ничего не менять:", block().lead)
-            assertEquals(listOf("0 выполненных → архив W49", "11 открытых → W50, ↻+1", "0 из «Следующей» → W50"), block().lines)
+            assertEquals(listOf("0 выполненных → архив 30 ноя — 6 дек", "11 открытых → 7 дек — 13 дек, ↻+1", "0 из «Следующей» → 7 дек — 13 дек"), block().lines)
         } finally { store.dispose() }
     }
 

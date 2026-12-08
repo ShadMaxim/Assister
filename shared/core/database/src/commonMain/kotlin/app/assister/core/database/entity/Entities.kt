@@ -71,6 +71,8 @@ data class CardEntity(
     @ColumnInfo(name = "recurrence_id") val recurrenceId: String? = null,
     /** Неделя, для которой создан этот экземпляр повторения. */
     @ColumnInfo(name = "recurrence_week_start") val recurrenceWeekStart: String? = null,
+    /** Время дедлайна в часовом поясе аккаунта; null — только дата. */
+    @ColumnInfo(name = "deadline_time") val deadlineTime: String? = null,
 )
 
 object CardSourceValue {

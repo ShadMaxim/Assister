@@ -24,7 +24,7 @@ import app.assister.board.api.BoardItem
 import app.assister.core.ui.preview.AssisterPreview
 import kotlinx.collections.immutable.persistentListOf
 
-@Composable internal fun MenuContent(state: BoardUiState, onQuickAdd: () -> Unit, onVoice: () -> Unit, onOpen: () -> Unit, onSettings: () -> Unit, onQuit: () -> Unit) {
+@Composable internal fun MenuContent(state: BoardUiState, onQuickAdd: () -> Unit, onVoice: () -> Unit, onOpen: () -> Unit, onSettings: () -> Unit, onQuit: () -> Unit, hotKeyAvailable: Boolean = true) {
     val colors = AssisterTheme.colors
     val type = AssisterTheme.typography
     val board = state as? BoardUiState.Content
@@ -38,7 +38,7 @@ import kotlinx.collections.immutable.persistentListOf
             Text(board?.timeUntilClose?.takeIf { it.isNotBlank() } ?: "", style = type.meta, color = colors.textMuted)
         }
         HorizontalDivider(color = colors.borderDefault)
-        MenuItem("Быстро добавить…", AssisterTheme.shortcuts.quickAdd, onQuickAdd)
+        MenuItem("Быстро добавить…", if (hotKeyAvailable) AssisterTheme.shortcuts.quickAdd else "", onQuickAdd)
         MenuItem("Голосовая команда", "⌥Space", onVoice)
         HorizontalDivider(Modifier.padding(top = AssisterSpacing.s), color = colors.borderDefault)
         Text("БЛИЖАЙШИЕ ДЕДЛАЙНЫ", Modifier.padding(AssisterSpacing.m), style = type.meta, color = colors.textSecondary)
@@ -54,7 +54,7 @@ import kotlinx.collections.immutable.persistentListOf
 }
 
 private val previewMenuBoard = BoardUiState.Content(
-    weekLabel = "W49 · 30.11–06.12",
+    weekLabel = "30 ноя — 6 дек",
     projects = persistentListOf(),
     board = BoardItem("Android", "1/3", persistentListOf(ColumnItem("current", "Текущая неделя", "1/3", .3f, persistentListOf(
         CardItem("release", "Подготовить релиз Compose", false, deadline = "04.12"),

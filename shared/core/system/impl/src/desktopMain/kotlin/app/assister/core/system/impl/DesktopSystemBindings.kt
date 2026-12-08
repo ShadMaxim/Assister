@@ -2,6 +2,8 @@ package app.assister.core.system.impl
 
 import app.assister.core.coroutines.AppDispatchers
 import app.assister.core.platform.HostOs
+import app.assister.core.system.DeadlineReminders
+import kotlin.time.Clock
 import app.assister.core.system.BackgroundMode
 import app.assister.core.system.GlobalHotKey
 import app.assister.core.system.LaunchAtLogin
@@ -22,6 +24,11 @@ import dev.zacsweers.metro.SingleIn
 @BindingContainer
 @ContributesTo(AppScope::class)
 object DesktopSystemBindings {
+    @Provides
+    @SingleIn(AppScope::class)
+    fun deadlineReminders(hostOs: HostOs, clock: Clock, dispatchers: AppDispatchers): DeadlineReminders =
+        DesktopDeadlineReminders(hostOs, clock, dispatchers)
+
     @Provides
     @SingleIn(AppScope::class)
     fun launchAtLogin(hostOs: HostOs, dispatchers: AppDispatchers): LaunchAtLogin =

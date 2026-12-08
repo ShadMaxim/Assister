@@ -22,4 +22,6 @@ import kotlinx.datetime.LocalDate
 
 fun interface SetInboxCardDeadlineUseCase {
     suspend operator fun invoke(cardId: CardId, deadline: LocalDate?): Boolean
+    suspend fun withTime(cardId: CardId, deadline: LocalDate?, time: kotlinx.datetime.LocalTime?): Boolean =
+        if (time == null) invoke(cardId, deadline) else false
 }

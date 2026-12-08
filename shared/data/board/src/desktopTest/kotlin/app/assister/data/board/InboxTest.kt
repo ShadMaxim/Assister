@@ -43,7 +43,7 @@ class InboxTest {
     private class MutableClock(var instant: Instant) : Clock { override fun now() = instant }
 
     private fun open(path: String) = Room.databaseBuilder<AssisterDatabase>(name = path)
-        .addMigrations(Migration11To12, Migration12To13).setDriver(BundledSQLiteDriver()).build()
+        .addMigrations(*app.assister.core.database.AssisterMigrations.toTypedArray()).setDriver(BundledSQLiteDriver()).build()
     private fun repo(db: AssisterDatabase, clock: Clock) =
         RoomBoardRepository(db.boardDao(), clock, db.checklistDao(), db.labelDao(), db.cardLinkDao(), db.commentDao())
     private suspend fun RoomBoardRepository.board(id: ProjectId): Board = assertNotNull(observeBoard(id).first())

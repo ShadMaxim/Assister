@@ -66,7 +66,7 @@ internal fun InboxList(
             Text("Входящие", style = typography.screenTitle, color = colors.textPrimary)
             state.openCount?.let { openCount ->
                 val archive = if (state.doneCount > 0) {
-                    state.weekNumber?.let { " · в архив входящих при закрытии W$it" }.orEmpty()
+                    " · в архив входящих при закрытии недели"
                 } else {
                     ""
                 }

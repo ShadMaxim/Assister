@@ -18,17 +18,22 @@ class SystemIntegrationUseCase(
     private val globalHotKey: GlobalHotKey,
 ) {
     fun observe(): Flow<SystemIntegrationState> =
-        combine(launchAtLogin.state, backgroundMode.state, globalHotKey.state, ::SystemIntegrationState)
+        combine(launchAtLogin.state, backgroundMode.state, globalHotKey.state) { login, background, hotKey ->
+            SystemIntegrationState(login, background, hotKey, globalHotKey.enabled)
+        }
 
     suspend fun refreshLaunchAtLogin() = launchAtLogin.refresh()
 
     suspend fun setLaunchAtLogin(enabled: Boolean) = launchAtLogin.setEnabled(enabled)
 
     fun setBackgroundMode(enabled: Boolean) = backgroundMode.setEnabled(enabled)
+
+    fun setHotKeyEnabled(enabled: Boolean) = globalHotKey.setEnabled(enabled)
 }
 
 data class SystemIntegrationState(
     val launchAtLogin: LaunchAtLoginState,
     val backgroundMode: BackgroundModeState,
     val hotKey: GlobalHotKeyState,
+    val hotKeyEnabled: Boolean = true,
 )

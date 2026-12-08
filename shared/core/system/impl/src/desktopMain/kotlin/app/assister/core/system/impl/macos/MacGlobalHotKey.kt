@@ -3,6 +3,8 @@ package app.assister.core.system.impl.macos
 import app.assister.core.system.GlobalHotKey
 import app.assister.core.system.GlobalHotKeyEvent
 import app.assister.core.system.GlobalHotKeyState
+import app.assister.core.system.impl.DesktopSystemPreferences
+import app.assister.core.system.impl.JavaDesktopSystemPreferences
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.channels.Channel
@@ -18,23 +20,26 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * всегда освобождает эксклюзивную регистрацию.
  */
 internal class MacGlobalHotKey(
-    private val launcher: () -> HelperProcess = ::launchBundledHotKeyHelper,
+    private val preferences: DesktopSystemPreferences = JavaDesktopSystemPreferences(),
+    private val launcher: (Boolean) -> HelperProcess = ::launchBundledHotKeyHelper,
 ) : GlobalHotKey {
-    private val mutableState = MutableStateFlow<GlobalHotKeyState>(GlobalHotKeyState.Stopped)
+    @Volatile override var enabled = preferences.hotKeyEnabled()
+        private set
+    private val mutableState = MutableStateFlow<GlobalHotKeyState>(if (enabled) GlobalHotKeyState.Stopped else GlobalHotKeyState.Disabled)
     override val state: StateFlow<GlobalHotKeyState> = mutableState.asStateFlow()
 
     // Канал держит события, пока интерфейс не начал их собирать: нажатие сразу после запуска не теряется.
     private val eventChannel = Channel<GlobalHotKeyEvent>(Channel.BUFFERED)
     override val events: Flow<GlobalHotKeyEvent> = eventChannel.receiveAsFlow()
 
-    private var process: HelperProcess? = null
+    @Volatile private var process: HelperProcess? = null
     private var reader: Thread? = null
 
-    override fun start() {
+    @Synchronized override fun start() {
         if (process != null) return
-        mutableState.value = GlobalHotKeyState.Starting
+        mutableState.value = if (enabled) GlobalHotKeyState.Starting else GlobalHotKeyState.Disabled
         try {
-            val started = launcher()
+            val started = launcher(enabled)
             process = started
             reader = Thread({ readMessages(started) }, "assister-global-hotkey").apply {
                 isDaemon = true
@@ -49,9 +54,10 @@ internal class MacGlobalHotKey(
         started.process.inputStream.bufferedReader().useLines { lines ->
             lines.forEach { line ->
                 when (val message = parseHotKeyMessage(line)) {
-                    HotKeyMessage.Registered -> mutableState.value = GlobalHotKeyState.Registered
-                    HotKeyMessage.Conflict -> mutableState.value = GlobalHotKeyState.Conflict
-                    is HotKeyMessage.Event -> eventChannel.trySend(GlobalHotKeyEvent.QuickAdd(message.processId))
+                    HotKeyMessage.Registered -> if (enabled) mutableState.value = GlobalHotKeyState.Registered
+                    HotKeyMessage.Conflict -> if (enabled) mutableState.value = GlobalHotKeyState.Conflict
+                    HotKeyMessage.Disabled -> if (!enabled) mutableState.value = GlobalHotKeyState.Disabled
+                    is HotKeyMessage.Event -> if (enabled) eventChannel.trySend(GlobalHotKeyEvent.QuickAdd(message.processId))
                     is HotKeyMessage.Menu -> eventChannel.trySend(GlobalHotKeyEvent.MenuBarClicked(message.x, message.y))
                     is HotKeyMessage.Failed -> mutableState.value = GlobalHotKeyState.Failed(message.message)
                     null -> Unit
@@ -63,17 +69,33 @@ internal class MacGlobalHotKey(
         }
     }
 
-    override fun stop() {
+    @Synchronized override fun stop() {
         val active = process ?: return
         process = null
         active.close()
         reader?.join(500)
         reader = null
-        mutableState.value = GlobalHotKeyState.Stopped
+        mutableState.value = if (enabled) GlobalHotKeyState.Stopped else GlobalHotKeyState.Disabled
+    }
+
+    @Synchronized override fun setEnabled(enabled: Boolean) {
+        if (this.enabled == enabled) return
+        preferences.setHotKeyEnabled(enabled)
+        this.enabled = enabled
+        val helper = process
+        mutableState.value = if (!enabled) GlobalHotKeyState.Disabled else if (helper != null) GlobalHotKeyState.Starting else GlobalHotKeyState.Stopped
+        if (helper != null) {
+            try {
+                helper.process.outputStream.write(if (enabled) "hotkey=on\n".toByteArray() else "hotkey=off\n".toByteArray())
+                helper.process.outputStream.flush()
+            } catch (error: Exception) {
+                mutableState.value = GlobalHotKeyState.Failed(error.message ?: "Не удалось изменить сочетание")
+            }
+        }
     }
 
     /** Возвращает фокус приложению, активному непосредственно перед ⌥⌘N. */
-    override fun restoreFocus(sourceProcessId: Int?) {
+    @Synchronized override fun restoreFocus(sourceProcessId: Int?) {
         val active = sourceProcessId ?: return
         val helper = process ?: return
         runCatching {
@@ -85,6 +107,7 @@ internal class MacGlobalHotKey(
 
 internal sealed interface HotKeyMessage {
     data object Registered : HotKeyMessage
+    data object Disabled : HotKeyMessage
     data object Conflict : HotKeyMessage
     data class Event(val processId: Int?) : HotKeyMessage
     data class Menu(val x: Int, val y: Int) : HotKeyMessage
@@ -93,6 +116,7 @@ internal sealed interface HotKeyMessage {
 
 internal fun parseHotKeyMessage(line: String): HotKeyMessage? = when {
     line == "registered" -> HotKeyMessage.Registered
+    line == "disabled" -> HotKeyMessage.Disabled
     line.startsWith("conflict=") -> HotKeyMessage.Conflict
     line == "event" -> HotKeyMessage.Event(null)
     line.startsWith("event=") -> HotKeyMessage.Event(line.removePrefix("event=").toIntOrNull()?.takeIf { it > 0 })
@@ -116,7 +140,7 @@ internal class HelperProcess(val process: Process, private val cleanup: () -> Un
     }
 }
 
-private fun launchBundledHotKeyHelper(): HelperProcess {
+private fun launchBundledHotKeyHelper(enabled: Boolean): HelperProcess {
     val directory = Files.createTempDirectory("assister-hotkey-")
     val executable = directory.resolve("hotkey-helper")
     try {
@@ -124,7 +148,7 @@ private fun launchBundledHotKeyHelper(): HelperProcess {
             "Помощник глобального сочетания не включён в сборку"
         }.use { Files.copy(it, executable) }
         check(executable.toFile().setExecutable(true, true)) { "Не удалось запустить помощник глобального сочетания" }
-        return HelperProcess(ProcessBuilder(executable.toString()).redirectError(ProcessBuilder.Redirect.DISCARD).start()) {
+        return HelperProcess(ProcessBuilder(listOf(executable.toString()) + if (enabled) emptyList() else listOf("--hotkey-disabled")).redirectError(ProcessBuilder.Redirect.DISCARD).start()) {
             Files.deleteIfExists(executable)
             Files.deleteIfExists(directory)
         }

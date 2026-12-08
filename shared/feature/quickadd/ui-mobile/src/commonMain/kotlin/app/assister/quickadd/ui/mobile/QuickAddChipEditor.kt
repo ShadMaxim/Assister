@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import app.assister.core.ui.components.AssisterTextField
+import app.assister.core.ui.components.DeadlinePickerButton
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
@@ -30,10 +31,10 @@ internal fun QuickAddChipEditor(chip: QuickAddChip, onIntent: (QuickAddIntent) -
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) {
         if (chip.kind == QuickAddChipKind.Deadline) {
             val focus = remember { FocusRequester() }
+            DeadlinePickerButton(chip.draft.orEmpty(), { onIntent(QuickAddIntent.EditDeadline(it)) })
             AssisterTextField(chip.draft.orEmpty(), { onIntent(QuickAddIntent.EditDeadline(it)) }, "пятница, 5 декабря, 04.12",
                 { onIntent(QuickAddIntent.ToggleChip(QuickAddChipKind.Deadline)) },
                 Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Дедлайн" })
-            LaunchedEffect(Unit) { focus.requestFocus() }
         } else {
             chip.options.forEach { option ->
                 Text((if (option.selected) "✓ " else "   ") + option.label,

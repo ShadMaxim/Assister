@@ -40,6 +40,7 @@ fun previewSettingsComponent(state: SettingsState) = object : SettingsComponent 
     override fun setHideCompleted(value: Boolean) = Unit
     override fun setWeeklyTarget(value: Int?) = Unit
     override fun setSpeechContextEnabled(value: Boolean) = Unit
+    override fun setHotKeyEnabled(value: Boolean) = Unit
     override fun setBackgroundMode(value: Boolean) = Unit
     override fun setLaunchAtLogin(value: Boolean) = Unit
     override fun retry() = Unit

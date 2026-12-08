@@ -78,5 +78,6 @@ sealed interface SearchHit {
         val checklistTotal: Int = 0,
         val checklistDone: Int = 0,
         val nextColumn: SearchMoveTarget? = null,
+        val deadlineTime: kotlinx.datetime.LocalTime? = null,
     ) : SearchHit
 }

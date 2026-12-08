@@ -157,6 +157,7 @@ internal fun startApplication(onMonitorReady: (WeekBoundaryMonitor) -> Unit = {}
         val focusRequest by quickAddFocusRequest.collectAsState()
         val menuClick by menuBarClick.collectAsState()
         val boardState by root.board.uiState.collectAsState()
+        val hotKeyState by globalHotKey.state.collectAsState()
         quickAdd.child?.instance?.let { component ->
             QuickAddWindow(component, focusRequest, root::dismissQuickAdd) {
                 globalHotKey.restoreFocus(previousApplicationId)
@@ -172,6 +173,7 @@ internal fun startApplication(onMonitorReady: (WeekBoundaryMonitor) -> Unit = {}
                 onSettings = { menuBarClick.value = null; mainWindowVisible.value = true; windowState.isMinimized = false; root.showSettings() },
                 onQuit = ::exitApplication,
                 onDismiss = { menuBarClick.value = null },
+                hotKeyAvailable = hotKeyState == app.assister.core.system.GlobalHotKeyState.Registered,
             )
         }
     }

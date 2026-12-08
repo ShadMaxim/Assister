@@ -33,6 +33,7 @@ class DefaultSettingsComponent internal constructor(factory: SettingsStoreFactor
         val system = state.system
         SettingsState(backgroundMode = system?.backgroundMode?.enabled ?: true,
             backgroundModeDetail = backgroundModeDetail(system?.backgroundMode),
+            hotKeyEnabled = system?.hotKeyEnabled ?: true,
             launchAtLogin = system?.launchAtLogin?.enabled ?: false,
             launchStatus = system?.launchAtLogin?.status?.settingsLabel() ?: CHECKING,
             hotKeyStatus = system?.hotKey?.settingsLabel() ?: CHECKING,
@@ -49,6 +50,7 @@ class DefaultSettingsComponent internal constructor(factory: SettingsStoreFactor
     override fun setHideCompleted(value: Boolean) = store.accept(SettingsStore.Intent.Filter(value))
     override fun setWeeklyTarget(value: Int?) = store.accept(SettingsStore.Intent.WeeklyTarget(value))
     override fun setSpeechContextEnabled(value: Boolean) = store.accept(SettingsStore.Intent.SpeechContext(value))
+    override fun setHotKeyEnabled(value: Boolean) = store.accept(SettingsStore.Intent.HotKeyEnabled(value))
     override fun setBackgroundMode(value: Boolean) = store.accept(SettingsStore.Intent.BackgroundMode(value))
     override fun setLaunchAtLogin(value: Boolean) = store.accept(SettingsStore.Intent.LaunchAtLogin(value))
     override fun exportProfile() = store.accept(SettingsStore.Intent.Export)
@@ -95,6 +97,7 @@ internal fun GlobalHotKeyState.settingsLabel(): String = when (this) {
     GlobalHotKeyState.Registered -> "зарегистрировано"
     GlobalHotKeyState.Conflict -> "занято другим приложением"
     is GlobalHotKeyState.Failed -> "ошибка: $message"
+    GlobalHotKeyState.Disabled -> "выключено"
     GlobalHotKeyState.Stopped -> "не зарегистрировано"
     GlobalHotKeyState.Unsupported -> "недоступно на этой платформе"
 }

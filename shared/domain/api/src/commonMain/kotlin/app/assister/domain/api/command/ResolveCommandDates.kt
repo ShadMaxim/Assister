@@ -11,7 +11,7 @@ data class CommandDates(
 
 sealed interface DeadlineResolution {
     data object None : DeadlineResolution
-    data class Date(val value: LocalDate) : DeadlineResolution
+    data class Date(val value: LocalDate, val time: kotlinx.datetime.LocalTime? = null) : DeadlineResolution
     data class Ambiguous(val options: List<LocalDate>) : DeadlineResolution
     data class Invalid(val expression: String) : DeadlineResolution
 }

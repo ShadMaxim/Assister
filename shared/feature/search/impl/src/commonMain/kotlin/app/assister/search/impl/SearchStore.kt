@@ -6,7 +6,9 @@ import app.assister.domain.api.command.CommandDraft
 import app.assister.domain.api.command.ParseCommandUseCase
 import app.assister.core.coroutines.AppDispatchers
 import app.assister.core.time.formatCardDeadline
-import app.assister.core.time.parseCardDeadline
+import app.assister.core.time.parseCardDeadlineInput
+import app.assister.core.time.formatCardDeadlineInput
+import app.assister.core.time.CardDeadlineInput
 import app.assister.domain.api.model.SearchHit
 import app.assister.domain.api.model.SearchQuery
 import app.assister.domain.api.model.SearchResult
@@ -153,7 +155,7 @@ class SearchStoreFactory(
                     }
                 }
                 SearchCommand.EditDeadline -> if (hit.canEditDeadline) {
-                    dispatch(Message.DeadlineChanged(SearchStore.Deadline(hit, hit.deadline?.let(::formatCardDeadline).orEmpty())))
+                    dispatch(Message.DeadlineChanged(SearchStore.Deadline(hit, hit.deadline?.let { formatCardDeadlineInput(CardDeadlineInput(it, hit.deadlineTime)) }.orEmpty())))
                 }
                 SearchCommand.Open -> Unit
             }
@@ -161,13 +163,13 @@ class SearchStoreFactory(
 
         private fun saveDeadline(editor: SearchStore.Deadline, clear: Boolean) {
             if (clear && editor.card.deadline == null) return
-            val deadline = if (clear) null else parseCardDeadline(editor.draft)
+            val deadline = if (clear) null else parseCardDeadlineInput(editor.draft)
             if (!clear && deadline == null) {
                 dispatch(Message.DeadlineChanged(editor.copy(invalid = true)))
                 return
             }
             mutate(closeDeadline = true) {
-                if (setCardDeadline(editor.card.cardId, deadline)) null else "Карточка больше недоступна."
+                if (setCardDeadline.withTime(editor.card.cardId, deadline?.date, deadline?.time)) null else "Карточка больше недоступна."
             }
         }
 

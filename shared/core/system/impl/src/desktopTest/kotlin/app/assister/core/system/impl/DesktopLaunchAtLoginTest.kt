@@ -66,6 +66,8 @@ class DesktopLaunchAtLoginTest {
 
     private class FakePreferences(private var launchAtLogin: Boolean = false) : DesktopSystemPreferences {
         private var background = true
+        override fun hotKeyEnabled(): Boolean = true
+        override fun setHotKeyEnabled(enabled: Boolean) = Unit
         override fun backgroundModeEnabled(): Boolean = background
         override fun setBackgroundModeEnabled(enabled: Boolean) { background = enabled }
         override fun launchAtLoginEnabled(): Boolean = launchAtLogin

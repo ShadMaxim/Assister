@@ -6,6 +6,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(projects.shared.feature.week.api)
+            implementation(projects.shared.core.time)
         }
     }
 }

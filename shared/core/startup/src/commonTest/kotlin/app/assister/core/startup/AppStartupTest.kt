@@ -12,6 +12,7 @@ class AppStartupTest {
         override val name: String,
         override val order: Int,
         override val runsInBackground: Boolean = false,
+        override val ongoing: Boolean = false,
         private val log: MutableList<String>,
         private val block: suspend () -> String = { "ok" },
     ) : StartupStep {
@@ -60,6 +61,19 @@ class AppStartupTest {
         testScheduler.runCurrent()
         assertEquals(listOf("недели", "индекс"), results.map { it.step })
         assertTrue(log.containsAll(listOf("недели", "индекс")))
+    }
+
+    @Test fun ongoingMonitorsStartAfterBackgroundSetupWithoutBlockingEachOther() = runTest {
+        val log = mutableListOf<String>()
+        val waitForever = CompletableDeferred<Unit>()
+        val steps = setOf(
+            Step("монитор 1", 500, runsInBackground = true, ongoing = true, log = log) { waitForever.await(); "готово" },
+            Step("монитор 2", 600, runsInBackground = true, ongoing = true, log = log) { waitForever.await(); "готово" },
+            Step("индекс", 400, runsInBackground = true, log = log),
+        )
+        AppStartup(steps).run(backgroundScope) {}
+        testScheduler.runCurrent()
+        assertEquals(listOf("индекс", "монитор 1", "монитор 2"), log)
     }
 
     @Test fun orderPutsPrototypeBeforeTimeZoneBeforeWeeksBeforeIndex() {
