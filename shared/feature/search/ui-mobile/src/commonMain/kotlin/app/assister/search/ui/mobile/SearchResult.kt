@@ -33,7 +33,7 @@ internal fun SearchResult(item: SearchItem, selected: Boolean, enabled: Boolean,
     }
     Row(Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.micButton)
         .background(if (selected) colors.surfaceSelected else colors.bgBase), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).heightIn(min = AssisterSizes.Android.micButton).clickable(enabled = enabled, role = Role.Button) { onIntent(SearchIntent.OpenItem(item.id)) }
+        Row(Modifier.weight(1f).heightIn(min = AssisterSizes.Android.micButton).clickable(enabled = enabled, role = Role.Button) { onIntent(SearchIntent.SelectItem(item.id)) }
             .padding(start = AssisterSpacing.xl, end = AssisterSpacing.s), horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.l), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(AssisterSizes.Desktop.projectDot).background(item.projectColor?.let { colors.projects.all[it.ordinal] } ?: colors.textMuted, AssisterTheme.shapes.tag))
             Column(Modifier.weight(1f).padding(vertical = AssisterSpacing.s)) {

@@ -157,11 +157,11 @@ fun CardDetailsPanel(card: CardDetailsItem, onClose: () -> Unit, onDeadline: (St
                         if (parsed == null) { invalid = true; return }
                         invalid = false; submitted = parsed; pending = true; onDeadline(parsed)
                     }
-                    AssisterTextField(draft, { draft = it; invalid = false; pending = false }, "ДД.ММ.ГГГГ", ::save, Modifier.fillMaxWidth().focusRequester(deadlineFocus).onPreviewKeyEvent { event ->
-                        if (event.key == Key.Escape && event.type == KeyEventType.KeyDown && !card.deadlineSaving) { editing = false; focus.requestFocus(); true } else false
-                    })
-                    DeadlinePickerButton(draft, { draft = it; invalid = false; pending = false }, enabled = !card.deadlineSaving)
-                    if (invalid) Text("Введите дату и, при необходимости, время: ДД.ММ.ГГГГ ЧЧ:ММ.", style = typography.caption, color = colors.danger)
+                    DeadlinePickerButton(draft, { draft = it; invalid = false; pending = false }, enabled = !card.deadlineSaving,
+                        modifier = Modifier.focusRequester(deadlineFocus).onPreviewKeyEvent { event ->
+                            if (event.key == Key.Escape && event.type == KeyEventType.KeyDown && !card.deadlineSaving) { editing = false; focus.requestFocus(); true } else false
+                        })
+                    if (invalid) Text("Выберите дату в календаре.", style = typography.caption, color = colors.danger)
                     if (card.deadlineError && pending) Text("Не удалось сохранить дату. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
                     Row(horizontalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingM)) {
                         Text("Сохранить", Modifier.clickable(enabled = !card.deadlineSaving, onClick = ::save).padding(CardDetailsPanelDimens.spacingXs), style = typography.caption, color = colors.textPrimary)

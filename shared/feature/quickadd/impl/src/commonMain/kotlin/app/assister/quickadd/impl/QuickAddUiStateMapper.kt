@@ -10,7 +10,7 @@ import app.assister.quickadd.api.QuickAddTokenKind
 import app.assister.quickadd.api.QuickAddUiState
 import kotlinx.collections.immutable.toImmutableList
 
-internal const val DEFAULT_HINT = "Без проекта задача уйдёт во «Входящие». По умолчанию — активный проект и текущая неделя."
+internal const val DEFAULT_HINT = "Без проекта задача уйдёт во «Входящие». При добавлении из проекта он выбран автоматически."
 
 internal fun QuickAddStore.State.toUiState(): QuickAddUiState {
     val preview = preview

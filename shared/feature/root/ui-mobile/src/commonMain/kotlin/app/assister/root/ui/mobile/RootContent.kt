@@ -57,7 +57,7 @@ internal fun RootContent(component: RootComponent, ui: MobileRootUi, modifier: M
                 ui.search.Content(searchComponent, Modifier.fillMaxSize())
             }
         }
-        if (search.child != null || (boardState as? BoardUiState.Content)?.selectedCard == null || (active !is RootComponent.Child.ProjectBoard && active !is RootComponent.Child.Board)) DroidNav(
+        if (search.child == null && ((boardState as? BoardUiState.Content)?.selectedCard == null || (active !is RootComponent.Child.ProjectBoard && active !is RootComponent.Child.Board))) DroidNav(
             selected = if (search.child != null) null else when (active) {
                 is RootComponent.Child.MyWeek -> DroidTab.Week
                 is RootComponent.Child.Board, RootComponent.Child.ProjectList, is RootComponent.Child.ProjectBoard -> DroidTab.Projects

@@ -1,6 +1,11 @@
 package app.assister.board.ui.mobile
 
 import app.assister.board.ui.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -144,16 +149,16 @@ internal fun BoardScreen(
                                 }
                             }
                         }
-                        val progress =
-                            board.columns.firstOrNull { it.progress != null }?.progress ?: 0f
-                        Box(
-                            Modifier.fillMaxWidth().height(AssisterSizes.Stroke.progress)
-                                .background(colors.borderDefault)
-                        ) {
-                            Box(
-                                Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight()
-                                    .background(colors.accent)
-                            )
+                        val selectedColumn = board.columns.getOrNull(pagerState.currentPage)
+                        val cards = selectedColumn?.allCards.orEmpty()
+                        val progress by animateFloatAsState(
+                            if (cards.isEmpty()) 0f else cards.count { it.isDone }.toFloat() / cards.size,
+                            label = "Прогресс колонки",
+                        )
+                        AnimatedVisibility(visible = cards.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
+                            Box(Modifier.fillMaxWidth().height(AssisterSizes.Stroke.progress).background(colors.borderDefault)) {
+                                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(colors.accent))
+                            }
                         }
                         if (state.boardError) AssisterStateMessage(
                             "Не удалось обновить доску",

@@ -1,5 +1,20 @@
 package app.assister.core.ui.components
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import app.assister.core.ui.theme.AssisterSizes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -35,9 +50,29 @@ import kotlinx.datetime.toLocalDateTime
 /** Выбор одной даты и необязательного времени; формат значения совпадает с ручным вводом. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DeadlinePickerButton(value: String, onValueChange: (String) -> Unit, enabled: Boolean = true) {
+fun DeadlinePickerButton(value: String, onValueChange: (String) -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier, label: String = "Дедлайн") {
     var open by rememberSaveable { mutableStateOf(false) }
-    TextButton(onClick = { open = true }, enabled = enabled) { Text("Выбрать дату и время") }
+    val colors = AssisterTheme.colors
+    Row(
+        modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.control)
+            .border(AssisterSizes.Stroke.hairline, colors.borderStrong, AssisterTheme.shapes.control)
+            .semantics { contentDescription = label }
+            .clickable(enabled = enabled, role = Role.Button) { open = true }
+            .padding(horizontal = AssisterSpacing.m, vertical = AssisterSpacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s),
+    ) {
+        Text(value.ifBlank { "ДД.ММ.ГГГГ" }, Modifier.weight(1f),
+            style = AssisterTheme.typography.body, color = if (value.isBlank()) colors.textMuted else colors.textPrimary)
+        Canvas(Modifier.size(AssisterSizes.Android.checkbox)) {
+            val stroke = size.minDimension * .09f
+            drawRoundRect(colors.accent, topLeft = Offset(stroke, size.height * .18f),
+                size = Size(size.width - 2 * stroke, size.height * .75f), style = Stroke(stroke))
+            drawLine(colors.accent, Offset(stroke, size.height * .4f), Offset(size.width - stroke, size.height * .4f), stroke)
+            drawLine(colors.accent, Offset(size.width * .3f, 0f), Offset(size.width * .3f, size.height * .28f), stroke)
+            drawLine(colors.accent, Offset(size.width * .7f, 0f), Offset(size.width * .7f, size.height * .28f), stroke)
+        }
+    }
     if (!open) return
     val initial = remember { parseCardDeadlineInput(value) }
     val dateState = rememberDatePickerState(initialSelectedDateMillis = initial?.date?.atStartOfDayIn(TimeZone.UTC)?.toEpochMilliseconds())
@@ -71,7 +106,7 @@ fun DeadlinePickerButton(value: String, onValueChange: (String) -> Unit, enabled
                     if (chosenTime != null) TextButton(onClick = { chosenTime = null }) { Text("Без времени") }
                 }
                 Text("Время указано в часовом поясе аккаунта", Modifier.padding(horizontal = AssisterSpacing.l), style = AssisterTheme.typography.caption)
-                DatePicker(state = dateState, title = { Text("Дата дедлайна", Modifier.padding(horizontal = AssisterSpacing.l, vertical = AssisterSpacing.s), style = AssisterTheme.typography.screenTitle) })
+                DatePicker(state = dateState, showModeToggle = false, title = { Text("Дата дедлайна", Modifier.padding(horizontal = AssisterSpacing.l, vertical = AssisterSpacing.s), style = AssisterTheme.typography.screenTitle) })
             }
         }
     }

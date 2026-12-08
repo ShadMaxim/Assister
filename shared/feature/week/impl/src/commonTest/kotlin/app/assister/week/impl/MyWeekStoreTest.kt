@@ -165,6 +165,23 @@ class MyWeekStoreTest {
         } finally { store.dispose() }
     }
 
+    @Test fun collapsedProjectsAreSkippedByKeyboardAndCanBeReopened() {
+        val store = createStore()
+        try {
+            store.accept(MyWeekStore.Intent.SelectCard(CardId("h1")))
+            store.accept(MyWeekStore.Intent.ToggleProject(home))
+            assertEquals(null, store.state.selectedCardId)
+            val collapsed = assertIs<MyWeekUiState.Content>(mapper.map(store.state))
+            assertEquals(false, collapsed.groups[0].projectExpanded)
+            assertEquals(true, collapsed.groups[1].projectExpanded)
+            store.accept(MyWeekStore.Intent.MoveSelection(1))
+            assertEquals(CardId("w1"), store.state.selectedCardId)
+            store.accept(MyWeekStore.Intent.ToggleProject(home))
+            assertEquals(true, assertIs<MyWeekUiState.Content>(mapper.map(store.state)).groups[0].projectExpanded)
+            assertEquals(true, store.state.visibleCards.any { it.id == CardId("h1") })
+        } finally { store.dispose() }
+    }
+
     @Test fun selectionCrossesGroupsAndOpensSourceCard() {
         val store = createStore()
         val opened = mutableListOf<MyWeekStore.Label>()

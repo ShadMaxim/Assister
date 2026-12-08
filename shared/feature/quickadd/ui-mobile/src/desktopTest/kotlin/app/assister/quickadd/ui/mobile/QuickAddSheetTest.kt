@@ -74,7 +74,7 @@ class QuickAddSheetTest {
         try {
             repeat(10) { scene.render(it * 16_000_000L) }
             val all = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
-            val picker = all.first { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Выбрать дату и время" } == true }
+            val picker = all.first { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "ДД.ММ.ГГГГ" } == true }
             assertTrue(picker.boundsInRoot.top >= 0f && picker.boundsInRoot.bottom <= 800f)
         } finally { scene.close() }
     }

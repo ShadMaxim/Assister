@@ -41,6 +41,8 @@ class TokensSyncTest {
             "border.subtle" to c.borderSubtle,
             "border.default" to c.borderDefault,
             "border.strong" to c.borderStrong,
+            "chip.selected" to c.chipSelected,
+            "chip.selectedBorder" to c.chipSelectedBorder,
             "track" to c.track,
             "text.primary" to c.textPrimary,
             "text.secondary" to c.textSecondary,

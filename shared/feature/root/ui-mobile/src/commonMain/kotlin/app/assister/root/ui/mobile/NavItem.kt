@@ -34,7 +34,7 @@ internal fun NavItem(
         verticalArrangement = Arrangement.Center,
     ) {
         val color =
-            if (selected) AssisterTheme.colors.textPrimary else AssisterTheme.colors.textSecondary
+            if (selected) AssisterTheme.colors.accent else AssisterTheme.colors.textSecondary
         Box {
             NavIcon(
                 icon = icon,

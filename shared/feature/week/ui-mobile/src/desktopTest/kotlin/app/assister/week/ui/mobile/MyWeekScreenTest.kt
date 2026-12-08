@@ -54,6 +54,7 @@ class MyWeekScreenTest {
             val texts = all().map(::text)
             assertTrue(texts.indexOfFirst { it.contains("Первая карточка") } < texts.indexOfFirst { it.contains("Вторая карточка") })
             assertTrue(texts.any { it == "просрочено" } && texts.any { it.contains("+ 1 выполнено") })
+            clickText("ОЧЕНЬ ДЛИННОЕ НАЗВАНИЕ"); assertEquals(MyWeekIntent.ToggleProject("one"), intents.last())
             clickText("Вторая карточка"); assertEquals(MyWeekIntent.OpenCard("b"), intents.last())
             val checkbox = all().first { it.config.getOrNull(SemanticsProperties.ToggleableState) != null }
             assertTrue(checkbox.boundsInRoot.width >= 48f && checkbox.boundsInRoot.height >= 48f)

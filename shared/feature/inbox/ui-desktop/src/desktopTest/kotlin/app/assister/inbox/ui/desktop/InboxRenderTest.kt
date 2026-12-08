@@ -179,13 +179,14 @@ class InboxRenderTest {
             key(Key.D)
             val deadline = all().first {
                 it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Дедлайн") == true &&
-                    it.config.getOrNull(SemanticsActions.SetText) != null
+                    it.config.getOrNull(SemanticsActions.OnClick) != null
             }
             assertEquals(true, deadline.config.getOrNull(SemanticsProperties.Focused))
-            requireNotNull(deadline.config[SemanticsActions.SetText].action)(AnnotatedString("04.12.2026"))
+            assertTrue(deadline.config.getOrNull(SemanticsActions.SetText) == null)
+            requireNotNull(deadline.config[SemanticsActions.OnClick].action)()
             render()
-            key(Key.Enter)
-            assertEquals(InboxIntent.EditDeadline("04.12.2026"), intents.last())
+            assertTrue(all().any { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Дата дедлайна" } == true })
+            click("Отмена")
             assertFalse(InboxIntent.MoveToProject in intents)
             save(scene, "inbox-triage")
             assertTrue(requireNotNull(action("Оставить").config[SemanticsActions.RequestFocus].action)())

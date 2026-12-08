@@ -71,6 +71,40 @@ class SearchStoreTest {
         }
     }
 
+    @Test fun projectScopeSurvivesQueryAndArchiveChanges() = runTest {
+        val previous = isAssertOnMainThreadEnabled
+        isAssertOnMainThreadEnabled = false
+        val queries = mutableListOf<SearchQuery>()
+        val project = ProjectId("project-one")
+        val store = factory(StandardTestDispatcher(testScheduler), search = { queries += it; SearchResult(emptyList()) }).create(project)
+        try {
+            store.accept(SearchIntent.EditQuery("задача"))
+            advanceUntilIdle()
+            store.accept(SearchIntent.ToggleArchive)
+            advanceUntilIdle()
+            assertEquals(listOf(SearchQuery("задача", projectId = project), SearchQuery("задача", true, project)), queries)
+        } finally { store.dispose(); isAssertOnMainThreadEnabled = previous }
+    }
+
+    @Test fun activeAndArchiveFiltersChangeIndependently() = runTest {
+        val previous = isAssertOnMainThreadEnabled
+        isAssertOnMainThreadEnabled = false
+        val queries = mutableListOf<SearchQuery>()
+        val store = factory(StandardTestDispatcher(testScheduler), search = { queries += it; SearchResult(emptyList()) }).create()
+        try {
+            store.accept(SearchIntent.EditQuery("задача")); advanceUntilIdle()
+            store.accept(SearchIntent.ToggleArchive); advanceUntilIdle()
+            store.accept(SearchIntent.ToggleActive); advanceUntilIdle()
+            store.accept(SearchIntent.ToggleArchive); advanceUntilIdle()
+            assertEquals(listOf(
+                SearchQuery("задача"),
+                SearchQuery("задача", includeArchive = true),
+                SearchQuery("задача", includeArchive = true, includeActive = false),
+                SearchQuery("задача", includeActive = false),
+            ), queries)
+        } finally { store.dispose(); isAssertOnMainThreadEnabled = previous }
+    }
+
     @Test fun staleRepliesCannotReplaceNewResultsAndBothInputModesOpenTheSameTarget() = runTest {
         val previous = isAssertOnMainThreadEnabled
         isAssertOnMainThreadEnabled = false
@@ -131,6 +165,18 @@ class SearchStoreTest {
         }
     }
 
+    @Test fun completedCardOffersOnlyReopenAndOpen() {
+        val project = ProjectId("p")
+        val card = CardId("c")
+        val completed = SearchHit.CardHit(card, "Задача", project, "Проект", true, null, false, 0,
+            SearchTarget.Board(project, card), nextColumn = SearchMoveTarget(ColumnId("next"), "Следующая неделя"))
+        assertEquals(listOf(SearchCommand.ToggleDone, SearchCommand.Open), completed.commands().map { it.command })
+        assertEquals("Вернуть в работу", completed.commands().first().label)
+        assertEquals(listOf(SearchCommand.ToggleDone, SearchCommand.MoveNext, SearchCommand.EditDeadline, SearchCommand.Open),
+            completed.copy(isDone = false).commands().map { it.command })
+        assertEquals(listOf(SearchCommand.Open), completed.copy(isArchived = true).commands().map { it.command })
+    }
+
     @Test fun actionsRefreshBySelectedIdAndRejectUnavailableCommands() = runTest {
         val previous = isAssertOnMainThreadEnabled
         isAssertOnMainThreadEnabled = false
@@ -188,13 +234,20 @@ class SearchStoreTest {
             assertTrue(assertIs<SearchHit.CardHit>(store.state.selected).isDone)
 
             store.accept(SearchIntent.RunCommand("card:first", SearchCommand.MoveNext))
+            store.accept(SearchIntent.RunCommand("card:first", SearchCommand.EditDeadline))
+            assertEquals(listOf("status:first:true"), operations)
+            assertNull(store.state.deadline)
+            store.accept(SearchIntent.RunCommand("card:first", SearchCommand.ToggleDone))
+            runCurrent()
+            assertFalse(assertIs<SearchHit.CardHit>(store.state.selected).isDone)
+            store.accept(SearchIntent.RunCommand("card:first", SearchCommand.MoveNext))
             runCurrent()
             assertNull(assertIs<SearchHit.CardHit>(store.state.selected).nextColumn)
             store.accept(SearchIntent.RunCommand("card:first", SearchCommand.MoveNext))
-            assertEquals(2, operations.size)
+            assertEquals(3, operations.size)
             assertEquals(5L, store.state.undo?.id)
             store.accept(SearchIntent.Undo(4))
-            assertEquals(2, operations.size)
+            assertEquals(3, operations.size)
             store.accept(SearchIntent.Undo(5))
             runCurrent()
             assertNull(store.state.undo)
@@ -214,13 +267,13 @@ class SearchStoreTest {
             store.accept(SearchIntent.SaveDeadline(clear = true))
             runCurrent()
             assertNull(assertIs<SearchHit.CardHit>(store.state.selected).deadline)
-            store.accept(SearchIntent.MoveSelection(-2))
+            store.accept(SearchIntent.SelectItem("card:archived"))
             assertEquals(archived, assertIs<SearchHit.CardHit>(store.state.selected).cardId)
             store.accept(SearchIntent.RunCommand("card:archived", SearchCommand.ToggleDone))
             store.accept(SearchIntent.RunCommand("card:archived", SearchCommand.EditDeadline))
             assertNull(store.state.deadline)
             assertEquals(listOf(
-                "status:first:true", "move:first:next:true", "undo:5", "deadline:first:2026-11-27", "deadline:first:null",
+                "status:first:true", "status:first:false", "move:first:next:true", "undo:5", "deadline:first:2026-11-27", "deadline:first:null",
             ), operations)
         } finally {
             gate.complete(Unit)
@@ -246,7 +299,7 @@ class SearchStoreTest {
         val component = DefaultSearchComponent(
             factory(dispatcher, search = { SearchResult(emptyList()) }), dispatchers,
             com.arkivanov.decompose.DefaultComponentContext(lifecycle = lifecycle),
-            onOpen = {}, onDismiss = { dismissed++ }, onEditCommand = { edited += it },
+            projectId = null, projectName = null, onOpen = {}, onDismiss = { dismissed++ }, onEditCommand = { edited += it },
         )
         try {
             component.onIntent(SearchIntent.EditTextCommand)

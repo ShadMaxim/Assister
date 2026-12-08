@@ -50,10 +50,8 @@ internal fun InboxTriage(triage: InboxTriageItem, onIntent: (InboxIntent) -> Uni
         if (triage.destinationsLoading) Text("Загрузка…", style = AssisterTheme.typography.caption, color = colors.textSecondary)
         if (triage.destinationsFailed) AssisterStateMessage("Не удалось загрузить проект или колонки", onRetry = { onIntent(InboxIntent.RetryDestinations) })
         Text("ДЕДЛАЙН", style = AssisterTheme.typography.meta, color = colors.textSecondary)
-        AssisterTextField(triage.deadline, { onIntent(InboxIntent.EditDeadline(it)) }, "ДД.ММ.ГГГГ", onDeadlineDone,
-            Modifier.fillMaxWidth().semantics { contentDescription = "Дедлайн" }, readOnly = triage.saving)
         DeadlinePickerButton(triage.deadline, { onIntent(InboxIntent.EditDeadline(it)) }, enabled = !triage.saving)
-        if (triage.deadlineInvalid) Text("Укажите дату и, при необходимости, время: ДД.ММ.ГГГГ ЧЧ:ММ", style = AssisterTheme.typography.caption, color = colors.danger)
+        if (triage.deadlineInvalid) Text("Выберите дату в календаре.", style = AssisterTheme.typography.caption, color = colors.danger)
         triage.error?.let { Text(it, style = AssisterTheme.typography.caption, color = colors.danger) }
         if (triage.saving) Text("Сохранение…", style = AssisterTheme.typography.caption, color = colors.textSecondary)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {

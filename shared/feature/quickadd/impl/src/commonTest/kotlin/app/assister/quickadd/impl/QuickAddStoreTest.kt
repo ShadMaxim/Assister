@@ -53,7 +53,7 @@ class QuickAddStoreTest {
     private val executed = mutableListOf<CommandExecutionRequest>()
     private var executeResult: CommandExecutionResult = CommandExecutionResult.CardCreated(CardId("c"), "Дом", "Текущая неделя", null, 7)
 
-    private fun TestScope.store(): QuickAddStore {
+    private fun TestScope.store(activeProjectId: ProjectId? = null): QuickAddStore {
         val dispatcher: CoroutineDispatcher = StandardTestDispatcher(testScheduler)
         val dispatchers = object : AppDispatchers {
             override val main = dispatcher
@@ -74,11 +74,11 @@ class QuickAddStoreTest {
             },
             highlight = { text -> text.indexOf('#').takeIf { it >= 0 }?.let { listOf(CommandToken(CommandTokenKind.Project, it, text.length)) }.orEmpty() },
             dates = { CommandDates(it, null, DeadlineResolution.None) },
-            match = { draft, _ ->
+            match = { draft, activeProjectId ->
                 val project = ProjectCandidate(home.id, home.name, CommandMatchRank.Exact)
                 MatchedCommand(
                     draft,
-                    if (draft.project != null) CommandMatches.Found(listOf(project)) else CommandMatches.NotRequested,
+                    if (draft.project != null || activeProjectId == home.id) CommandMatches.Found(listOf(project)) else CommandMatches.NotRequested,
                     CommandMatches.NotRequested, CommandMatches.NotRequested,
                 )
             },
@@ -88,7 +88,7 @@ class QuickAddStoreTest {
             observeBoard = object : ObserveBoardUseCase { override fun invoke(projectId: ProjectId): Flow<Board?> = flowOf(Board(home, listOf(week))) },
             undoAction = object : UndoActionUseCase { override suspend fun invoke(id: Long) = UndoResult.Applied },
         )
-        return factory.create(null)
+        return factory.create(activeProjectId)
     }
 
     private fun check(block: suspend TestScope.(QuickAddStore) -> Unit) = runTest {
@@ -124,6 +124,19 @@ class QuickAddStoreTest {
         store.accept(QuickAddIntent.Submit)
         advanceTimeBy(1)
         assertEquals(1, executed.size)
+    }
+
+    @Test fun plainCardUsesOpenProject() = check { _ ->
+        val activeStore = store(home.id)
+        try {
+            activeStore.accept(QuickAddIntent.EditText("Купить молоко"))
+            advanceUntilIdle()
+            assertEquals("Дом", activeStore.state.preview.projectLabel)
+            activeStore.accept(QuickAddIntent.Submit)
+            advanceUntilIdle()
+            assertEquals(home.id, executed.single().activeProjectId)
+            assertNull(executed.single().draft.project)
+        } finally { activeStore.dispose() }
     }
 
     @Test fun unclearPhraseStaysInTheFieldAndChangesNothing() = check { store ->

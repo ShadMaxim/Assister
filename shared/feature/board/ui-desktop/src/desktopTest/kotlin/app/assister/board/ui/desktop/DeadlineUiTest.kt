@@ -30,7 +30,7 @@ import org.jetbrains.skia.EncodedImageFormat
 class DeadlineUiTest {
     private fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
     @Test fun validationSaveAndClear() {
-        var card by mutableStateOf(CardDetailsItem("a", "Задача", "Проект", "Текущая", false, "one"))
+        var card by mutableStateOf(CardDetailsItem("a", "Задача", "Проект", "Текущая", false, "one").copy(deadline = "2026-12-07", isOverdue = true))
         val intents = mutableListOf<BoardIntent>()
         val scene = ImageComposeScene(width = 1000, height = 600, density = Density(1f)) {
             val state = BoardUiState.Content("", persistentListOf(ProjectItem("p", "Проект", true)),
@@ -44,17 +44,16 @@ class DeadlineUiTest {
         try {
             fun all() = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
             fun click(label: String) {
-                val node = all().first { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == label } == true && it.config.getOrNull(SemanticsActions.OnClick) != null }
-                requireNotNull(node.config[SemanticsActions.OnClick].action)(); scene.render()
+                val node = all().first { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == label } == true }
+                val target = if (node.config.getOrNull(SemanticsActions.OnClick) != null) node else all().filter { it.config.getOrNull(SemanticsActions.OnClick) != null && it.boundsInRoot.contains(node.boundsInRoot.center) }.minBy { it.boundsInRoot.width * it.boundsInRoot.height }
+                requireNotNull(target.config[SemanticsActions.OnClick].action)(); repeat(3) { scene.render() }
             }
-            fun enter(value: String) {
-                val field = all().last { it.config.getOrNull(SemanticsActions.SetText) != null }
-                requireNotNull(field.config[SemanticsActions.SetText].action)(AnnotatedString(value)); scene.render()
-            }
-            scene.render(); click("Изменить дату"); enter("31.02.2026"); click("Сохранить")
-            assertTrue(intents.isEmpty())
-            assertTrue(all().any { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text.startsWith("Введите дату") } == true })
-            enter("07.12.2026"); click("Сохранить")
+            scene.render(); click("Изменить дату")
+            val picker = all().first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Дедлайн") == true && it.config.getOrNull(SemanticsActions.OnClick) != null }
+            assertTrue(picker.config.getOrNull(SemanticsActions.SetText) == null)
+            requireNotNull(picker.config[SemanticsActions.OnClick].action)(); scene.render()
+            click("Выбрать")
+            click("Сохранить")
             assertEquals(BoardIntent.SetCardDeadline("a", "2026-12-07"), intents.last())
             assertTrue(all().any { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text.contains("просрочено") } == true })
             val dir = File(requireNotNull(System.getProperty("assister.renderDir"))).apply { mkdirs() }

@@ -73,10 +73,10 @@ class SearchStoreFactory(
     private val undoAction: UndoActionUseCase,
     private val parse: ParseCommandUseCase,
 ) {
-    internal fun create(): SearchStore = object : SearchStore,
+    internal fun create(projectId: app.assister.domain.api.model.ProjectId? = null): SearchStore = object : SearchStore,
         Store<SearchIntent, SearchStore.State, SearchTarget> by storeFactory.create(
             name = "SearchStore",
-            initialState = SearchStore.State(),
+            initialState = SearchStore.State(query = SearchQuery("", projectId = projectId)),
             executorFactory = ::Executor,
             reducer = ReducerImpl,
         ) {}
@@ -116,6 +116,7 @@ class SearchStoreFactory(
                 }
                 SearchIntent.EditTextCommand, SearchIntent.Dismiss -> Unit
                 SearchIntent.ToggleArchive -> request(current.query.copy(includeArchive = !current.query.includeArchive))
+                SearchIntent.ToggleActive -> request(current.query.copy(includeActive = !current.query.includeActive))
                 SearchIntent.Retry -> if (current.failed) request(current.query)
                 is SearchIntent.MoveSelection -> if (hits.isNotEmpty()) {
                     dispatch(Message.Selected((current.selectedIndex + intent.offset).coerceIn(hits.indices)))
@@ -135,6 +136,7 @@ class SearchStoreFactory(
                 return
             }
             if (hit !is SearchHit.CardHit || hit.isArchived) return
+            if (hit.isDone && command != SearchCommand.ToggleDone) return
             when (command) {
                 SearchCommand.ToggleDone -> mutate {
                     val done = !hit.isDone

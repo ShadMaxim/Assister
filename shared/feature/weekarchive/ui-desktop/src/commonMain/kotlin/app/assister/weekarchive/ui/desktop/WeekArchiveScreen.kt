@@ -32,6 +32,7 @@ import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.weekarchive.api.WeekArchiveState
+import app.assister.weekarchive.ui.ArchiveWeekPicker
 import app.assister.weekarchive.ui.preview.previewWeekArchive
 
 private object WeekArchiveScreenDimens {
@@ -65,14 +66,18 @@ internal fun WeekArchiveScreen(
         ) {
             Text("Архив · ${state.projectName}", style = type.bodyStrong, color = colors.textPrimary)
             Text(if (state.isInbox) "← Входящие" else "← Доска", Modifier.clickable(onClick = onBack).padding(WeekArchiveScreenDimens.spacingS), style = type.body, color = colors.textSecondary)
-            state.weeks.forEach { week ->
-                Column(
-                    modifier = Modifier.fillMaxWidth()
-                        .background(if (week.start == state.selectedWeek) colors.surfaceSelected else colors.surfaceSidebar, AssisterTheme.shapes.item)
-                        .clickable { onSelect(week.start) }.padding(WeekArchiveScreenDimens.spacingS),
-                ) {
-                    Text(week.dates, style = type.bodyStrong, color = colors.textPrimary)
-                    Text(if (state.isInbox) "✓${week.archived}" else "✓${week.archived} · ↻${week.carried} · ↑${week.raised}", style = type.meta, color = colors.textMuted)
+            if (state.isInbox) {
+                ArchiveWeekPicker(state.weeks, state.selectedWeek, onSelect, Modifier.fillMaxWidth())
+            } else {
+                state.weeks.forEach { week ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(if (week.start == state.selectedWeek) colors.surfaceSelected else colors.surfaceSidebar, AssisterTheme.shapes.item)
+                            .clickable { onSelect(week.start) }.padding(WeekArchiveScreenDimens.spacingS),
+                    ) {
+                        Text(week.dates, style = type.bodyStrong, color = colors.textPrimary)
+                        Text(if (state.isInbox) "✓${week.archived}" else "✓${week.archived} · ↻${week.carried} · ↑${week.raised}", style = type.meta, color = colors.textMuted)
+                    }
                 }
             }
         }

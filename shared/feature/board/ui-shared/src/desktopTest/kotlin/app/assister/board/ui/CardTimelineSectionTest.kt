@@ -27,14 +27,16 @@ class CardTimelineSectionTest {
         fun all() = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
         fun texts() = all().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { text -> text.text } }
         fun journal() = all().first { node -> node.config.getOrNull(SemanticsActions.OnClick) != null && node.config.getOrNull(SemanticsProperties.StateDescription) != null }
+        var frame = 0L
+        fun render() { repeat(30) { frame += 16_000_000; scene.render(frame) } }
         try {
-            scene.render()
+            render()
             assertFalse(texts().contains("Сборка готова к проверке."))
             assertTrue(all().any { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Новый комментарий") == true })
             assertTrue(texts().contains("Комментарии сохраняются в журнале карточки"))
-            requireNotNull(journal().config[SemanticsActions.OnClick].action)(); scene.render()
+            requireNotNull(journal().config[SemanticsActions.OnClick].action)(); render()
             assertTrue(texts().contains("Сборка готова к проверке."))
-            requireNotNull(journal().config[SemanticsActions.OnClick].action)(); scene.render()
+            requireNotNull(journal().config[SemanticsActions.OnClick].action)(); render()
             assertFalse(texts().contains("Сборка готова к проверке."))
         } finally { scene.close() }
     }

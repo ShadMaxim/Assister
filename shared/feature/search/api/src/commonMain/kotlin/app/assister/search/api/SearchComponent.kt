@@ -20,6 +20,8 @@ interface SearchComponent {
          */
         operator fun invoke(
             componentContext: ComponentContext,
+            projectId: String?,
+            projectName: String?,
             onOpen: (SearchDestination) -> Unit,
             onDismiss: () -> Unit,
             onEditCommand: (String) -> Unit,
@@ -48,6 +50,7 @@ sealed interface SearchIntent {
     data object Dismiss : SearchIntent
     data class EditQuery(val text: String) : SearchIntent
     data object ToggleArchive : SearchIntent
+    data object ToggleActive : SearchIntent
     data object Retry : SearchIntent
     data class MoveSelection(val offset: Int) : SearchIntent
     data object OpenSelection : SearchIntent
@@ -72,8 +75,11 @@ data class SearchDeadlineEditor(val cardTitle: String, val draft: String, val ha
 @Immutable
 data class SearchUiState(
     val query: String = "",
+    val projectScoped: Boolean = false,
+    val projectName: String? = null,
     val textCommand: String? = null,
     val includeArchive: Boolean = false,
+    val includeActive: Boolean = true,
     val loading: Boolean = false,
     val failed: Boolean = false,
     val items: ImmutableList<SearchItem> = persistentListOf(),

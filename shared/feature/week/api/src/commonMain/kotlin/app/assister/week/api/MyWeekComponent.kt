@@ -27,6 +27,7 @@ sealed interface MyWeekIntent {
     /** Открыть карточку в проекте; `null` — выбранную. */
     data class OpenCard(val cardId: String? = null) : MyWeekIntent
     data class ToggleDone(val projectId: String) : MyWeekIntent
+    data class ToggleProject(val projectId: String) : MyWeekIntent
     data class SetHideCompleted(val value: Boolean) : MyWeekIntent
     data class SplitReviewCard(val cardId: String, val title: String) : MyWeekIntent
     data class DeferReviewCard(val cardId: String) : MyWeekIntent
@@ -75,6 +76,7 @@ data class MyWeekGroupItem(
     /** Скрытые выполненные карточки: строка «+ N выполнено» раскрывает их. */
     val hiddenDone: Int = 0,
     val expanded: Boolean = false,
+    val projectExpanded: Boolean = true,
 )
 
 @Immutable

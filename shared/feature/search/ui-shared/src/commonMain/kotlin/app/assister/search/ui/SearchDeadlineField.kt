@@ -44,14 +44,10 @@ fun SearchDeadlineField(editor: SearchDeadlineEditor, saving: Boolean, onIntent:
             "Дедлайн · ${editor.cardTitle}", style = typography.bodyStrong, color = colors.textPrimary,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-        AssisterTextField(
-            editor.draft, { onIntent(SearchIntent.EditDeadline(it)) }, "ДД.ММ.ГГГГ",
-            { onIntent(SearchIntent.SaveDeadline()) },
-            Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Дата дедлайна" }, readOnly = saving,
-        )
-        DeadlinePickerButton(editor.draft, { onIntent(SearchIntent.EditDeadline(it)) }, enabled = !saving)
+        DeadlinePickerButton(editor.draft, { onIntent(SearchIntent.EditDeadline(it)) }, enabled = !saving,
+            modifier = Modifier.focusRequester(focus), label = "Дата дедлайна")
         if (editor.invalid) {
-            Text("Введите дату и, при необходимости, время: ДД.ММ.ГГГГ ЧЧ:ММ.", style = typography.caption, color = colors.danger)
+            Text("Выберите дату в календаре.", style = typography.caption, color = colors.danger)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(SearchDeadlineFieldDimens.spacingS)) {
             val actions = buildList {

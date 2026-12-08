@@ -4,12 +4,13 @@ import kotlinx.datetime.LocalDate
 
 /**
  * Запрос поиска (S03). Обычный поиск скрывает архив и сообщает число скрытых совпадений;
- * [includeArchive] (⌥A) выводит архив; [projectId] ограничивает поиск одним проектом вместе с его архивом недель.
+ * [includeActive] и [includeArchive] независимо выбирают области; [projectId] ограничивает поиск одним проектом.
  */
 data class SearchQuery(
     val text: String,
     val includeArchive: Boolean = false,
     val projectId: ProjectId? = null,
+    val includeActive: Boolean = true,
 )
 
 data class SearchMoveTarget(val columnId: ColumnId, val title: String)

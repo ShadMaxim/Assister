@@ -3,6 +3,7 @@ package app.assister.weekarchive.ui.mobile
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -13,6 +14,7 @@ import app.assister.weekarchive.api.WeekArchiveCard
 import app.assister.weekarchive.api.WeekArchiveItem
 import app.assister.weekarchive.api.WeekArchiveState
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import org.jetbrains.skia.EncodedImageFormat
@@ -45,6 +47,37 @@ class WeekArchiveRenderTest {
             assertTrue(labels.any { it.contains("Архив · Android") })
             assertTrue(labels.contains("Починить поворот экрана"))
             assertTrue(labels.contains("Вернуть в работу"))
+        } finally { scene.close() }
+    }
+
+    @Test fun inboxWeekPickerSelectsAnArchivedWeek() {
+        val weeks = listOf(
+            WeekArchiveItem("2026-11-23", "23–29 ноя", 2, 0, 0),
+            WeekArchiveItem("2026-11-16", "16–22 ноя", 1, 0, 0),
+        )
+        val state = WeekArchiveState("Входящие", weeks, "2026-11-23", loading = false, isInbox = true)
+        val selected = mutableListOf<String>()
+        val scene = ImageComposeScene(width = 412, height = 915, density = Density(1f)) {
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) {
+                WeekArchiveScreen(state, selected::add, {}, {}, {})
+            }
+        }
+        try {
+            var frame = 0L
+            fun render() { repeat(20) { frame += 16_000_000; scene.render(frame) } }
+            fun all() = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
+            fun click(label: String) {
+                val text = all().first { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.contains(label) } == true }
+                val target = all().filter { node -> node.config.getOrNull(SemanticsActions.OnClick) != null && node.boundsInRoot.contains(text.boundsInRoot.center) }.minBy { it.boundsInRoot.width * it.boundsInRoot.height }
+                requireNotNull(target.config[SemanticsActions.OnClick].action)()
+                render()
+            }
+            render()
+            val dir = File(requireNotNull(System.getProperty("assister.renderDir"))).apply { mkdirs() }
+            File(dir, "android-inbox-archive-picker.png").writeBytes(requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG)).bytes)
+            click("23–29 ноя")
+            click("16–22 ноя")
+            assertEquals(listOf("2026-11-16"), selected)
         } finally { scene.close() }
     }
 

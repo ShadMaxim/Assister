@@ -31,10 +31,12 @@ class DefaultSearchUseCase(private val repository: BoardRepository) : SearchUseC
                 } else hit
             }
         val (archived, active) = all.partition { it.isArchived }
-        return if (query.includeArchive) {
-            SearchResult(all.sortedWith(compareBy({ it.matchRank }, { it.isArchived })))
-        } else {
-            SearchResult(active, archived.size, archived.firstOrNull())
-        }
+        val visible = (if (query.includeActive) active else emptyList()) + (if (query.includeArchive) archived else emptyList())
+        val hidden = if (query.includeActive && !query.includeArchive) archived else emptyList()
+        return SearchResult(
+            visible.sortedWith(compareBy({ it.matchRank }, { it.isArchived })),
+            hidden.size,
+            hidden.firstOrNull(),
+        )
     }
 }

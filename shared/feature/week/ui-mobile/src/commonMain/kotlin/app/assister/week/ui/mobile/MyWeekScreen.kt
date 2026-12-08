@@ -1,6 +1,9 @@
 package app.assister.week.ui.mobile
 
 import app.assister.week.ui.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,6 +17,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextOverflow
 import app.assister.core.ui.components.AssisterStateMessage
@@ -80,20 +85,21 @@ internal fun MyWeekScreen(state: MyWeekUiState, onIntent: (MyWeekIntent) -> Unit
             }
             state.groups.forEach { group ->
                 item(key = "group:${group.projectId}") {
-                    Row(modifier = Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Desktop.quickAddButton).padding(horizontal = AssisterSpacing.xl),
+                    Row(modifier = Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget).semantics { stateDescription = if (group.projectExpanded) "Развернут" else "Свернут" }.clickable(role = Role.Button) { onIntent(MyWeekIntent.ToggleProject(group.projectId)) }.padding(horizontal = AssisterSpacing.xl),
                         horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(AssisterSizes.Desktop.projectDot).background(projectColor(group.color), CircleShape))
                         Text(group.name.uppercase(), Modifier.weight(1f), style = AssisterTheme.typography.columnTitle, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(group.progress, style = AssisterTheme.typography.meta, color = colors.textSecondary)
+                        Text(if (group.projectExpanded) "⌃" else "⌄", style = AssisterTheme.typography.body, color = colors.textSecondary)
                     }
                 }
-                items(group.cards, key = { "card:${it.id}" }) { card -> MyWeekCard(card, onIntent) }
+                items(group.cards, key = { "card:${it.id}" }) { card -> Box(Modifier.animateItem()) { AnimatedVisibility(visible = group.projectExpanded, enter = expandVertically(), exit = shrinkVertically()) { MyWeekCard(card, onIntent) } } }
                 if (group.hiddenDone > 0) item(key = "done:${group.projectId}") {
-                    Text(text = if (group.expanded) "Свернуть выполненные" else "+ ${group.hiddenDone} выполнено",
+                    AnimatedVisibility(visible = group.projectExpanded, enter = expandVertically(), exit = shrinkVertically()) { Text(text = if (group.expanded) "Свернуть выполненные" else "+ ${group.hiddenDone} выполнено",
                         modifier = Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget)
                             .clickable(role = Role.Button) { onIntent(MyWeekIntent.ToggleDone(group.projectId)) }
                             .padding(horizontal = AssisterSpacing.xl).wrapContentHeight(Alignment.CenterVertically),
-                        style = AssisterTheme.typography.caption, color = colors.textSecondary)
+                        style = AssisterTheme.typography.caption, color = colors.textSecondary) }
                 }
             }
         }

@@ -85,6 +85,7 @@ class MyWeekUiStateMapper(private val clock: Clock, private val timeZone: Accoun
             cards = visible.map { card -> cardItem(card, state, instant) }.toImmutableList(),
             hiddenDone = if (state.hideCompleted) group.doneCount else 0,
             expanded = expanded,
+            projectExpanded = group.projectId !in state.collapsedProjects,
         )
     }
 

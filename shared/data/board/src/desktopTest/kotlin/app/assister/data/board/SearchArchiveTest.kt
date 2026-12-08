@@ -89,6 +89,14 @@ class SearchArchiveTest {
             assertEquals(SearchTarget.Board(home, card("Авторизация в роутере").cardId), card("Авторизация в роутере").target)
             assertEquals(SearchTarget.ArchivedProjects(old), all.hits.single { it.title == "Старая авторизация" }.target)
 
+            // Независимые фильтры: только архив и выключенные обе области.
+            val onlyArchive = search(SearchQuery("авторизация", includeArchive = true, includeActive = false))
+            assertEquals(4, onlyArchive.hits.size)
+            assertTrue(onlyArchive.hits.all { it.isArchived })
+            assertTrue(search(SearchQuery("авторизация", includeActive = false)).hits.isEmpty())
+            val scopedArchive = search(SearchQuery("авторизация", includeArchive = true, projectId = auth, includeActive = false))
+            assertEquals(listOf("Авторизация через Google"), scopedArchive.hits.map { it.title })
+
             // Область проекта: его карточки, включая архив недель, без других проектов и «Входящих».
             val scoped = search(SearchQuery("авторизация", includeArchive = true, projectId = auth))
             assertEquals(listOf("Авторизация", "Авторизация по почте", "Авторизация через Google"), scoped.hits.map { it.title })

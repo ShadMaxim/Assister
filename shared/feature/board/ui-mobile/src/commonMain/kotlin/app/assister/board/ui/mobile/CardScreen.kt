@@ -201,16 +201,9 @@ internal fun CardScreen(
                         color = colors.textPrimary
                     )
                 } else {
-                    AssisterTextField(
-                        deadlineDraft,
-                        { deadlineDraft = it; deadlineInvalid = false; deadlinePending = false },
-                        "ДД.ММ.ГГГГ",
-                        ::saveDeadline,
-                        Modifier.fillMaxWidth()
-                    )
                     DeadlinePickerButton(deadlineDraft, { deadlineDraft = it; deadlineInvalid = false; deadlinePending = false }, enabled = !card.deadlineSaving)
                     if (deadlineInvalid) Text(
-                        "Введите дату и, при необходимости, время: ДД.ММ.ГГГГ ЧЧ:ММ.",
+                        "Выберите дату в календаре.",
                         style = typography.caption,
                         color = colors.danger
                     )
@@ -268,25 +261,13 @@ internal fun CardScreen(
                 {})
             ChecklistSection(card, onIntent, {})
             CardLinksSection(card, onIntent, {})
-            CardTimelineSection(card)
-        }
-        undoNotice?.let { notice ->
-            AssisterUndoNotice(
-                notice.message,
-                { onIntent(BoardIntent.Undo(notice.id)) },
-                Modifier.fillMaxWidth().padding(horizontal = AssisterSpacing.m),
-                notice.destination,
-                notice.busy,
-                notice.error
-            )
-        }
+            CardTimelineSection(card) {
         Column(Modifier.fillMaxWidth().background(colors.bgBase).padding(AssisterSpacing.m)) {
             if (card.commentError && commentVersion != null) Text(
                 "Не удалось отправить комментарий. Попробуйте ещё раз.",
                 style = typography.caption,
                 color = colors.danger
             )
-            Text("Комментарии сохраняются в журнале карточки", style = typography.caption, color = colors.textMuted)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)
@@ -334,6 +315,19 @@ internal fun CardScreen(
                 }
             }
         }
+            }
+        }
+        undoNotice?.let { notice ->
+            AssisterUndoNotice(
+                notice.message,
+                { onIntent(BoardIntent.Undo(notice.id)) },
+                Modifier.fillMaxWidth().padding(horizontal = AssisterSpacing.m),
+                notice.destination,
+                notice.busy,
+                notice.error
+            )
+        }
+
     }
     if (confirmDelete) Dialog(
         onDismissRequest = { if (!card.deleting) confirmDelete = false },

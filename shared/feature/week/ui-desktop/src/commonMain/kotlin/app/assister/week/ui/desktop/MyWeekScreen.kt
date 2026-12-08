@@ -47,7 +47,7 @@ fun MyWeekScreen(state: MyWeekUiState, onIntent: (MyWeekIntent) -> Unit, modifie
                 if (state.groups.isEmpty()) {
                     Text("На этой неделе пока нет карточек", style = AssisterTheme.typography.body, color = AssisterTheme.colors.textMuted)
                 }
-                state.groups.forEach { group -> MyWeekGroup(group, state.selectedCardId, onIntent) }
+                state.groups.forEach { group -> androidx.compose.runtime.key(group.projectId) { MyWeekGroup(group, state.selectedCardId, onIntent) } }
             }
             MyWeekSummary(state.summary)
         }

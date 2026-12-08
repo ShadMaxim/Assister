@@ -141,14 +141,14 @@ internal fun SearchScreen(state: SearchUiState, onIntent: (SearchIntent) -> Unit
                     queryFocused = it.isFocused
                     if (it.isFocused) previousCommand = null
                 }
-                    .semantics { contentDescription = "Поиск проектов и карточек" },
+                    .semantics { contentDescription = if (state.projectScoped) "Поиск в проекте" else "Поиск проектов и карточек" },
                 singleLine = true,
                 readOnly = state.saving || editing,
                 textStyle = typography.searchInput.copy(color = colors.textPrimary),
                 cursorBrush = SolidColor(colors.accent),
                 decorationBox = { field ->
                     Box(contentAlignment = Alignment.CenterStart) {
-                        if (state.query.isEmpty()) Text("Поиск проектов и карточек", style = typography.searchInput, color = colors.textMuted)
+                        if (state.query.isEmpty()) Text(if (state.projectScoped) "Поиск в проекте" else "Поиск проектов и карточек", style = typography.searchInput, color = colors.textMuted)
                         field()
                     }
                 },

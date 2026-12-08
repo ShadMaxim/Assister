@@ -84,7 +84,7 @@ class BoardKeyboardUiTest {
             key(Key.X); assertEquals(count, intents.size)
             key(Key.Escape); key(Key.D)
             assertEquals(BoardIntent.OpenCard("a"), intents.last())
-            assertTrue(all().any { it.config.getOrNull(SemanticsActions.SetText) != null && it.config.getOrNull(SemanticsProperties.Focused) == true })
+            assertTrue(all().any { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Дедлайн") == true && it.config.getOrNull(SemanticsProperties.Focused) == true })
             val before = intents.size; key(Key.X); assertEquals(before, intents.size)
             key(Key.Escape); assertEquals(before, intents.size)
             key(Key.Escape); assertEquals(BoardIntent.CloseCard, intents.last())

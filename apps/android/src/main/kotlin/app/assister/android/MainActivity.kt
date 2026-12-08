@@ -6,6 +6,9 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.SoundPool
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -113,12 +116,22 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val systemHaptic = LocalHapticFeedback.current
-            val completionHaptic = remember(systemHaptic) {
+            val completionSound = remember {
+                SoundPool.Builder().setMaxStreams(1).setAudioAttributes(
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+                ).build().let { pool -> pool to pool.load(this@MainActivity, R.raw.task_completed, 1) }
+            }
+            DisposableEffect(completionSound) { onDispose { completionSound.first.release() } }
+            val completionHaptic = remember(systemHaptic, completionSound) {
                 object : HapticFeedback {
                     override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
                         if (hapticFeedbackType != HapticFeedbackType.Confirm) {
                             systemHaptic.performHapticFeedback(hapticFeedbackType)
                             return
+                        }
+                        if (getSystemService(AudioManager::class.java).ringerMode == AudioManager.RINGER_MODE_NORMAL) {
+                            completionSound.first.play(completionSound.second, 0.65f, 0.65f, 1, 0, 1f)
                         }
                         if (Settings.System.getInt(contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) == 0) return
                         @Suppress("DEPRECATION")
@@ -126,8 +139,8 @@ class MainActivity : ComponentActivity() {
                             getSystemService(VibratorManager::class.java).defaultVibrator
                         } else getSystemService(VIBRATOR_SERVICE) as Vibrator
                         if (vibrator.hasVibrator()) {
-                            val amplitude = if (vibrator.hasAmplitudeControl()) 80 else VibrationEffect.DEFAULT_AMPLITUDE
-                            vibrator.vibrate(VibrationEffect.createOneShot(18, amplitude))
+                            val amplitude = if (vibrator.hasAmplitudeControl()) 150 else VibrationEffect.DEFAULT_AMPLITUDE
+                            vibrator.vibrate(VibrationEffect.createOneShot(35, amplitude))
                         }
                     }
                 }

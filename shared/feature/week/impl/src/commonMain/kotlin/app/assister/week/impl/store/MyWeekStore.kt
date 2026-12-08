@@ -38,6 +38,7 @@ interface MyWeekStore : Store<Intent, State, Label> {
         data class MoveSelection(val offset: Int) : Intent
         data class OpenCard(val cardId: CardId?) : Intent
         data class ToggleDone(val projectId: ProjectId) : Intent
+        data class ToggleProject(val projectId: ProjectId) : Intent
         data class SetHideCompleted(val value: Boolean) : Intent
         data class SplitReviewCard(val cardId: CardId, val title: String) : Intent
         data class DeferReviewCard(val cardId: CardId) : Intent
@@ -55,6 +56,7 @@ interface MyWeekStore : Store<Intent, State, Label> {
         val filterBusy: Boolean = false,
         /** Группы, где скрытые выполненные раскрыты строкой «+ N выполнено». */
         val expanded: Set<ProjectId> = emptySet(),
+        val collapsedProjects: Set<ProjectId> = emptySet(),
         val selectedCardId: CardId? = null,
         val savingStatuses: Set<CardId> = emptySet(),
         val statusFailures: Set<CardId> = emptySet(),
@@ -66,7 +68,7 @@ interface MyWeekStore : Store<Intent, State, Label> {
     ) {
         /** Видимые строки по порядку: выбор ↑/↓ идёт по ним через границы групп. */
         val visibleCards: List<MyWeekCard>
-            get() = groups.flatMap { group -> group.cards.filter { !hideCompleted || !it.isDone || group.projectId in expanded } }
+            get() = groups.filterNot { it.projectId in collapsedProjects }.flatMap { group -> group.cards.filter { !hideCompleted || !it.isDone || group.projectId in expanded } }
 
         companion object { val Initial = State() }
     }
@@ -114,6 +116,7 @@ class MyWeekStoreFactory(
         data class FilterBusy(val busy: Boolean) : Message
         data class Selected(val cardId: CardId?) : Message
         data class Toggled(val projectId: ProjectId) : Message
+        data class ProjectToggled(val projectId: ProjectId) : Message
         data class StatusSaving(val cardId: CardId) : Message
         data class StatusDone(val cardId: CardId, val failed: Boolean) : Message
         data class ReviewStarted(val cardId: CardId) : Message
@@ -172,6 +175,7 @@ class MyWeekStoreFactory(
                     publish(Label.OpenCard(card.projectId, card.id))
                 }
                 is Intent.ToggleDone -> dispatch(Message.Toggled(intent.projectId))
+                is Intent.ToggleProject -> dispatch(Message.ProjectToggled(intent.projectId))
                 is Intent.SetHideCompleted -> if (!state().filterBusy) {
                     dispatch(Message.FilterBusy(true))
                     scope.launch {
@@ -244,6 +248,7 @@ class MyWeekStoreFactory(
             is Message.Filter -> copy(hideCompleted = msg.value, expanded = if (hideCompleted != msg.value) emptySet() else expanded).keepSelection()
             is Message.FilterBusy -> copy(filterBusy = msg.busy)
             is Message.Selected -> copy(selectedCardId = msg.cardId)
+            is Message.ProjectToggled -> copy(collapsedProjects = if (msg.projectId in collapsedProjects) collapsedProjects - msg.projectId else collapsedProjects + msg.projectId).keepSelection()
             is Message.Toggled -> copy(expanded = if (msg.projectId in expanded) expanded - msg.projectId else expanded + msg.projectId).keepSelection()
             is Message.StatusSaving -> copy(savingStatuses = savingStatuses + msg.cardId, statusFailures = statusFailures - msg.cardId)
             is Message.StatusDone -> copy(savingStatuses = savingStatuses - msg.cardId,

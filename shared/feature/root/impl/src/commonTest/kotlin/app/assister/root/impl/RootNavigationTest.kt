@@ -41,12 +41,41 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class RootNavigationTest {
+    @Test fun boardSearchUsesProjectAndGeneralSearchRemainsGlobal() {
+        val h = Harness(RootLayout.Mobile)
+        h.root.showProject("p2")
+        h.boardNavigation.showSearch()
+        assertEquals("p2", h.searchProject)
+        assertEquals("Дом", h.searchProjectName)
+        h.root.dismissSearch()
+        h.root.showSearch()
+        assertNull(h.searchProject)
+    }
+
+    @Test fun quickAddUsesOnlyTheVisibleProjectContext() {
+        val h = Harness(RootLayout.Mobile)
+        h.root.showProject("p2")
+        h.root.showQuickAdd()
+        assertEquals("p2", h.quickAddProject)
+        h.root.dismissQuickAdd()
+        h.root.showInbox()
+        h.root.showQuickAdd()
+        assertNull(h.quickAddProject)
+        h.root.dismissQuickAdd()
+        h.root.showMyWeek()
+        h.root.showQuickAdd()
+        assertNull(h.quickAddProject)
+    }
+
     /** Корень с записывающими фейками детей. Доска выбрана на проекте `p1` «Проект». */
     private class Harness(layout: RootLayout, stateKeeper: StateKeeperDispatcher = StateKeeperDispatcher()) {
         val boardIntents = mutableListOf<BoardIntent>()
         val inboxIntents = mutableListOf<InboxIntent>()
         val quickAddIntents = mutableListOf<QuickAddIntent>()
         var quickAddProject: String? = "не открывали"
+        var searchProject: String? = "не открывали"
+        var searchProjectName: String? = null
+        lateinit var boardNavigation: app.assister.board.api.BoardNavigation
         var voiceProject: String? = "не открывали"
         var voiceText: ((String) -> Unit)? = null
         var searchOpen: ((SearchDestination) -> Unit)? = null
@@ -101,7 +130,7 @@ class RootNavigationTest {
 
         val root = DefaultRootComponent(
             settingsFactory = SettingsComponent.Factory { settings },
-            boardFactory = BoardComponent.Factory { _, _ -> board },
+            boardFactory = BoardComponent.Factory { _, navigation -> boardNavigation = navigation; board },
             archiveFactory = ArchiveComponent.Factory { _, _ -> archive },
             weekArchiveFactory = WeekArchiveComponent.Factory { _, project, name, week, card, _ ->
                 weekArchiveArguments = listOf(project, name, week, card)
@@ -109,7 +138,7 @@ class RootNavigationTest {
             },
             myWeekFactory = MyWeekComponent.Factory { _, onOpenCard -> myWeekOpenCard = onOpenCard; myWeek },
             inboxFactory = InboxComponent.Factory { _, _ -> inbox },
-            searchFactory = SearchComponent.Factory { _, onOpen, _, _ -> searchOpen = onOpen; search },
+            searchFactory = SearchComponent.Factory { _, projectId, projectName, onOpen, _, _ -> searchProject = projectId; searchProjectName = projectName; searchOpen = onOpen; search },
             quickAddFactory = QuickAddComponent.Factory { _, projectId, _ -> quickAddProject = projectId; quickAdd },
             voiceFactory = VoiceComponent.Factory { _, projectId, _, _, _, onText -> voiceProject = projectId; voiceText = onText; voice },
             componentContext = DefaultComponentContext(LifecycleRegistry(), stateKeeper),

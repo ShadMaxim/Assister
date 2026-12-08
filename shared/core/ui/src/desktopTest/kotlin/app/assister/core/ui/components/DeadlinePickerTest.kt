@@ -13,6 +13,7 @@ import app.assister.core.ui.theme.AssisterTheme
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.jetbrains.skia.EncodedImageFormat
 
@@ -39,7 +40,9 @@ class DeadlinePickerTest {
         }
         try {
             scene.render()
-            click("Выбрать дату и время")
+            val field = all().first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Дедлайн") == true && it.config.getOrNull(SemanticsActions.OnClick) != null }
+            assertNull(field.config.getOrNull(SemanticsActions.SetText))
+            click("07.12.2026 14:30")
             assertTrue(all().any { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Время: 14:30" } == true })
             val dir = File(requireNotNull(System.getProperty("assister.renderDir"))).apply { mkdirs() }
             File(dir, "deadline-date-picker-$name.png").writeBytes(requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG)).bytes)
@@ -48,7 +51,7 @@ class DeadlinePickerTest {
             click("Готово")
             click("Выбрать")
             assertEquals("07.12.2026 14:30", selected)
-            click("Выбрать дату и время")
+            click("07.12.2026 14:30")
             click("Без времени")
             click("Выбрать")
             assertEquals("07.12.2026", selected)

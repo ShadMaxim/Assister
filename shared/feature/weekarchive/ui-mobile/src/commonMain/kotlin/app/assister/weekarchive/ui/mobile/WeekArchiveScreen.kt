@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -24,6 +25,7 @@ import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.weekarchive.api.WeekArchiveState
+import app.assister.weekarchive.ui.ArchiveWeekPicker
 import androidx.compose.ui.tooling.preview.Preview
 import app.assister.core.ui.preview.AssisterMobilePreview
 import app.assister.weekarchive.ui.preview.previewWeekArchive
@@ -42,11 +44,16 @@ internal fun WeekArchiveScreen(state: WeekArchiveState, onSelectWeek: (String) -
             }
             Text("⌕", Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Поиск в архиве" }, style = type.screenTitle, color = colors.textPrimary)
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.s), horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
-            state.weeks.forEach { week ->
-                val selected = week.start == state.selectedWeek
-                Column(Modifier.height(AssisterSizes.Android.touchTarget).background(if (selected) colors.accent else colors.bgBase, RoundedCornerShape(AssisterRadius.item)).border(AssisterSizes.Stroke.hairline, if (selected) colors.accent else colors.borderDefault, RoundedCornerShape(AssisterRadius.item)).clickable(role = Role.Tab) { onSelectWeek(week.start) }.padding(horizontal = AssisterSpacing.m, vertical = AssisterSpacing.xs), verticalArrangement = Arrangement.Center) {
-                    Text(week.dates, style = type.bodyStrong, color = if (selected) colors.onAccent else colors.textPrimary, maxLines = 1)
+        if (state.isInbox) {
+            ArchiveWeekPicker(state.weeks, state.selectedWeek, onSelectWeek,
+                Modifier.fillMaxWidth().padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.s))
+        } else {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.s), horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
+                state.weeks.forEach { week ->
+                    val selected = week.start == state.selectedWeek
+                    Column(Modifier.height(AssisterSizes.Android.touchTarget).background(if (selected) colors.chipSelected else colors.bgBase, RoundedCornerShape(AssisterRadius.item)).border(AssisterSizes.Stroke.hairline, if (selected) colors.chipSelectedBorder else colors.borderDefault, RoundedCornerShape(AssisterRadius.item)).selectable(selected = selected, role = Role.Tab) { onSelectWeek(week.start) }.padding(horizontal = AssisterSpacing.m, vertical = AssisterSpacing.xs), verticalArrangement = Arrangement.Center) {
+                        Text(if (selected) "${week.dates}  ✓" else week.dates, style = type.bodyStrong, color = colors.textPrimary, maxLines = 1)
+                    }
                 }
             }
         }

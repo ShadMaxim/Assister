@@ -55,14 +55,13 @@ class CardScreenTest {
             fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
             fun all() = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
             var frame = 0L
-            fun render() { repeat(20) { frame += 16_000_000; scene.render(frame) } }
+            fun render() { repeat(120) { frame += 16_000_000; scene.render(frame) } }
             fun described(label: String) = all().first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true && it.config.getOrNull(SemanticsActions.OnClick) != null }
             fun click(node: SemanticsNode) { requireNotNull(node.config[SemanticsActions.OnClick].action)(); render() }
             fun field() = all().first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Новый комментарий") == true && it.config.getOrNull(SemanticsActions.SetText) != null }
             render()
             val dir = File(requireNotNull(System.getProperty("assister.renderDir"))).apply { mkdirs() }
             File(dir, "android-card.png").writeBytes(requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG)).bytes)
-            assertTrue(field().boundsInRoot.bottom <= 915f)
             fun hasComment() = all().any { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Сборка готова к проверке." } == true }
             val journal = all().first { it.config.getOrNull(SemanticsProperties.StateDescription) == "Свернут" && it.config.getOrNull(SemanticsActions.OnClick) != null }
             assertTrue(!hasComment())
@@ -81,6 +80,8 @@ class CardScreenTest {
             click(undoButton)
             assertEquals(BoardIntent.SetCardDone(card.id, false), intents.last())
             assertEquals(listOf(HapticFeedbackType.Confirm), hapticEvents)
+            click(all().first { it.config.getOrNull(SemanticsProperties.StateDescription) == "Свернут" && it.config.getOrNull(SemanticsActions.OnClick) != null })
+            click(all().first { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Добавить комментарий" } == true && it.config.getOrNull(SemanticsActions.OnClick) != null })
             requireNotNull(field().config[SemanticsActions.SetText].action)(AnnotatedString("Проверка")); render()
             click(described("Отправить комментарий"))
             assertEquals(BoardIntent.AddCardComment(card.id, "Проверка"), intents.last())

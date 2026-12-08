@@ -45,14 +45,8 @@ internal fun InboxTriageDeadline(
             Text("D — задать", Modifier.clearAndSetSemantics {}, style = typography.meta, color = colors.textMuted)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(InboxTriageDeadlineDimens.spacingS), verticalAlignment = Alignment.CenterVertically) {
-            AssisterTextField(
-                value = triage.deadline,
-                onValueChange = { onIntent(InboxIntent.EditDeadline(it)) },
-                placeholder = "ДД.ММ.ГГГГ",
-                onSubmit = onDone,
-                modifier = inputModifier.weight(1f).semantics { contentDescription = "Дедлайн" },
-                readOnly = triage.saving,
-            )
+            DeadlinePickerButton(triage.deadline, { onIntent(InboxIntent.EditDeadline(it)) }, enabled = !triage.saving,
+                modifier = inputModifier.weight(1f))
             if (triage.deadline.isNotEmpty()) {
                 Text(
                     "Снять",
@@ -63,9 +57,8 @@ internal fun InboxTriageDeadline(
                 )
             }
         }
-        DeadlinePickerButton(triage.deadline, { onIntent(InboxIntent.EditDeadline(it)) }, enabled = !triage.saving)
         if (triage.deadlineInvalid) {
-            Text("Укажите дату и, при необходимости, время: ДД.ММ.ГГГГ ЧЧ:ММ", style = typography.caption, color = colors.danger)
+            Text("Выберите дату в календаре.", style = typography.caption, color = colors.danger)
         }
     }
 }

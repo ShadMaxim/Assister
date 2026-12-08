@@ -50,8 +50,11 @@ class InboxScreenTest {
             assertEquals(InboxIntent.EditDraft("Новая задача"), intents.last())
             clickText("Дом"); assertEquals(InboxIntent.ChooseProject("home"), intents.last())
             clickText("Следующая неделя"); assertEquals(InboxIntent.ChooseColumn("next"), intents.last())
-            requireNotNull(field("Дедлайн").config[SemanticsActions.SetText].action)(AnnotatedString("10.12.2026")); render()
-            assertEquals(InboxIntent.EditDeadline("10.12.2026"), intents.last())
+            val deadline = all().first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Дедлайн") == true && it.config.getOrNull(SemanticsActions.OnClick) != null }
+            assertTrue(deadline.config.getOrNull(SemanticsActions.SetText) == null)
+            requireNotNull(deadline.config[SemanticsActions.OnClick].action)(); render()
+            assertTrue(all().any { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Дата дедлайна" } == true })
+            clickText("Отмена")
             clickText("Оставить"); assertEquals(InboxIntent.KeepInInbox, intents.last())
             clickText("Переместить"); assertEquals(InboxIntent.MoveToProject, intents.last())
             val checkbox = all().first { it.config.getOrNull(SemanticsProperties.ToggleableState) != null }
@@ -100,7 +103,7 @@ class InboxScreenTest {
             scene.render()
             val all = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
             val texts = all.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { text -> text.text } }
-            assertTrue(texts.contains("Укажите дату и, при необходимости, время: ДД.ММ.ГГГГ ЧЧ:ММ"))
+            assertTrue(texts.contains("Выберите дату в календаре."))
             assertTrue(texts.contains("Не удалось загрузить проект или колонки"))
             val retryText = all.first { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text.contains("Повторить") } == true }
             val retry = all.first { it.config.getOrNull(SemanticsActions.OnClick) != null && it.boundsInRoot.contains(retryText.boundsInRoot.center) }

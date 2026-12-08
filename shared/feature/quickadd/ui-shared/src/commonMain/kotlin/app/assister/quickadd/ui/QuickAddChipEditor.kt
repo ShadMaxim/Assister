@@ -35,15 +35,8 @@ fun QuickAddChipEditor(chip: QuickAddChip, onIntent: (QuickAddIntent) -> Unit, o
     val colors = AssisterTheme.colors
     Column(modifier, verticalArrangement = Arrangement.spacedBy(QuickAddChipsDimens.spacingXs)) {
         if (chip.kind == QuickAddChipKind.Deadline) {
-            val focus = remember { FocusRequester() }
-            AssisterTextField(
-                chip.draft.orEmpty(), { onIntent(QuickAddIntent.EditDeadline(it)) }, "пятница, 5 декабря, 04.12",
-                { onIntent(QuickAddIntent.ToggleChip(QuickAddChipKind.Deadline)) },
-                Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { onDeadlineFocus(it.isFocused) }
-                    .semantics { contentDescription = "Дедлайн" },
-            )
-            DeadlinePickerButton(chip.draft.orEmpty(), { onIntent(QuickAddIntent.EditDeadline(it)) })
-            LaunchedEffect(Unit) { focus.requestFocus() }
+            DeadlinePickerButton(chip.draft.orEmpty(), { onIntent(QuickAddIntent.EditDeadline(it)) },
+                modifier = Modifier.onFocusChanged { onDeadlineFocus(it.isFocused) })
         } else {
             chip.options.forEach { option ->
                 Text(

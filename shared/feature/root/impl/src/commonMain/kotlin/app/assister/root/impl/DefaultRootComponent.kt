@@ -72,7 +72,7 @@ class DefaultRootComponent(
         serializer = null,
         key = "search",
         handleBackButton = true,
-        childFactory = { _, context -> searchFactory(context, ::openSearchResult, ::dismissSearch, ::editSearchCommand) },
+        childFactory = { config, context -> searchFactory(context, config.projectId, config.projectName, ::openSearchResult, ::dismissSearch, ::editSearchCommand) },
     )
 
     override val quickAdd: Value<ChildSlot<*, QuickAddComponent>> = childSlot(
@@ -101,7 +101,12 @@ class DefaultRootComponent(
 
     private val boardNavigation = object : BoardNavigation {
         override fun showProjectList() = this@DefaultRootComponent.showProjectList()
-        override fun showSearch() = this@DefaultRootComponent.showSearch()
+        override fun showSearch() {
+            val current = stack.value.active.configuration
+            val projectId = (current as? Config.ProjectBoard)?.projectId ?: activeProject()?.id
+            val name = (board.uiState.value as? BoardUiState.Content)?.projects?.firstOrNull { it.id == projectId }?.name
+            searchNavigation.activate(SearchConfig(projectId, name))
+        }
         override fun showQuickAdd() = this@DefaultRootComponent.showQuickAdd()
         override fun showCommentVoice(initialText: String, onText: (String) -> Unit) =
             voiceNavigation.activate(VoiceConfig(null, VoiceInputTarget.Comment, initialText, onText))
@@ -140,7 +145,7 @@ class DefaultRootComponent(
     override fun showGlobalVoice() = voiceNavigation.activate(VoiceConfig(activeProjectId = null))
     override fun dismissVoice() = voiceNavigation.dismiss()
 
-    override fun showSearch() = searchNavigation.activate(SearchConfig)
+    override fun showSearch() = searchNavigation.activate(SearchConfig(null, null))
     override fun dismissSearch() = searchNavigation.dismiss()
 
     override fun editSearchCommand(text: String) {
@@ -148,7 +153,15 @@ class DefaultRootComponent(
         openQuickAdd(activeProject()?.id, text)
     }
 
-    override fun showQuickAdd() = openQuickAdd(activeProject()?.id, text = "")
+    override fun showQuickAdd() {
+        val current = stack.value.active.configuration
+        val projectId = when {
+            current is Config.ProjectBoard -> current.projectId
+            layout == RootLayout.Desktop && current == Config.Board -> activeProject()?.id
+            else -> null
+        }
+        openQuickAdd(projectId, text = "")
+    }
     override fun showGlobalQuickAdd() = openQuickAdd(projectId = null, text = "")
     override fun dismissQuickAdd() = quickAddNavigation.dismiss()
 
@@ -259,7 +272,7 @@ class DefaultRootComponent(
             )
         }
 
-    private data object SearchConfig
+    private data class SearchConfig(val projectId: String?, val projectName: String?)
 
     private data class QuickAddConfig(val activeProjectId: String?)
 

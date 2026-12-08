@@ -78,10 +78,10 @@ internal fun BoardColumn(column: ColumnItem, columns: List<ColumnItem>, hideComp
             items(cards, key = { it.id }) { card ->
                 DisposableEffect(card.id) { onDispose { bounds.remove(card.id) } }
                 val group = if (card.isDone) done else open
-                BoardCard(card, column, columns, group, movingIds.contains(card.id), failedIds.contains(card.id), draggedId == card.id,
+                Box(Modifier.animateItem()) { BoardCard(card, column, columns, group, movingIds.contains(card.id), failedIds.contains(card.id), draggedId == card.id,
                     onIntent, onBounds = { bounds[card.id] = it },
                     onStart = { draggedId = card.id; point = it }, onUpdate = { point = it },
-                    onEnd = { finishDrag() }, onCancel = { draggedId = null })
+                    onEnd = { finishDrag() }, onCancel = { draggedId = null }) }
             }
         }
         cardItems(open)

@@ -8,6 +8,7 @@ import app.assister.core.decompose.consumeLabels
 import app.assister.core.decompose.mapStateIn
 import app.assister.core.time.formatCardDeadline
 import app.assister.core.time.formatWeekDates
+import app.assister.domain.api.model.ProjectId
 import app.assister.domain.api.model.SearchHit
 import app.assister.domain.api.model.SearchTarget
 import app.assister.domain.api.model.UndoKind
@@ -33,6 +34,8 @@ import kotlinx.collections.immutable.toImmutableList
 interface DefaultSearchComponentFactory : SearchComponent.Factory {
     override fun invoke(
         componentContext: ComponentContext,
+        projectId: String?,
+        projectName: String?,
         onOpen: (SearchDestination) -> Unit,
         onDismiss: () -> Unit,
         onEditCommand: (String) -> Unit,
@@ -44,14 +47,16 @@ class DefaultSearchComponent(
     factory: SearchStoreFactory,
     dispatchers: AppDispatchers,
     @Assisted componentContext: ComponentContext,
+    @Assisted projectId: String?,
+    @Assisted private val projectName: String?,
     @Assisted onOpen: (SearchDestination) -> Unit,
     @Assisted private val onDismiss: () -> Unit,
     @Assisted private val onEditCommand: (String) -> Unit,
 ) : SearchComponent, ComponentContext by componentContext {
-    private val store = instanceKeeper.getStore(factory::create)
+    private val store = instanceKeeper.getStore { factory.create(projectId?.let(::ProjectId)) }
     private val scope = componentScope(dispatchers)
 
-    override val uiState = store.mapStateIn(scope, SearchStore.State::toUiState)
+    override val uiState = store.mapStateIn(scope) { it.toUiState().copy(projectName = projectName) }
 
     init {
         store.consumeLabels(scope) { target -> onOpen(target.toDestination()) }
@@ -73,8 +78,10 @@ class DefaultSearchComponent(
 
 private fun SearchStore.State.toUiState() = SearchUiState(
     query = query.text,
+    projectScoped = query.projectId != null,
     textCommand = textCommand,
     includeArchive = query.includeArchive,
+    includeActive = query.includeActive,
     loading = loading,
     failed = failed,
     items = result.hits.map(SearchHit::toItem).toImmutableList(),
@@ -134,10 +141,10 @@ private fun SearchHit.toItem(): SearchItem = when (this) {
     )
 }
 
-private fun SearchHit.commands(): List<SearchCommandItem> = buildList {
+internal fun SearchHit.commands(): List<SearchCommandItem> = buildList {
     if (this@commands is SearchHit.CardHit && !isArchived) {
         add(SearchCommandItem(SearchCommand.ToggleDone, if (isDone) "Вернуть в работу" else "Отметить выполненной"))
-        if (canEditDeadline) {
+        if (!isDone && canEditDeadline) {
             nextColumn?.let { add(SearchCommandItem(SearchCommand.MoveNext, "Перенести в «${it.title}»")) }
             add(SearchCommandItem(SearchCommand.EditDeadline, "Задать дедлайн"))
         }
