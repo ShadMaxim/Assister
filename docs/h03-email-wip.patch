@@ -1,0 +1,786 @@
+--- a/apps/android/build.gradle.kts
++++ b/apps/android/build.gradle.kts
+@@ -46,6 +46,7 @@
+     implementation(projects.shared.domain.api)
+     implementation(projects.shared.domain.impl)
+     implementation(projects.shared.data.board)
++                implementation(projects.shared.data.auth)
+     implementation(projects.shared.feature.root.api)
+     implementation(projects.shared.feature.root.impl)
+     implementation(projects.shared.feature.board.api)
+@@ -56,6 +57,7 @@
+     implementation(projects.shared.feature.quickadd.impl)
+     implementation(projects.shared.feature.search.impl)
+     implementation(projects.shared.feature.settings.impl)
++                implementation(projects.shared.feature.login.impl)
+     implementation(projects.shared.feature.voice.impl)
+     implementation(projects.shared.feature.weekarchive.impl)
+     implementation(projects.shared.feature.root.uiMobile)
+--- a/apps/android/src/main/AndroidManifest.xml
++++ b/apps/android/src/main/AndroidManifest.xml
+@@ -1,4 +1,5 @@
+ <manifest xmlns:android="http://schemas.android.com/apk/res/android">
++    <uses-permission android:name="android.permission.INTERNET" />
+     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+     <uses-permission android:name="android.permission.VIBRATE" />
+     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+--- a/apps/desktop/build.gradle.kts
++++ b/apps/desktop/build.gradle.kts
+@@ -31,6 +31,7 @@
+                 implementation(projects.shared.domain.api)
+                 implementation(projects.shared.domain.impl)
+                 implementation(projects.shared.data.board)
++                implementation(projects.shared.data.auth)
+                 implementation(projects.shared.data.prototype)
+                 implementation(projects.shared.feature.root.api)
+                 implementation(projects.shared.feature.root.impl)
+@@ -42,6 +43,7 @@
+                 implementation(projects.shared.feature.quickadd.impl)
+                 implementation(projects.shared.feature.search.impl)
+                 implementation(projects.shared.feature.settings.impl)
++                implementation(projects.shared.feature.login.impl)
+                 implementation(projects.shared.feature.voice.impl)
+                 implementation(projects.shared.feature.weekarchive.impl)
+                 implementation(projects.shared.feature.root.uiDesktop)
+@@ -51,6 +53,7 @@
+                 implementation(projects.shared.feature.quickadd.uiDesktop)
+                 implementation(projects.shared.feature.search.uiDesktop)
+                 implementation(projects.shared.feature.settings.uiDesktop)
++                implementation(projects.shared.feature.login.uiDesktop)
+                 implementation(projects.shared.feature.voice.uiDesktop)
+                 implementation(projects.shared.feature.weekarchive.uiDesktop)
+                 implementation(projects.shared.feature.root.uiShared)
+--- a/design/tokens.json
++++ b/design/tokens.json
+@@ -553,6 +553,9 @@
+       "searchIcon": {
+         "$value": "18px"
+       },
++      "loginDialogWidth": {
++        "$value": "440px"
++      },
+       "projectDialogWidth": {
+         "$value": "520px"
+       },
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -4,6 +4,7 @@
+ material3 = "1.9.0"
+ coroutines = "1.11.0"
+ serialization = "1.11.0"
++ktor = "3.6.0"
+ decompose = "3.5.0"
+ essenty = "2.5.0"
+ mvikotlin = "4.4.0"
+@@ -26,6 +27,8 @@
+ konsist = "0.18.1"
+ 
+ [libraries]
++ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
++ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
+ compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose" }
+ compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose" }
+ compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
+--- a/settings.gradle.kts
++++ b/settings.gradle.kts
+@@ -101,3 +101,8 @@
+ include(":shared:feature:weekarchive:ui-shared")
+ include(":shared:feature:weekarchive:ui-desktop")
+ include(":shared:feature:weekarchive:ui-mobile")
++
++include(":shared:data:auth")
++include(":shared:feature:login:api")
++include(":shared:feature:login:impl")
++include(":shared:feature:login:ui-desktop")
+--- a/shared/core/ui/src/commonMain/kotlin/app/assister/core/ui/theme/AssisterDimens.kt
++++ b/shared/core/ui/src/commonMain/kotlin/app/assister/core/ui/theme/AssisterDimens.kt
+@@ -21,6 +21,7 @@
+ /** Размеры элементов по платформам. Источник значений — группа `size` в `design/tokens.json`. */
+ object AssisterSizes {
+     object Desktop {
++        val loginDialogWidth = 440.dp
+         val projectDialogWidth = 520.dp
+         val projectDialogHeight = 480.dp
+         val projectInputHeight = 38.dp
+--- a/shared/core/ui/src/desktopTest/kotlin/app/assister/core/ui/theme/TokensSyncTest.kt
++++ b/shared/core/ui/src/desktopTest/kotlin/app/assister/core/ui/theme/TokensSyncTest.kt
+@@ -135,6 +135,7 @@
+     fun sizesMatchTokens() = assertDimens(
+         "size",
+         mapOf(
++            "desktop.loginDialogWidth" to AssisterSizes.Desktop.loginDialogWidth,
+             "desktop.projectDialogWidth" to AssisterSizes.Desktop.projectDialogWidth,
+             "desktop.projectDialogHeight" to AssisterSizes.Desktop.projectDialogHeight,
+             "desktop.projectInputHeight" to AssisterSizes.Desktop.projectInputHeight,
+--- /dev/null
++++ b/shared/data/auth/build.gradle.kts
+@@ -0,0 +1,17 @@
++plugins {
++    alias(libs.plugins.assister.kmp.library)
++    alias(libs.plugins.assister.metro)
++}
++
++kotlin {
++    sourceSets {
++        commonMain.dependencies {
++            implementation(projects.shared.domain.api)
++            implementation(projects.shared.core.coroutines)
++            implementation(libs.kotlinx.serialization.json)
++            implementation(libs.ktor.client.core)
++        }
++        desktopMain.dependencies { implementation(libs.ktor.client.okhttp) }
++        androidMain.dependencies { implementation(libs.ktor.client.okhttp) }
++    }
++}
+--- /dev/null
++++ b/shared/data/auth/src/commonMain/kotlin/app/assister/data/auth/EmailCodeRemoteRepository.kt
+@@ -0,0 +1,52 @@
++package app.assister.data.auth
++
++import app.assister.core.coroutines.AppDispatchers
++import app.assister.domain.api.auth.EmailCodeRepository
++import app.assister.domain.api.auth.EmailCodeResult
++import dev.zacsweers.metro.AppScope
++import dev.zacsweers.metro.ContributesBinding
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.withContext
++import kotlinx.serialization.json.buildJsonObject
++import kotlinx.serialization.json.put
++import io.ktor.client.HttpClient
++import io.ktor.client.plugins.HttpTimeout
++import io.ktor.client.request.post
++import io.ktor.client.request.setBody
++import io.ktor.client.request.header
++import io.ktor.http.ContentType
++import io.ktor.http.contentType
++
++internal data class EmailResponse(val status: Int, val retryAfter: Long?)
++
++internal suspend fun postEmailCode(body: String): EmailResponse {
++    val client = HttpClient { install(HttpTimeout) { requestTimeoutMillis = 15_000; connectTimeoutMillis = 10_000 } }
++    try {
++        val response = client.post("https://kfypwcxtlcydqnyvdxvk.supabase.co/auth/v1/otp") {
++            contentType(ContentType.Application.Json)
++            header("apikey", "sb_publishable_QcKVbyAIOe7vXdwB1E5hEg_QCk8X9Lo")
++            setBody(body)
++        }
++        return EmailResponse(response.status.value, response.headers["Retry-After"]?.toLongOrNull())
++    } finally { client.close() }
++}
++
++@ContributesBinding(AppScope::class)
++class EmailCodeRemoteRepository(private val dispatchers: AppDispatchers) : EmailCodeRepository {
++    override suspend fun requestCode(email: String): EmailCodeResult = try {
++        val response = withContext(dispatchers.io) {
++            postEmailCode(buildJsonObject { put("email", email); put("create_user", true) }.toString())
++        }
++        response.toResult()
++    } catch (e: CancellationException) {
++        throw e
++    } catch (_: Exception) {
++        EmailCodeResult.NetworkUnavailable
++    }
++}
++
++internal fun EmailResponse.toResult(): EmailCodeResult = when (status) {
++    in 200..299 -> EmailCodeResult.Sent
++    429 -> EmailCodeResult.RateLimited(retryAfter)
++    else -> EmailCodeResult.DeliveryFailed
++}
+--- /dev/null
++++ b/shared/data/auth/src/commonTest/kotlin/app/assister/data/auth/EmailCodeResponseTest.kt
+@@ -0,0 +1,14 @@
++package app.assister.data.auth
++
++import app.assister.domain.api.auth.EmailCodeResult
++import kotlin.test.Test
++import kotlin.test.assertEquals
++
++class EmailCodeResponseTest {
++    @Test
++    fun mapsResponseAndServerCooldown() {
++        assertEquals(EmailCodeResult.Sent, EmailResponse(200, null).toResult())
++        assertEquals(EmailCodeResult.RateLimited(27), EmailResponse(429, 27).toResult())
++        assertEquals(EmailCodeResult.DeliveryFailed, EmailResponse(500, null).toResult())
++    }
++}
+--- /dev/null
++++ b/shared/domain/api/src/commonMain/kotlin/app/assister/domain/api/auth/EmailCodeRepository.kt
+@@ -0,0 +1,5 @@
++package app.assister.domain.api.auth
++
++interface EmailCodeRepository {
++    suspend fun requestCode(email: String): EmailCodeResult
++}
+--- /dev/null
++++ b/shared/domain/api/src/commonMain/kotlin/app/assister/domain/api/auth/EmailCodeResult.kt
+@@ -0,0 +1,9 @@
++package app.assister.domain.api.auth
++
++sealed interface EmailCodeResult {
++    data object Sent : EmailCodeResult
++    data object InvalidEmail : EmailCodeResult
++    data class RateLimited(val retryAfterSeconds: Long?) : EmailCodeResult
++    data object NetworkUnavailable : EmailCodeResult
++    data object DeliveryFailed : EmailCodeResult
++}
+--- /dev/null
++++ b/shared/domain/api/src/commonMain/kotlin/app/assister/domain/api/auth/RequestEmailCodeUseCase.kt
+@@ -0,0 +1,5 @@
++package app.assister.domain.api.auth
++
++fun interface RequestEmailCodeUseCase {
++    suspend operator fun invoke(email: String): EmailCodeResult
++}
+--- /dev/null
++++ b/shared/domain/impl/src/commonMain/kotlin/app/assister/domain/impl/auth/DefaultRequestEmailCodeUseCase.kt
+@@ -0,0 +1,18 @@
++package app.assister.domain.impl.auth
++
++import app.assister.domain.api.auth.EmailCodeRepository
++import app.assister.domain.api.auth.EmailCodeResult
++import app.assister.domain.api.auth.RequestEmailCodeUseCase
++import dev.zacsweers.metro.AppScope
++import dev.zacsweers.metro.ContributesBinding
++
++@ContributesBinding(AppScope::class)
++class DefaultRequestEmailCodeUseCase(private val repository: EmailCodeRepository) : RequestEmailCodeUseCase {
++    override suspend fun invoke(email: String): EmailCodeResult {
++        val trimmed = email.trim()
++        if (trimmed.length !in 3..254 || trimmed.any { it.isWhitespace() } ||
++            trimmed.count { it == '@' } != 1 || trimmed.startsWith('@') || trimmed.endsWith('@')
++        ) return EmailCodeResult.InvalidEmail
++        return repository.requestCode(trimmed)
++    }
++}
+--- /dev/null
++++ b/shared/domain/impl/src/commonTest/kotlin/app/assister/domain/impl/auth/RequestEmailCodeTest.kt
+@@ -0,0 +1,24 @@
++package app.assister.domain.impl.auth
++
++import app.assister.domain.api.auth.EmailCodeRepository
++import app.assister.domain.api.auth.EmailCodeResult
++import kotlinx.coroutines.test.runTest
++import kotlin.test.Test
++import kotlin.test.assertEquals
++
++class RequestEmailCodeTest {
++    @Test
++    fun validatesBeforeRequestAndTrimsAddress() = runTest {
++        val requests = mutableListOf<String>()
++        val useCase = DefaultRequestEmailCodeUseCase(object : EmailCodeRepository {
++            override suspend fun requestCode(email: String): EmailCodeResult {
++                requests.add(email)
++                return EmailCodeResult.Sent
++            }
++        })
++        assertEquals(EmailCodeResult.InvalidEmail, useCase("not-an-email"))
++        assertEquals(emptyList(), requests)
++        assertEquals(EmailCodeResult.Sent, useCase("  test@example.com  "))
++        assertEquals(listOf("test@example.com"), requests)
++    }
++}
+--- /dev/null
++++ b/shared/feature/login/api/build.gradle.kts
+@@ -0,0 +1 @@
++plugins { alias(libs.plugins.assister.feature.api) }
+--- /dev/null
++++ b/shared/feature/login/api/src/commonMain/kotlin/app/assister/login/api/LoginComponent.kt
+@@ -0,0 +1,29 @@
++package app.assister.login.api
++
++import app.assister.core.render.Renderer
++import com.arkivanov.decompose.ComponentContext
++import kotlinx.coroutines.flow.StateFlow
++
++interface LoginComponent {
++    val uiState: StateFlow<LoginUiState>
++    fun onIntent(intent: LoginIntent)
++    fun interface Factory {
++        fun create(context: ComponentContext, onClose: () -> Unit): LoginComponent
++    }
++}
++
++data class LoginUiState(
++    val email: String = "",
++    val sentEmail: String? = null,
++    val sending: Boolean = false,
++    val error: String? = null,
++    val retrySeconds: Int = 0,
++)
++
++sealed interface LoginIntent {
++    data class EditEmail(val value: String) : LoginIntent
++    data object Send : LoginIntent
++    data object Dismiss : LoginIntent
++}
++
++interface LoginUi : Renderer<LoginComponent>
+--- /dev/null
++++ b/shared/feature/login/impl/build.gradle.kts
+@@ -0,0 +1,2 @@
++plugins { alias(libs.plugins.assister.feature.impl) }
++kotlin { sourceSets { commonMain.dependencies { implementation(projects.shared.feature.login.api) }; desktopTest.dependencies { implementation(libs.coroutines.test) } } }
+--- /dev/null
++++ b/shared/feature/login/impl/src/commonMain/kotlin/app/assister/login/impl/DefaultLoginComponent.kt
+@@ -0,0 +1,36 @@
++package app.assister.login.impl
++
++import app.assister.core.coroutines.AppDispatchers
++import app.assister.core.decompose.componentScope
++import app.assister.core.decompose.consumeLabels
++import app.assister.core.decompose.mapStateIn
++import app.assister.login.api.LoginComponent
++import app.assister.login.api.LoginIntent
++import app.assister.login.api.LoginUiState
++import com.arkivanov.decompose.ComponentContext
++import com.arkivanov.mvikotlin.core.instancekeeper.getStore
++import dev.zacsweers.metro.AppScope
++import dev.zacsweers.metro.Assisted
++import dev.zacsweers.metro.AssistedFactory
++import dev.zacsweers.metro.AssistedInject
++import dev.zacsweers.metro.ContributesBinding
++
++@ContributesBinding(AppScope::class)
++@AssistedFactory
++interface DefaultLoginComponentFactory : LoginComponent.Factory {
++    override fun create(context: ComponentContext, onClose: () -> Unit): DefaultLoginComponent
++}
++
++@AssistedInject
++class DefaultLoginComponent internal constructor(
++    factory: LoginStoreFactory,
++    dispatchers: AppDispatchers,
++    @Assisted context: ComponentContext,
++    @Assisted onClose: () -> Unit,
++) : LoginComponent, ComponentContext by context {
++    private val store = instanceKeeper.getStore { factory.create() }
++    private val scope = componentScope(dispatchers)
++    override val uiState = store.mapStateIn(scope) { state -> LoginUiState(state.email, state.sentEmail, state.sending, state.error, state.retrySeconds) }
++    init { store.consumeLabels(scope) { onClose() } }
++    override fun onIntent(intent: LoginIntent) = store.accept(intent)
++}
+--- /dev/null
++++ b/shared/feature/login/impl/src/commonMain/kotlin/app/assister/login/impl/LoginStore.kt
+@@ -0,0 +1,81 @@
++package app.assister.login.impl
++
++import app.assister.core.coroutines.AppDispatchers
++import app.assister.domain.api.auth.EmailCodeResult
++import app.assister.domain.api.auth.RequestEmailCodeUseCase
++import app.assister.login.api.LoginIntent
++import com.arkivanov.mvikotlin.core.store.Store
++import com.arkivanov.mvikotlin.core.store.StoreFactory
++import com.arkivanov.mvikotlin.core.store.Reducer
++import com.arkivanov.mvikotlin.extensions.coroutines.CoroutineExecutor
++import dev.zacsweers.metro.Inject
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.launch
++
++internal interface LoginStore : Store<LoginIntent, LoginStore.State, Unit> {
++    data class State(
++        val email: String = "",
++        val sentEmail: String? = null,
++        val sending: Boolean = false,
++        val error: String? = null,
++        val retrySeconds: Int = 0,
++    )
++}
++
++@Inject
++internal class LoginStoreFactory(
++    private val factory: StoreFactory,
++    private val dispatchers: AppDispatchers,
++    private val requestCode: RequestEmailCodeUseCase,
++) {
++    fun create(): LoginStore = object : LoginStore, Store<LoginIntent, LoginStore.State, Unit> by factory.create(
++        name = "LoginStore", initialState = LoginStore.State(), executorFactory = { Executor() }, reducer = ReducerImpl,
++    ) {}
++
++    private sealed interface Message {
++        data class Email(val value: String) : Message
++        data class Sending(val value: Boolean) : Message
++        data class Sent(val value: String) : Message
++        data class Error(val value: String?) : Message
++        data class Retry(val seconds: Int) : Message
++    }
++
++    private inner class Executor : CoroutineExecutor<LoginIntent, Nothing, LoginStore.State, Message, Unit>(dispatchers.main) {
++        override fun executeIntent(intent: LoginIntent) {
++            when (intent) {
++                is LoginIntent.EditEmail -> { dispatch(Message.Email(intent.value)); dispatch(Message.Error(null)) }
++                LoginIntent.Dismiss -> publish(Unit)
++                LoginIntent.Send -> send()
++            }
++        }
++        private fun send() {
++            if (state().sending || state().retrySeconds > 0) return
++            val email = state().email.trim()
++            dispatch(Message.Sending(true)); dispatch(Message.Error(null))
++            scope.launch {
++                try {
++                    when (val result = requestCode(email)) {
++                        EmailCodeResult.Sent -> { dispatch(Message.Sent(email)); countdown(60) }
++                        EmailCodeResult.InvalidEmail -> dispatch(Message.Error("Проверьте адрес электронной почты"))
++                        EmailCodeResult.NetworkUnavailable -> dispatch(Message.Error("Нет связи. Проверьте подключение и повторите"))
++                        EmailCodeResult.DeliveryFailed -> dispatch(Message.Error("Не удалось отправить письмо. Проверьте адрес и повторите"))
++                        is EmailCodeResult.RateLimited -> { dispatch(Message.Error("Слишком много запросов. Попробуйте позже")); countdown((result.retryAfterSeconds ?: 60).coerceIn(1, 3600).toInt()) }
++                    }
++                } finally { dispatch(Message.Sending(false)) }
++            }
++        }
++        private fun countdown(seconds: Int) {
++            dispatch(Message.Retry(seconds))
++            scope.launch { for (remaining in seconds - 1 downTo 0) { delay(1000); dispatch(Message.Retry(remaining)) } }
++        }
++    }
++    private object ReducerImpl : Reducer<LoginStore.State, Message> {
++        override fun LoginStore.State.reduce(msg: Message): LoginStore.State = when (msg) {
++            is Message.Email -> copy(email = msg.value)
++            is Message.Sending -> copy(sending = msg.value)
++            is Message.Sent -> copy(sentEmail = msg.value)
++            is Message.Error -> copy(error = msg.value)
++            is Message.Retry -> copy(retrySeconds = msg.seconds)
++        }
++    }
++}
+--- /dev/null
++++ b/shared/feature/login/impl/src/commonTest/kotlin/app/assister/login/impl/LoginStoreTest.kt
+@@ -0,0 +1,71 @@
++package app.assister.login.impl
++
++import app.assister.core.coroutines.AppDispatchers
++import app.assister.domain.api.auth.EmailCodeResult
++import app.assister.domain.api.auth.RequestEmailCodeUseCase
++import app.assister.login.api.LoginIntent
++import com.arkivanov.mvikotlin.core.utils.isAssertOnMainThreadEnabled
++import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
++import kotlinx.coroutines.CoroutineDispatcher
++import kotlinx.coroutines.ExperimentalCoroutinesApi
++import kotlinx.coroutines.test.StandardTestDispatcher
++import kotlinx.coroutines.test.runCurrent
++import kotlinx.coroutines.test.advanceTimeBy
++import kotlinx.coroutines.test.runTest
++import kotlin.test.Test
++import kotlin.test.assertEquals
++
++@OptIn(ExperimentalCoroutinesApi::class)
++class LoginStoreTest {
++    @Test fun sendBlocksDuplicateAndAllowsRetryAfterCountdown() = runTest {
++        val prior = isAssertOnMainThreadEnabled
++        isAssertOnMainThreadEnabled = false
++        val dispatcher = StandardTestDispatcher(testScheduler)
++        val dispatchers = object : AppDispatchers {
++            override val main: CoroutineDispatcher = dispatcher
++            override val mainImmediate: CoroutineDispatcher = dispatcher
++            override val io: CoroutineDispatcher = dispatcher
++            override val default: CoroutineDispatcher = dispatcher
++        }
++        var calls = 0
++        val store = LoginStoreFactory(DefaultStoreFactory(), dispatchers, RequestEmailCodeUseCase { calls++; EmailCodeResult.Sent }).create()
++        try {
++            store.accept(LoginIntent.EditEmail("first@example.com"))
++            store.accept(LoginIntent.Send)
++            store.accept(LoginIntent.Send)
++            runCurrent()
++            assertEquals(1, calls)
++            assertEquals("first@example.com", store.state.sentEmail)
++            assertEquals(60, store.state.retrySeconds)
++            store.accept(LoginIntent.EditEmail("second@example.com"))
++            store.accept(LoginIntent.Send)
++            runCurrent()
++            assertEquals(1, calls)
++            advanceTimeBy(60_000); runCurrent()
++            store.accept(LoginIntent.Send); runCurrent()
++            assertEquals(2, calls)
++            assertEquals("second@example.com", store.state.sentEmail)
++        } finally { store.dispose(); isAssertOnMainThreadEnabled = prior }
++    }
++    @Test fun failedSendLeavesEmailEditable() = runTest {
++        val prior = isAssertOnMainThreadEnabled
++        isAssertOnMainThreadEnabled = false
++        val dispatcher = StandardTestDispatcher(testScheduler)
++        val dispatchers = object : AppDispatchers {
++            override val main: CoroutineDispatcher = dispatcher
++            override val mainImmediate: CoroutineDispatcher = dispatcher
++            override val io: CoroutineDispatcher = dispatcher
++            override val default: CoroutineDispatcher = dispatcher
++        }
++        val store = LoginStoreFactory(DefaultStoreFactory(), dispatchers, RequestEmailCodeUseCase { EmailCodeResult.DeliveryFailed }).create()
++        try {
++            store.accept(LoginIntent.EditEmail("first@example.com")); store.accept(LoginIntent.Send); runCurrent()
++            assertEquals(false, store.state.sending)
++            assertEquals("Не удалось отправить письмо. Проверьте адрес и повторите", store.state.error)
++            store.accept(LoginIntent.EditEmail("fixed@example.com")); runCurrent()
++            assertEquals("fixed@example.com", store.state.email)
++            assertEquals(null, store.state.error)
++        } finally { store.dispose(); isAssertOnMainThreadEnabled = prior }
++    }
++
++}
+--- /dev/null
++++ b/shared/feature/login/ui-desktop/build.gradle.kts
+@@ -0,0 +1,2 @@
++plugins { alias(libs.plugins.assister.feature.ui) }
++kotlin { sourceSets { commonMain.dependencies { implementation(projects.shared.feature.login.api) } } }
+--- /dev/null
++++ b/shared/feature/login/ui-desktop/src/commonMain/kotlin/app/assister/login/ui/desktop/DesktopLoginUi.kt
+@@ -0,0 +1,53 @@
++package app.assister.login.ui.desktop
++
++import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.width
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.collectAsState
++import androidx.compose.runtime.getValue
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.window.Dialog
++import app.assister.core.ui.components.AssisterTextField
++import app.assister.core.ui.theme.AssisterSpacing
++import app.assister.core.ui.theme.AssisterSizes
++import app.assister.core.ui.theme.AssisterTheme
++import app.assister.login.api.LoginComponent
++import app.assister.login.api.LoginIntent
++import app.assister.login.api.LoginUiState
++import app.assister.login.api.LoginUi
++import dev.zacsweers.metro.AppScope
++import dev.zacsweers.metro.ContributesBinding
++
++@ContributesBinding(AppScope::class)
++class DesktopLoginUi : LoginUi {
++    @Composable
++    override fun Content(component: LoginComponent, modifier: Modifier) {
++        val state by component.uiState.collectAsState()
++        Dialog(onDismissRequest = { component.onIntent(LoginIntent.Dismiss) }) {
++            LoginContent(state, component::onIntent, modifier)
++        }
++    }
++}
++
++@Composable
++internal fun LoginContent(state: LoginUiState, onIntent: (LoginIntent) -> Unit, modifier: Modifier = Modifier) {
++        val colors = AssisterTheme.colors
++        val type = AssisterTheme.typography
++            Column(modifier.width(AssisterSizes.Desktop.loginDialogWidth).background(colors.surfaceRaised, AssisterTheme.shapes.dialog).padding(AssisterSpacing.xxl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.l)) {
++                Text("Вход по email", style = type.bodyStrong, color = colors.textPrimary)
++                Text("Введите адрес — мы отправим код. Локальный режим останется доступен.", style = type.body, color = colors.textSecondary)
++                AssisterTextField(state.email, { onIntent(LoginIntent.EditEmail(it)) }, "name@example.com", { onIntent(LoginIntent.Send) }, readOnly = state.sending)
++                state.sentEmail?.let { Text("Если адрес доступен, письмо с кодом отправлено на $it. Код действует 1 час.", style = type.caption, color = colors.textSecondary) }
++                state.error?.let { Text(it, style = type.caption, color = colors.textPrimary) }
++                val enabled = !state.sending && state.retrySeconds == 0
++                val label = when { state.sending -> "Отправляем…"; state.retrySeconds > 0 -> "Повторить через ${state.retrySeconds} с"; state.sentEmail != null -> "Отправить ещё раз"; else -> "Отправить код" }
++                Text(label, Modifier.fillMaxWidth().background(if (enabled) colors.accent else colors.surfaceSelected, AssisterTheme.shapes.control).clickable(enabled = enabled) { onIntent(LoginIntent.Send) }.padding(AssisterSpacing.m), style = type.bodyStrong, color = if (enabled) colors.bgBase else colors.textMuted)
++                Text("Продолжить локально", Modifier.clickable { onIntent(LoginIntent.Dismiss) }, style = type.body, color = colors.textSecondary)
++            }
++}
+--- /dev/null
++++ b/shared/feature/login/ui-desktop/src/desktopTest/kotlin/app/assister/login/ui/desktop/LoginRenderTest.kt
+@@ -0,0 +1,31 @@
++package app.assister.login.ui.desktop
++
++import androidx.compose.ui.ExperimentalComposeUiApi
++import androidx.compose.ui.ImageComposeScene
++import androidx.compose.ui.unit.Density
++import app.assister.core.ui.theme.AssisterFormFactor
++import app.assister.core.ui.theme.AssisterTheme
++import app.assister.login.api.LoginUiState
++import java.io.File
++import kotlin.test.Test
++import org.jetbrains.skia.EncodedImageFormat
++
++@OptIn(ExperimentalComposeUiApi::class)
++class LoginRenderTest {
++    @Test fun renderStates() {
++        val states = mapOf(
++            "empty" to LoginUiState(),
++            "sent" to LoginUiState(email = "user@example.com", sentEmail = "user@example.com", retrySeconds = 45),
++            "error" to LoginUiState(email = "user@example.com", error = "Не удалось отправить письмо. Проверьте адрес и повторите"),
++        )
++        for ((name, state) in states) {
++            val scene = ImageComposeScene(width = 440, height = 400, density = Density(1f)) {
++                AssisterTheme(formFactor = AssisterFormFactor.Desktop) { LoginContent(state, {}) }
++            }
++            try {
++                val dir = File(requireNotNull(System.getProperty("assister.renderDir"))); dir.mkdirs()
++                File(dir, "login-$name.png").writeBytes(requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG)).bytes)
++            } finally { scene.close() }
++        }
++    }
++}
+--- a/shared/feature/root/api/build.gradle.kts
++++ b/shared/feature/root/api/build.gradle.kts
+@@ -11,6 +11,7 @@
+             api(projects.shared.feature.quickadd.api)
+             api(projects.shared.feature.search.api)
+             api(projects.shared.feature.settings.api)
++            api(projects.shared.feature.login.api)
+             api(projects.shared.feature.voice.api)
+             api(projects.shared.feature.weekarchive.api)
+         }
+--- a/shared/feature/root/api/src/commonMain/kotlin/app/assister/root/api/RootComponent.kt
++++ b/shared/feature/root/api/src/commonMain/kotlin/app/assister/root/api/RootComponent.kt
+@@ -5,6 +5,7 @@
+ import app.assister.board.api.BoardComponent
+ import app.assister.board.api.BoardIntent
+ import app.assister.inbox.api.InboxComponent
++import app.assister.login.api.LoginComponent
+ import app.assister.quickadd.api.QuickAddComponent
+ import app.assister.search.api.SearchComponent
+ import app.assister.settings.api.SettingsComponent
+@@ -35,6 +36,9 @@
+     /** Состояние «Входящих» нужно боковой панели и нижней навигации на любом экране. */
+     val inbox: InboxComponent
+     val archive: ArchiveComponent? get() = null
++    val login: Value<ChildSlot<*, LoginComponent>>? get() = null
++    fun showLogin() = Unit
++
+     val search: Value<ChildSlot<*, SearchComponent>>
+     val quickAdd: Value<ChildSlot<*, QuickAddComponent>>
+     val voice: Value<ChildSlot<*, VoiceComponent>>
+--- a/shared/feature/root/impl/src/commonMain/kotlin/app/assister/root/impl/DefaultRootComponent.kt
++++ b/shared/feature/root/impl/src/commonMain/kotlin/app/assister/root/impl/DefaultRootComponent.kt
+@@ -7,6 +7,7 @@
+ import app.assister.board.api.BoardUiState
+ import app.assister.board.api.ProjectItem
+ import app.assister.inbox.api.InboxComponent
++import app.assister.login.api.LoginComponent
+ import app.assister.inbox.api.InboxIntent
+ import app.assister.quickadd.api.QuickAddComponent
+ import app.assister.quickadd.api.QuickAddIntent
+@@ -49,6 +50,7 @@
+ @AssistedInject
+ class DefaultRootComponent(
+     private val settingsFactory: SettingsComponent.Factory,
++    private val loginFactory: LoginComponent.Factory,
+     private val boardFactory: BoardComponent.Factory,
+     private val archiveFactory: ArchiveComponent.Factory,
+     private val weekArchiveFactory: WeekArchiveComponent.Factory,
+@@ -64,6 +66,10 @@
+ 
+     private val navigation = StackNavigation<Config>()
+     private val searchNavigation = SlotNavigation<SearchConfig>()
++    private val loginNavigation = SlotNavigation<LoginConfig>()
++    override fun showLogin() = loginNavigation.activate(LoginConfig)
++    override val login: Value<ChildSlot<*, LoginComponent>> = childSlot(source = loginNavigation, serializer = null, key = "login", handleBackButton = true, childFactory = { _, context -> loginFactory.create(context) { loginNavigation.dismiss() } })
++    private data object LoginConfig
+     private val quickAddNavigation = SlotNavigation<QuickAddConfig>()
+     private val voiceNavigation = SlotNavigation<VoiceConfig>()
+ 
+--- a/shared/feature/root/impl/src/commonTest/kotlin/app/assister/root/impl/RootNavigationTest.kt
++++ b/shared/feature/root/impl/src/commonTest/kotlin/app/assister/root/impl/RootNavigationTest.kt
+@@ -1,4 +1,6 @@
+ package app.assister.root.impl
++
++import app.assister.login.api.LoginComponent
+ 
+ import app.assister.board.api.ArchiveComponent
+ import app.assister.board.api.ArchiveUiState
+@@ -130,6 +132,7 @@
+ 
+         val root = DefaultRootComponent(
+             settingsFactory = SettingsComponent.Factory { settings },
++            loginFactory = LoginComponent.Factory { _, _ -> error("unused in this test") },
+             boardFactory = BoardComponent.Factory { _, navigation -> boardNavigation = navigation; board },
+             archiveFactory = ArchiveComponent.Factory { _, _ -> archive },
+             weekArchiveFactory = WeekArchiveComponent.Factory { _, project, name, week, card, _ ->
+--- a/shared/feature/root/ui-desktop/build.gradle.kts
++++ b/shared/feature/root/ui-desktop/build.gradle.kts
+@@ -16,6 +16,7 @@
+                 implementation(projects.shared.feature.inbox.uiDesktop)
+                 implementation(projects.shared.feature.search.uiDesktop)
+                 implementation(projects.shared.feature.settings.uiDesktop)
++                implementation(projects.shared.feature.login.uiDesktop)
+                 implementation(projects.shared.feature.voice.uiDesktop)
+                 implementation(projects.shared.feature.weekarchive.uiDesktop)
+             }
+--- a/shared/feature/root/ui-desktop/src/commonMain/kotlin/app/assister/root/ui/desktop/DesktopRootUi.kt
++++ b/shared/feature/root/ui-desktop/src/commonMain/kotlin/app/assister/root/ui/desktop/DesktopRootUi.kt
+@@ -5,6 +5,7 @@
+ import app.assister.board.api.ArchiveUi
+ import app.assister.board.api.BoardUi
+ import app.assister.inbox.api.InboxUi
++import app.assister.login.api.LoginUi
+ import app.assister.root.api.RootComponent
+ import app.assister.root.api.RootUi
+ import app.assister.search.api.SearchUi
+@@ -24,6 +25,7 @@
+     internal val inbox: InboxUi,
+     internal val search: SearchUi,
+     internal val settings: SettingsUi,
++    internal val login: LoginUi,
+     internal val voice: VoiceUi,
+     internal val weekArchive: WeekArchiveUi,
+ ) : RootUi {
+--- a/shared/feature/root/ui-desktop/src/commonMain/kotlin/app/assister/root/ui/desktop/PreviewRootUi.kt
++++ b/shared/feature/root/ui-desktop/src/commonMain/kotlin/app/assister/root/ui/desktop/PreviewRootUi.kt
+@@ -9,6 +9,8 @@
+ import app.assister.board.api.BoardUi
+ import app.assister.inbox.api.InboxComponent
+ import app.assister.inbox.api.InboxUi
++import app.assister.login.api.LoginUi
++import app.assister.login.api.LoginComponent
+ import app.assister.search.api.SearchComponent
+ import app.assister.search.api.SearchUi
+ import app.assister.settings.api.SettingsComponent
+@@ -28,6 +30,7 @@
+     inbox = object : InboxUi { @Composable override fun Content(component: InboxComponent, modifier: Modifier) = Box(modifier) },
+     search = object : SearchUi { @Composable override fun Content(component: SearchComponent, modifier: Modifier) = Box(modifier) },
+     settings = object : SettingsUi { @Composable override fun Content(component: SettingsComponent, modifier: Modifier) = Box(modifier) },
++    login = object : LoginUi { @Composable override fun Content(component: LoginComponent, modifier: Modifier) = Box(modifier) },
+     voice = object : VoiceUi { @Composable override fun Content(component: VoiceComponent, modifier: Modifier) = Box(modifier) },
+     weekArchive = object : WeekArchiveUi { @Composable override fun Content(component: WeekArchiveComponent, modifier: Modifier) = Box(modifier) },
+ )
+--- a/shared/feature/root/ui-desktop/src/commonMain/kotlin/app/assister/root/ui/desktop/RootContent.kt
++++ b/shared/feature/root/ui-desktop/src/commonMain/kotlin/app/assister/root/ui/desktop/RootContent.kt
+@@ -37,6 +37,7 @@
+     val search by component.search.subscribeAsState()
+     val quickAdd by component.quickAdd.subscribeAsState()
+     val voice by component.voice.subscribeAsState()
++    val login = component.login?.subscribeAsState()?.value
+     val board = component.board
+     val state by board.uiState.collectAsState()
+     val archiveSelected = stack.active.instance is RootComponent.Child.Archive
+@@ -68,7 +69,10 @@
+         Children(stack = stack, modifier = Modifier.fillMaxSize()) { child ->
+             when (val instance = child.instance) {
+                 RootComponent.Child.ProjectList, is RootComponent.Child.ProjectBoard -> Unit
+-                is RootComponent.Child.Settings -> ui.settings.Content(instance.component)
++                is RootComponent.Child.Settings -> Column(Modifier.fillMaxSize()) {
++                    Text("Войти по email", Modifier.clickable { component.showLogin() }.padding(AssisterSpacing.l), style = AssisterTheme.typography.bodyStrong, color = AssisterTheme.colors.accent)
++                    ui.settings.Content(instance.component)
++                }
+                 is RootComponent.Child.Board -> Column(Modifier.fillMaxSize()) {
+                     if (selectedProject != null) {
+                         Text("Архив недели", Modifier.clickable { component.showActiveProjectWeekArchive() }
+@@ -91,6 +95,7 @@
+         ui.search.Content(searchComponent)
+     }
+     voice.child?.instance?.let { ui.voice.Content(it) }
++    login?.child?.instance?.let { ui.login.Content(it) }
+ }
+ 
+ @Composable
+--- a/shared/feature/root/ui-desktop/src/desktopTest/kotlin/app/assister/root/ui/desktop/ShellRenderTest.kt
++++ b/shared/feature/root/ui-desktop/src/desktopTest/kotlin/app/assister/root/ui/desktop/ShellRenderTest.kt
+@@ -1,4 +1,6 @@
+ package app.assister.root.ui.desktop
++
++import app.assister.login.ui.desktop.DesktopLoginUi
+ 
+ import app.assister.root.ui.*
+ import androidx.compose.foundation.layout.fillMaxSize
+@@ -62,7 +64,7 @@
+ class ShellRenderTest {
+     private val testRootUi = DesktopRootUi(
+         DesktopBoardUi(), DefaultArchiveUi(), DesktopMyWeekUi(), DesktopInboxUi(),
+-        DesktopSearchUi(), DesktopSettingsUi(), DesktopVoiceUi(), DesktopWeekArchiveUi(),
++        DesktopSearchUi(), DesktopSettingsUi(), DesktopLoginUi(), DesktopVoiceUi(), DesktopWeekArchiveUi(),
+     )
+ 
+     @Test
