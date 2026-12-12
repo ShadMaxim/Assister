@@ -25,6 +25,11 @@ internal sealed interface RevisionReadResult {
     data object RetryLater : RevisionReadResult
     data object InvalidResponse : RevisionReadResult
     data object EventTooLarge : RevisionReadResult
+    data object GroupTooLarge : RevisionReadResult
+    data object CursorExpired : RevisionReadResult
+    data object CursorAhead : RevisionReadResult
+    data object RevisionGap : RevisionReadResult
+    data object AwaitingCommit : RevisionReadResult
 }
 
 /** Explicit invocation only. The caller owns the assembler and commits only complete groups. */
@@ -34,6 +39,7 @@ internal class RevisionPageClient(private val transport: RevisionPageTransport) 
 
     private suspend fun readLocked(accountId: String, credentials: SyncCredentials, after: Long, limit: Int, assembler: RevisionGroupAssembler): RevisionReadResult {
         if (credentials.accountId != accountId || credentials.accessToken.isBlank() || !assembler.bindAccount(accountId)) return RevisionReadResult.NeedsAuthentication
+        if (assembler.awaitingCommit) return RevisionReadResult.AwaitingCommit
         if (after < 0 || after != assembler.nextReadCursor || limit !in 1..200) return RevisionReadResult.InvalidResponse
         var pageLimit = limit
         lateinit var response: SyncRpcResponse
@@ -53,6 +59,7 @@ internal class RevisionPageClient(private val transport: RevisionPageTransport) 
         }
         when (response.status) {
             401, 403 -> return RevisionReadResult.NeedsAuthentication
+            409, 410 -> return cursorError(response)
             429, in 500..599 -> return RevisionReadResult.RetryLater
             !in 200..299 -> return RevisionReadResult.InvalidResponse
         }
@@ -69,6 +76,22 @@ internal class RevisionPageClient(private val transport: RevisionPageTransport) 
             }
         } catch (_: Exception) { return RevisionReadResult.InvalidResponse }
         if (events.isNotEmpty() && (after == Long.MAX_VALUE || events.first().revision != after + 1)) return RevisionReadResult.InvalidResponse
-        return try { RevisionReadResult.Page(assembler.accept(events)) } catch (_: IllegalArgumentException) { RevisionReadResult.InvalidResponse }
+        return try { RevisionReadResult.Page(assembler.accept(events)) }
+        catch (_: RevisionGroupTooLarge) { RevisionReadResult.GroupTooLarge }
+        catch (_: IllegalArgumentException) { RevisionReadResult.InvalidResponse }
+    }
+
+    private fun cursorError(response: SyncRpcResponse): RevisionReadResult {
+        val body = runCatching { Json.parseToJsonElement(response.body) as? JsonObject }.getOrNull()
+            ?: return RevisionReadResult.InvalidResponse
+        fun string(key: String) = (body[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+        val code = string("code")
+        val message = string("message")
+        return when {
+            response.status == 410 && code == "PT410" && message == "revision_cursor_expired" -> RevisionReadResult.CursorExpired
+            response.status == 409 && code == "PT409" && message == "revision_cursor_ahead" -> RevisionReadResult.CursorAhead
+            response.status == 409 && code == "PT409" && message == "revision_gap" -> RevisionReadResult.RevisionGap
+            else -> RevisionReadResult.InvalidResponse
+        }
     }
 }

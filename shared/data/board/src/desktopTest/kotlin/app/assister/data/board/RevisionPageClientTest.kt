@@ -110,4 +110,57 @@ class RevisionPageClientTest {
         assertEquals(1, calls)
     }
 
+    @Test fun clientWillNotFetchNextPageUntilCompleteBatchIsCommitted() = runTest {
+        var calls = 0
+        val single = row(1, 0).replace("\"event_count\":2", "\"event_count\":1")
+        val client = RevisionPageClient(RevisionPageTransport { _, _ -> calls++; SyncRpcResponse(200, "[$single]") })
+        val assembler = RevisionGroupAssembler(0)
+        val credentials = SyncCredentials("a", "token")
+        assertIs<RevisionReadResult.Page>(client.read("a", credentials, 0, 1, assembler))
+        assertEquals(RevisionReadResult.AwaitingCommit, client.read("a", credentials, 1, 1, assembler))
+        assertEquals(1, calls)
+        assertEquals(1, assembler.pendingCommit()?.completeCursor)
+        assertEquals(true, assembler.acknowledgeCommitted(1))
+    }
+
+    @Test fun oversizedGroupReturnsExplicitFailureWithoutAdvancing() = runTest {
+        val client = RevisionPageClient(RevisionPageTransport { _, _ -> SyncRpcResponse(200, "[${row(1, 0)}]") })
+        val assembler = RevisionGroupAssembler(0, maxGroupBytes = 1)
+        assertEquals(RevisionReadResult.GroupTooLarge, client.read("a", SyncCredentials("a", "token"), 0, 1, assembler))
+        assertEquals(0, assembler.nextReadCursor)
+        assertEquals(null, assembler.pendingCommit())
+    }
+
+
+    @Test fun expiredCursorDoesNotAdvanceOrDiscardBufferedGroup() = runTest {
+        var response = SyncRpcResponse(200, "[${row(1, 0)}]")
+        val client = RevisionPageClient(RevisionPageTransport { _, _ -> response })
+        val assembler = RevisionGroupAssembler(0)
+        val credentials = SyncCredentials("account", "token")
+        assertIs<RevisionReadResult.Page>(client.read("account", credentials, 0, 1, assembler))
+        response = SyncRpcResponse(410, """{"code":"PT410","message":"revision_cursor_expired","details":null}""")
+        assertEquals(RevisionReadResult.CursorExpired, client.read("account", credentials, 1, 1, assembler))
+        assertEquals(1, assembler.nextReadCursor)
+        assertEquals(null, assembler.pendingCommit())
+        response = SyncRpcResponse(200, "[${row(2, 1)}]")
+        val resumed = assertIs<RevisionReadResult.Page>(client.read("account", credentials, 1, 1, assembler))
+        assertEquals(2, resumed.result.completeCursor)
+        assertEquals(2, resumed.result.completeGroups.single().size)
+    }
+
+    @Test fun cursorAheadAndGapAreExplicitAndUnknownErrorsStayUnconfirmed() = runTest {
+        var response = SyncRpcResponse(409, """{"code":"PT409","message":"revision_cursor_ahead"}""")
+        val client = RevisionPageClient(RevisionPageTransport { _, _ -> response })
+        val assembler = RevisionGroupAssembler(5)
+        val credentials = SyncCredentials("account", "token")
+        assertEquals(RevisionReadResult.CursorAhead, client.read("account", credentials, 5, 1, assembler))
+        response = SyncRpcResponse(409, """{"code":"PT409","message":"revision_gap"}""")
+        assertEquals(RevisionReadResult.RevisionGap, client.read("account", credentials, 5, 1, assembler))
+        response = SyncRpcResponse(410, """{"code":"other","message":"revision_cursor_expired"}""")
+        assertEquals(RevisionReadResult.InvalidResponse, client.read("account", credentials, 5, 1, assembler))
+        response = SyncRpcResponse(410, "not-json")
+        assertEquals(RevisionReadResult.InvalidResponse, client.read("account", credentials, 5, 1, assembler))
+        assertEquals(5, assembler.nextReadCursor)
+        assertEquals(null, assembler.pendingCommit())
+    }
 }

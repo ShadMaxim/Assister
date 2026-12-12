@@ -3,7 +3,8 @@
 create schema if not exists assister_private;
 create table assister_private.y02_revision_heads (
  owner_id uuid primary key references auth.users(id) on delete cascade,
- last_revision bigint not null check (last_revision >= 0)
+ last_revision bigint not null check (last_revision >= 0),
+ min_after_revision bigint not null default 0 check (min_after_revision >= 0 and min_after_revision <= last_revision)
 );
 create table assister_private.y02_revision_events (
  owner_id uuid not null references auth.users(id) on delete cascade,
@@ -41,6 +42,11 @@ begin
     or (x->>'action'='upsert' and jsonb_typeof(x->'data') is distinct from 'object')
     or (x->>'action'='delete' and x->'data' is distinct from 'null'::jsonb)
  ) then raise exception 'invalid changes' using errcode='22023'; end if;
+ -- Include both UUIDs per event. Reserve margin for the client's 16 MiB group
+ -- and 8 MiB HTTP page limits; a single large event cannot be split by paging.
+ if octet_length(p_changes::text)::bigint + v_count::bigint * 72 > 16000000
+    or exists(select 1 from jsonb_array_elements(p_changes) x where octet_length(x::text) > 7500000)
+ then raise exception 'changes too large' using errcode='54000'; end if;
  insert into assister_private.y02_revision_heads as h(owner_id,last_revision) values(v_uid,v_count)
  on conflict(owner_id) do update set last_revision=h.last_revision+excluded.last_revision
  returning last_revision into v_last;
@@ -55,13 +61,22 @@ revoke all on function assister_private.y02_append_changes(uuid,uuid,jsonb) from
 create function assister_private.y02_read_changes(p_after bigint,p_limit integer)
 returns table(revision bigint,workspace_id uuid,operation_id uuid,event_index integer,event_count integer,entity_type text,entity_id text,action text,data jsonb)
 language plpgsql stable security definer set search_path = '' as $$
-declare v_uid uuid := auth.uid();
+declare v_uid uuid:=auth.uid(); v_head bigint; v_floor bigint; v_next bigint;
 begin
  if v_uid is null then raise exception 'forbidden' using errcode='42501'; end if;
- if p_after is null or p_after < 0 or p_limit is null or p_limit < 1 or p_limit > 200 then raise exception 'invalid cursor' using errcode='22023'; end if;
+ if p_after is null or p_after<0 or p_limit is null or p_limit<1 or p_limit>200 then raise exception 'invalid cursor' using errcode='22023'; end if;
+ select h.last_revision,h.min_after_revision into v_head,v_floor from assister_private.y02_revision_heads h where h.owner_id=v_uid;
+ if not found then v_head:=0; v_floor:=0; end if;
+ if p_after<v_floor then raise sqlstate 'PT410' using message='revision_cursor_expired'; end if;
+ if p_after>v_head then raise sqlstate 'PT409' using message='revision_cursor_ahead'; end if;
+ if p_after<v_head then
+  select min(e.revision) into v_next from assister_private.y02_revision_events e where e.owner_id=v_uid and e.revision>p_after;
+  if v_next is null or v_next<>p_after+1 then raise sqlstate 'PT409' using message='revision_gap'; end if;
+ end if;
  return query select e.revision,e.workspace_id,e.operation_id,e.event_index,e.event_count,e.entity_type,e.entity_id,e.action,e.data
  from assister_private.y02_revision_events e where e.owner_id=v_uid and e.revision>p_after order by e.revision limit p_limit;
 end $$;
+
 revoke all on function assister_private.y02_read_changes(bigint,integer) from public,anon,authenticated;
 grant usage on schema assister_private to authenticated;
 grant execute on function assister_private.y02_read_changes(bigint,integer) to authenticated;

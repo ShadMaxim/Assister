@@ -41,6 +41,12 @@ abstract class BoardDao {
     @Insert
     protected abstract suspend fun insertColumnDeletePacket(packet: SyncQueueEntity)
 
+    @Insert
+    protected abstract suspend fun insertRecurringSyncPacket(packet: SyncQueueEntity)
+
+    @Insert
+    protected abstract suspend fun insertArchivedReturnSyncPacket(packet: SyncQueueEntity)
+
 
     @Query("SELECT * FROM projects WHERE deleted_at IS NULL AND archived_at IS NULL ORDER BY is_pinned DESC, sort_key, id")
     abstract fun observeProjects(): Flow<List<ProjectEntity>>
@@ -502,7 +508,9 @@ abstract class BoardDao {
     }
 
     @Transaction
-    open suspend fun materializeRecurringCards(weekStart: String, now: Long): Int {
+    open suspend fun materializeRecurringCards(
+        weekStart: String, now: Long, syncPacket: ((CardEntity, List<ChecklistItemEntity>) -> SyncQueueEntity)? = null,
+    ): Int {
         val created = recurringTemplates().flatMap { template ->
             if (recurringInstanceCount(template.recurrenceId!!, weekStart) != 0) return@flatMap emptyList()
             val id = Uuid.random().toString()
@@ -538,6 +546,16 @@ abstract class BoardDao {
                         OperationEntity(Uuid.random().toString(), EntityType.CHECKLIST_ITEM, item.id, OperationAction.SET, "is_done", "false", now, null),
                     )
                 })
+            }
+            if (syncPacket != null) {
+                val itemsByCard = copiedItems.groupBy { it.cardId }
+                for (card in created) {
+                    val packet = syncPacket(card, itemsByCard[card.id].orEmpty())
+                    require(packet.sequence == 0L && packet.state == "pending" && packet.failureCode == null)
+                    require(packet.operationId.isNotBlank() && packet.accountId.isNotBlank() && packet.workspaceId.isNotBlank())
+                    require(packet.protocolVersion > 0 && packet.payload.isNotBlank())
+                    insertRecurringSyncPacket(packet)
+                }
             }
         }
         return created.size
@@ -828,7 +846,12 @@ abstract class BoardDao {
      * Результат: returned, already_returned, project_archived или unavailable. Повтор не пишет операций.
      */
     @Transaction
-    open suspend fun returnArchivedCard(cardId: String, now: Long, keyAfter: (String?) -> String): String {
+    open suspend fun returnArchivedCard(
+        cardId: String,
+        now: Long,
+        keyAfter: (String?) -> String,
+        syncPacket: ((CardEntity, String?, String) -> SyncQueueEntity)? = null,
+    ): String {
         val card = cardById(cardId) ?: return "unavailable"
         if (card.deletedAt != null) return "unavailable"
         if (card.archivedWeekStart == null) return "already_returned"
@@ -849,6 +872,13 @@ abstract class BoardDao {
             cardOperation(cardId, "column_id", targetId, now),
             cardOperation(cardId, "sort_key", key, now),
         ))
+        if (syncPacket != null) {
+            val packet = syncPacket(card, targetId, key)
+            require(packet.sequence == 0L && packet.state == "pending" && packet.failureCode == null)
+            require(packet.operationId.isNotBlank() && packet.accountId.isNotBlank() && packet.workspaceId.isNotBlank())
+            require(packet.protocolVersion > 0 && packet.payload.isNotBlank())
+            insertArchivedReturnSyncPacket(packet)
+        }
         return "returned"
     }
 

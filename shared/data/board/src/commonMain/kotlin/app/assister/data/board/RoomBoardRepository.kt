@@ -68,6 +68,7 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.isoDayNumber
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -125,6 +126,55 @@ class RoomBoardRepository(
     override suspend fun materializeRecurringCards(weekStart: LocalDate): Int =
         dao.materializeRecurringCards(weekStart.toString(), clock.now().toEpochMilliseconds())
 
+    /** Internal seam: the local instance and its immutable upload packet commit together. */
+    internal suspend fun materializeRecurringCardsWithSyncPackets(
+        weekStart: LocalDate, accountId: String, workspaceId: String,
+    ): Int {
+        require(weekStart.year in 1..9999 && weekStart.dayOfWeek.isoDayNumber == 1)
+        val account = Uuid.parse(accountId).toString()
+        val workspace = Uuid.parse(workspaceId).toString()
+        val now = clock.now().toEpochMilliseconds()
+        return dao.materializeRecurringCards(weekStart.toString(), now) { card, items ->
+            val operationId = newId()
+            val body = buildJsonObject {
+                put("rpc", "y01_create_recurring_instance")
+                put("params", buildJsonObject {
+                    put("p_workspace", workspace)
+                    put("p_operation", operationId)
+                    put("p_template", checkNotNull(card.recurrenceId))
+                    put("p_week", checkNotNull(card.recurrenceWeekStart))
+                    put("p_snapshot", buildJsonObject {
+                        put("id", card.id)
+                        put("column_id", checkNotNull(card.columnId))
+                        put("title", card.title)
+                        put("description", card.description)
+                        put("sort_key", card.sortKey)
+                        put("deadline", card.deadline)
+                        put("deadline_time", card.deadlineTime)
+                        put("source", card.source)
+                        put("created_at", card.createdAt)
+                    })
+                    putJsonArray("p_items") {
+                        items.forEach { item -> add(buildJsonObject {
+                            put("id", item.id)
+                            put("title", item.title)
+                            put("sort_key", item.sortKey)
+                        }) }
+                    }
+                })
+            }
+            SyncQueueEntity(
+                operationId = operationId,
+                accountId = account,
+                workspaceId = workspace,
+                protocolVersion = 1,
+                payload = body.toString(),
+                state = "pending",
+                createdAt = now,
+            )
+        }
+    }
+
     override fun observeProjects(): Flow<List<Project>> =
         dao.observeProjects().map { projects -> projects.map { it.toProject() } }
 
@@ -155,12 +205,61 @@ class RoomBoardRepository(
         }
 
     override suspend fun returnArchivedCard(cardId: CardId): app.assister.domain.api.model.week.ReturnArchivedCardResult =
-        when (dao.returnArchivedCard(cardId.value, clock.now().toEpochMilliseconds(), SortKeys::after)) {
+        returnArchivedCardInternal(cardId, null)
+
+    /** Internal seam: a returned card and its upload packet commit or roll back together. */
+    internal suspend fun returnArchivedCardWithSyncPacket(
+        cardId: CardId, accountId: String, workspaceId: String,
+    ): app.assister.domain.api.model.week.ReturnArchivedCardResult {
+        val account = Uuid.parse(accountId).toString()
+        val workspace = Uuid.parse(workspaceId).toString()
+        return returnArchivedCardInternal(cardId, account to workspace)
+    }
+
+    private suspend fun returnArchivedCardInternal(
+        cardId: CardId, scope: Pair<String, String>?,
+    ): app.assister.domain.api.model.week.ReturnArchivedCardResult {
+        val now = clock.now().toEpochMilliseconds()
+        val result = dao.returnArchivedCard(
+            cardId = cardId.value,
+            now = now,
+            keyAfter = SortKeys::after,
+            syncPacket = scope?.let { (account, workspace) ->
+                { card, target, key ->
+                    val operationId = newId()
+                    val expectedWeek = checkNotNull(card.archivedWeekStart)
+                    val week = LocalDate.parse(expectedWeek)
+                    require(week.year in 1..9999 && week.dayOfWeek.isoDayNumber == 1 && week.toString() == expectedWeek)
+                    val body = buildJsonObject {
+                        put("rpc", "y01_return_archived_card")
+                        put("params", buildJsonObject {
+                            put("p_workspace", workspace)
+                            put("p_operation", operationId)
+                            put("p_card", card.id)
+                            put("p_expected_week", expectedWeek)
+                            put("p_target", target)
+                            put("p_sort_key", key)
+                        })
+                    }
+                    SyncQueueEntity(
+                        operationId = operationId,
+                        accountId = account,
+                        workspaceId = workspace,
+                        protocolVersion = 1,
+                        payload = body.toString(),
+                        state = "pending",
+                        createdAt = now,
+                    )
+                }
+            },
+        )
+        return when (result) {
             "returned" -> app.assister.domain.api.model.week.ReturnArchivedCardResult.Returned
             "already_returned" -> app.assister.domain.api.model.week.ReturnArchivedCardResult.AlreadyReturned
             "project_archived" -> app.assister.domain.api.model.week.ReturnArchivedCardResult.ProjectArchived
             else -> app.assister.domain.api.model.week.ReturnArchivedCardResult.Unavailable
         }
+    }
 
     override fun observeArchivedWeekCards(projectId: ProjectId, weekStart: LocalDate): Flow<List<ArchivedWeekCard>> =
         dao.observeArchivedWeekCards(projectId.value, weekStart.toString()).map { cards ->
