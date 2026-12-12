@@ -18,6 +18,7 @@ import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.core.ui.theme.ShortcutLabels
 import app.assister.core.platform.HostOs
+import app.assister.core.platform.impl.DesktopPlatformBindings
 import app.assister.core.system.GlobalHotKeyEvent
 import app.assister.core.system.impl.macos.runMacLoginItemCommand
 import app.assister.root.api.RootLayout
@@ -56,7 +57,7 @@ fun main() {
         println(runMacLoginItemCommand(command))
         return
     }
-    val store = if (System.getProperty("os.name").startsWith("Mac")) MacProtectedSessionStore() else null
+    val store = if (DesktopPlatformBindings.hostOs() == HostOs.MacOs) MacProtectedSessionStore() else null
     startApplication(sessionStore = store)
 }
 
