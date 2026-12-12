@@ -15,7 +15,8 @@ fun BoardContent(component: BoardComponent, modifier: Modifier = Modifier) {
     // Системное «назад» сначала закрывает открытую карточку; когда можно закрыть, решает компонент.
     BackHandler(enabled = (state as? BoardUiState.Content)?.selectedCard != null) { component.onIntent(BoardIntent.Back) }
     BoardScreen(
-        state, component::onIntent,
+        state = state,
+        onIntent = component::onIntent,
         onProjects = { component.onIntent(BoardIntent.ShowProjectList) },
         onSearch = { component.onIntent(BoardIntent.ShowSearch) },
         onQuickAdd = { component.onIntent(BoardIntent.ShowQuickAdd) },

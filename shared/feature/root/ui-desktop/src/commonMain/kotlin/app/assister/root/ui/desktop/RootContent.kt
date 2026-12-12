@@ -47,7 +47,11 @@ internal fun RootContent(component: RootComponent, ui: DesktopRootUi, modifier: 
     val activeMyWeek = (stack.active.instance as? RootComponent.Child.MyWeek)?.component
     val selectedProject = (state as? BoardUiState.Content)?.projects?.firstOrNull { it.isSelected }
     Shell(
-        state, component::onBoardIntent, modifier.fillMaxSize(), archiveSelected, component::showArchive,
+        state = state,
+        onIntent = component::onBoardIntent,
+        modifier = modifier.fillMaxSize(),
+        archiveSelected = archiveSelected,
+        onShowArchive = component::showArchive,
         onSearch = component::showSearch,
         onVoice = component::showVoice,
         onQuickAdd = component::showQuickAdd,
@@ -64,29 +68,39 @@ internal fun RootContent(component: RootComponent, ui: DesktopRootUi, modifier: 
         onShowInbox = component::showInbox,
         settingsSelected = stack.active.instance is RootComponent.Child.Settings,
         onShowSettings = component::showSettings,
-    ) {
-        Children(stack = stack, modifier = Modifier.fillMaxSize()) { child ->
-            when (val instance = child.instance) {
-                RootComponent.Child.ProjectList, is RootComponent.Child.ProjectBoard -> Unit
-                is RootComponent.Child.Settings -> ui.settings.Content(instance.component)
-                is RootComponent.Child.Board -> Column(Modifier.fillMaxSize()) {
-                    if (selectedProject != null) {
-                        Text("Архив недели", Modifier.clickable { component.showActiveProjectWeekArchive() }
-                            .padding(RootContentDimens.spacingS), style = AssisterTheme.typography.body, color = AssisterTheme.colors.textMuted)
+        content = {
+            Children(stack = stack, modifier = Modifier.fillMaxSize()) { child ->
+                when (val instance = child.instance) {
+                    RootComponent.Child.ProjectList, is RootComponent.Child.ProjectBoard -> Unit
+                    is RootComponent.Child.Settings -> ui.settings.Content(instance.component)
+                    is RootComponent.Child.Board -> Column(Modifier.fillMaxSize()) {
+                        if (selectedProject != null) {
+                            Text(
+                                text = "Архив недели",
+                                modifier = Modifier.clickable { component.showActiveProjectWeekArchive() }
+                                    .padding(RootContentDimens.spacingS),
+                                style = AssisterTheme.typography.body,
+                                color = AssisterTheme.colors.textMuted,
+                            )
+                        }
+                        ui.board.Content(instance.component, Modifier.weight(1f).fillMaxWidth())
                     }
-                    ui.board.Content(instance.component, Modifier.weight(1f).fillMaxWidth())
-                }
-                is RootComponent.Child.Archive -> ui.archive.Content(instance.component, instance.selectedProjectId, Modifier.fillMaxSize())
-                is RootComponent.Child.WeekArchive -> ui.weekArchive.Content(instance.component, Modifier.fillMaxSize())
-                is RootComponent.Child.MyWeek -> ui.myWeek.Content(instance.component, Modifier.fillMaxSize())
-                is RootComponent.Child.Inbox -> Column(Modifier.fillMaxSize()) {
-                    Text("Архив входящих", Modifier.clickable { component.showInboxArchive() }.padding(RootContentDimens.spacingS),
-                        style = AssisterTheme.typography.body, color = AssisterTheme.colors.textMuted)
-                    ui.inbox.Content(instance.component, Modifier.weight(1f).fillMaxWidth())
+                    is RootComponent.Child.Archive -> ui.archive.Content(instance.component, instance.selectedProjectId, Modifier.fillMaxSize())
+                    is RootComponent.Child.WeekArchive -> ui.weekArchive.Content(instance.component, Modifier.fillMaxSize())
+                    is RootComponent.Child.MyWeek -> ui.myWeek.Content(instance.component, Modifier.fillMaxSize())
+                    is RootComponent.Child.Inbox -> Column(Modifier.fillMaxSize()) {
+                        Text(
+                            text = "Архив входящих",
+                            modifier = Modifier.clickable { component.showInboxArchive() }.padding(RootContentDimens.spacingS),
+                            style = AssisterTheme.typography.body,
+                            color = AssisterTheme.colors.textMuted,
+                        )
+                        ui.inbox.Content(instance.component, Modifier.weight(1f).fillMaxWidth())
+                    }
                 }
             }
-        }
-    }
+        },
+    )
     search.child?.instance?.let { searchComponent ->
         ui.search.Content(searchComponent)
     }

@@ -42,24 +42,38 @@ fun AccountSettings(state: SettingsState, onSignIn: (String, String) -> Unit, on
         } else {
             Text("Вход для существующего аккаунта", color = colors.textSecondary, style = type.caption)
             BasicTextField(
-                value = email, onValueChange = { email = it }, singleLine = true, enabled = !state.accountBusy,
-                textStyle = type.body.copy(color = colors.textPrimary), cursorBrush = SolidColor(colors.accent),
+                value = email,
+                onValueChange = { email = it },
+                singleLine = true,
+                enabled = !state.accountBusy,
+                textStyle = type.body.copy(color = colors.textPrimary),
+                cursorBrush = SolidColor(colors.accent),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth().padding(top = AssisterSpacing.s).border(AssisterSizes.Stroke.hairline, colors.borderStrong, AssisterTheme.shapes.control).padding(AssisterSpacing.s),
                 decorationBox = { field -> Box { if (email.isEmpty()) Text("Email", color = colors.textMuted, style = type.body); field() } },
             )
             BasicTextField(
-                value = password, onValueChange = { password = it }, singleLine = true, enabled = !state.accountBusy,
-                textStyle = type.body.copy(color = colors.textPrimary), cursorBrush = SolidColor(colors.accent),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), visualTransformation = PasswordVisualTransformation(),
+                value = password,
+                onValueChange = { password = it },
+                singleLine = true,
+                enabled = !state.accountBusy,
+                textStyle = type.body.copy(color = colors.textPrimary),
+                cursorBrush = SolidColor(colors.accent),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth().padding(top = AssisterSpacing.s).border(AssisterSizes.Stroke.hairline, colors.borderStrong, AssisterTheme.shapes.control).padding(AssisterSpacing.s),
                 decorationBox = { field -> Box { if (password.isEmpty()) Text("Пароль", color = colors.textMuted, style = type.body); field() } },
             )
-            Text(if (state.accountBusy) "Входим…" else "Войти", Modifier.clickable(enabled = !state.accountBusy && email.isNotBlank() && password.isNotEmpty(), role = Role.Button) {
-                val enteredPassword = password
-                password = ""
-                onSignIn(email, enteredPassword)
-            }.padding(top = AssisterSpacing.s), color = colors.accent, style = type.bodyStrong)
+            Text(
+                text = if (state.accountBusy) "Входим…" else "Войти",
+                modifier = Modifier.clickable(enabled = !state.accountBusy && email.isNotBlank() && password.isNotEmpty(), role = Role.Button) {
+                    val enteredPassword = password
+                    password = ""
+                    onSignIn(email, enteredPassword)
+                }.padding(top = AssisterSpacing.s),
+                color = colors.accent,
+                style = type.bodyStrong,
+            )
         }
         state.accountError?.let { Text(it, color = colors.danger, style = type.caption) }
     }

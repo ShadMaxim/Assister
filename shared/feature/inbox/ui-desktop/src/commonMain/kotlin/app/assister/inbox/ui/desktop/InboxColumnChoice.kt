@@ -32,15 +32,16 @@ internal fun InboxColumnChoice(column: InboxColumnItem, enabled: Boolean, modifi
     val colors = AssisterTheme.colors
     val shape = AssisterTheme.shapes.item
     Box(
-        modifier.heightIn(min = InboxColumnChoiceDimens.inboxChoice)
+        modifier = modifier.heightIn(min = InboxColumnChoiceDimens.inboxChoice)
             .background(if (column.selected) colors.chipSelected else colors.surfaceSidebar, shape)
             .border(InboxColumnChoiceDimens.hairlineStroke, if (column.selected) colors.chipSelectedBorder else colors.borderStrong, shape)
             .selectable(selected = column.selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = InboxColumnChoiceDimens.spacingS, vertical = InboxColumnChoiceDimens.spacingXxs),
         contentAlignment = Alignment.Center,
-    ) {
-        Text(if (column.selected) "${column.title}  ✓" else column.title, style = AssisterTheme.typography.body, color = colors.textPrimary)
-    }
+        content = {
+            Text(if (column.selected) "${column.title}  ✓" else column.title, style = AssisterTheme.typography.body, color = colors.textPrimary)
+        },
+    )
 }
 
 @Composable

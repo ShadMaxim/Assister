@@ -16,7 +16,8 @@ fun SearchDialog(component: SearchComponent) {
     Dialog(
         onDismissRequest = { component.onIntent(SearchIntent.Dismiss) },
         properties = DialogProperties(dismissOnBackPress = !state.saving, usePlatformDefaultWidth = false),
-    ) {
-        SearchScreen(state, component::onIntent) { component.onIntent(SearchIntent.Dismiss) }
-    }
+        content = {
+            SearchScreen(state, component::onIntent) { component.onIntent(SearchIntent.Dismiss) }
+        },
+    )
 }

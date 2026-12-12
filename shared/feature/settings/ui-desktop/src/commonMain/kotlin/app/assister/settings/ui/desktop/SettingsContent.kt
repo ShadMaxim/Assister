@@ -62,8 +62,14 @@ fun SettingsContent(component: SettingsComponent) {
                     Spacer(Modifier.fillMaxWidth().height(AssisterSizes.Stroke.hairline).background(colors.borderDefault))
                     AppToggleRow("Запускать при входе в систему", state.launchAtLogin, state.launchStatus, component::setLaunchAtLogin, colors, type)
                     Spacer(Modifier.fillMaxWidth().height(AssisterSizes.Stroke.hairline).background(colors.borderDefault))
-                    AppToggleRow("Быстро добавить поверх приложений", state.hotKeyEnabled,
-                        "${AssisterTheme.shortcuts.quickAdd} · ${state.hotKeyStatus}", component::setHotKeyEnabled, colors, type)
+                    AppToggleRow(
+                        title = "Быстро добавить поверх приложений",
+                        checked = state.hotKeyEnabled,
+                        detail = "${AssisterTheme.shortcuts.quickAdd} · ${state.hotKeyStatus}",
+                        onChange = component::setHotKeyEnabled,
+                        colors = colors,
+                        type = type,
+                    )
                 }
             } else if (voiceSelected) {
                 Text("ГОЛОС", style = type.label, color = colors.textMuted)

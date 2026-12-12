@@ -45,8 +45,13 @@ class DeadlineRemindersStep(
                 val at = deadlineReminderTime(date, time, settings)
                 val expires = at.expiresAt.toEpochMilliseconds()
                 if (expires + DEADLINE_REMINDER_GRACE_MILLIS <= now) return@mapNotNull null
-                DeadlineReminder(card.id, card.title, "${card.deadline}/${card.deadlineTime.orEmpty()}",
-                    at.remindAt.toEpochMilliseconds(), expires)
+                DeadlineReminder(
+                    cardId = card.id,
+                    title = card.title,
+                    deadlineKey = "${card.deadline}/${card.deadlineTime.orEmpty()}",
+                    remindAtMillis = at.remindAt.toEpochMilliseconds(),
+                    expiresAtMillis = expires,
+                )
             }
             reminders.replace(schedule)
         }.retryWhen { _, _ ->

@@ -70,10 +70,11 @@ private fun SearchResults_CardsPreview() {
 private fun SearchResults_MixedPreview() {
     AssisterPreview {
         SearchResults(
-            previewSearch.copy(items = persistentListOf(previewSearchItem, previewSearchItem.copy(
+            state = previewSearch.copy(items = persistentListOf(previewSearchItem, previewSearchItem.copy(
                 id = "project", title = "Релизы", titleMatches = persistentListOf(0..4), metadata = "Проект", isProject = true,
             ))),
-            {}, Modifier.fillMaxWidth(),
+            onIntent = {},
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

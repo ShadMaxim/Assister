@@ -51,48 +51,73 @@ internal fun CommandBar(
 ) {
     val colors = AssisterTheme.colors
     Row(
-        modifier.height(CommandBarDimens.commandBar)
+        modifier = modifier.height(CommandBarDimens.commandBar)
             .background(colors.surfaceRaised, AssisterTheme.shapes.panel)
             .border(CommandBarDimens.hairlineStroke, colors.borderStrong, AssisterTheme.shapes.panel)
             .padding(start = CommandBarDimens.spacingL, end = CommandBarDimens.spacingS),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(CommandBarDimens.spacingM),
-    ) {
-        Row(Modifier.weight(1f).height(CommandBarDimens.commandBar)
-            .semantics { contentDescription = if (onSearch == null) "Поиск и команды недоступны" else "Поиск и команды" }
-            .clickable(enabled = onSearch != null, role = Role.Button) { onSearch?.invoke() },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(CommandBarDimens.spacingM)) {
-            val iconColor = colors.textMuted
-            Canvas(Modifier.size(CommandBarDimens.spacingXl)) {
-                val stroke = CommandBarDimens.progressStroke.toPx()
-                drawLine(iconColor, Offset(size.width * .2f, size.height * .3f), Offset(size.width * .45f, size.height * .5f), stroke, StrokeCap.Round)
-                drawLine(iconColor, Offset(size.width * .45f, size.height * .5f), Offset(size.width * .2f, size.height * .7f), stroke, StrokeCap.Round)
-                drawLine(iconColor, Offset(size.width * .56f, size.height * .74f), Offset(size.width * .85f, size.height * .74f), stroke, StrokeCap.Round)
-            }
-            Text(placeholder, Modifier.weight(1f), style = AssisterTheme.typography.body, color = colors.textMuted,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (onSearch == null) Text("скоро", style = AssisterTheme.typography.meta, color = colors.textMuted, maxLines = 1)
-            Text(AssisterTheme.shortcuts.search, Modifier.border(CommandBarDimens.hairlineStroke, colors.borderStrong, AssisterTheme.shapes.item)
-                .padding(horizontal = CommandBarDimens.spacingXs), style = AssisterTheme.typography.meta, color = colors.textMuted, maxLines = 1)
-        }
-        Row(Modifier.height(CommandBarDimens.statusBar)
-            .background(if (onVoice != null) colors.accent else colors.controlOff, AssisterTheme.shapes.card)
-            .semantics { contentDescription = if (onVoice == null) "Голосовая команда недоступна" else "Голосовая команда" }
-            .clickable(enabled = onVoice != null, role = Role.Button) { onVoice?.invoke() }
-            .padding(horizontal = CommandBarDimens.spacingM),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CommandBarDimens.spacingXs)) {
-            val iconColor = if (onVoice != null) colors.onAccent else colors.textMuted
-            Canvas(Modifier.size(CommandBarDimens.checkbox)) {
-                val stroke = CommandBarDimens.progressStroke.toPx()
-                drawRoundRect(iconColor, topLeft = Offset(size.width * .35f, size.height * .1f), size = Size(size.width * .3f, size.height * .5f),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * .15f), style = Stroke(stroke))
-                drawArc(iconColor, 0f, 180f, false, Offset(size.width * .16f, size.height * .31f), Size(size.width * .68f, size.height * .5f), style = Stroke(stroke, cap = StrokeCap.Round))
-                drawLine(iconColor, Offset(size.width * .5f, size.height * .81f), Offset(size.width * .5f, size.height * .98f), stroke, StrokeCap.Round)
-            }
-            Text(AssisterTheme.shortcuts.voice, style = AssisterTheme.typography.meta, color = iconColor, maxLines = 1)
-        }
-    }
+        content = {
+            Row(
+                modifier = Modifier.weight(1f).height(CommandBarDimens.commandBar)
+                    .semantics { contentDescription = if (onSearch == null) "Поиск и команды недоступны" else "Поиск и команды" }
+                    .clickable(enabled = onSearch != null, role = Role.Button) { onSearch?.invoke() },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(CommandBarDimens.spacingM),
+                content = {
+                val iconColor = colors.textMuted
+                Canvas(Modifier.size(CommandBarDimens.spacingXl)) {
+                    val stroke = CommandBarDimens.progressStroke.toPx()
+                    drawLine(iconColor, Offset(size.width * .2f, size.height * .3f), Offset(size.width * .45f, size.height * .5f), stroke, StrokeCap.Round)
+                    drawLine(iconColor, Offset(size.width * .45f, size.height * .5f), Offset(size.width * .2f, size.height * .7f), stroke, StrokeCap.Round)
+                    drawLine(iconColor, Offset(size.width * .56f, size.height * .74f), Offset(size.width * .85f, size.height * .74f), stroke, StrokeCap.Round)
+                }
+                Text(
+                    text = placeholder,
+                    modifier = Modifier.weight(1f),
+                    style = AssisterTheme.typography.body,
+                    color = colors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (onSearch == null) Text("скоро", style = AssisterTheme.typography.meta, color = colors.textMuted, maxLines = 1)
+                Text(
+                    text = AssisterTheme.shortcuts.search,
+                    modifier = Modifier.border(CommandBarDimens.hairlineStroke, colors.borderStrong, AssisterTheme.shapes.item)
+                        .padding(horizontal = CommandBarDimens.spacingXs),
+                    style = AssisterTheme.typography.meta,
+                    color = colors.textMuted,
+                    maxLines = 1,
+                )
+            },
+            )
+            Row(
+                modifier = Modifier.height(CommandBarDimens.statusBar)
+                    .background(if (onVoice != null) colors.accent else colors.controlOff, AssisterTheme.shapes.card)
+                    .semantics { contentDescription = if (onVoice == null) "Голосовая команда недоступна" else "Голосовая команда" }
+                    .clickable(enabled = onVoice != null, role = Role.Button) { onVoice?.invoke() }
+                    .padding(horizontal = CommandBarDimens.spacingM),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(CommandBarDimens.spacingXs),
+                content = {
+                val iconColor = if (onVoice != null) colors.onAccent else colors.textMuted
+                Canvas(Modifier.size(CommandBarDimens.checkbox)) {
+                    val stroke = CommandBarDimens.progressStroke.toPx()
+                    drawRoundRect(
+                        color = iconColor,
+                        topLeft = Offset(size.width * .35f, size.height * .1f),
+                        size = Size(size.width * .3f, size.height * .5f),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * .15f),
+                        style = Stroke(stroke),
+                    )
+                    drawArc(iconColor, 0f, 180f, false, Offset(size.width * .16f, size.height * .31f), Size(size.width * .68f, size.height * .5f), style = Stroke(stroke, cap = StrokeCap.Round))
+                    drawLine(iconColor, Offset(size.width * .5f, size.height * .81f), Offset(size.width * .5f, size.height * .98f), stroke, StrokeCap.Round)
+                }
+                Text(AssisterTheme.shortcuts.voice, style = AssisterTheme.typography.meta, color = iconColor, maxLines = 1)
+            },
+            )
+        },
+    )
 }
 
 @Composable

@@ -59,29 +59,50 @@ fun ChecklistRow(item: ChecklistEntry, onIntent: (BoardIntent) -> Unit, returnFo
         if (submitted != null && !item.busy && !item.error && item.title == submitted) { editing = false; submitted = null }
     }
     Column {
-        Row(Modifier.fillMaxWidth().heightIn(min = ChecklistRowDimens.navItem), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(ChecklistRowDimens.spacingXs)) {
-            Box(Modifier.size(ChecklistRowDimens.navItem).semantics { contentDescription = "Статус пункта ${item.title}" }
-                .clickable(enabled = !item.busy, role = Role.Checkbox) { onIntent(BoardIntent.SetChecklistItemDone(item.id, !item.isDone)) }, contentAlignment = Alignment.Center) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = ChecklistRowDimens.navItem),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ChecklistRowDimens.spacingXs),
+            content = {
+            Box(
+                modifier = Modifier.size(ChecklistRowDimens.navItem).semantics { contentDescription = "Статус пункта ${item.title}" }
+                    .clickable(enabled = !item.busy, role = Role.Checkbox) { onIntent(BoardIntent.SetChecklistItemDone(item.id, !item.isDone)) },
+                contentAlignment = Alignment.Center,
+                content = {
                 AssisterCheckbox(item.isDone, { if (!item.busy) onIntent(BoardIntent.SetChecklistItemDone(item.id, it)) })
-            }
+            },
+            )
             if (editing) {
                 fun save() { if (!item.busy && draft.isNotBlank()) { submitted = draft.trim(); onIntent(BoardIntent.RenameChecklistItem(item.id, draft.trim())) } }
-                AssisterTextField(draft, { if (!item.busy) { draft = it; submitted = null } }, "Пункт", ::save,
-                    Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "Редактировать пункт ${item.id}" }.onPreviewKeyEvent { event ->
+                AssisterTextField(
+                    value = draft,
+                    onValueChange = { if (!item.busy) { draft = it; submitted = null } },
+                    placeholder = "Пункт",
+                    onSubmit = ::save,
+                    modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "Редактировать пункт ${item.id}" }.onPreviewKeyEvent { event ->
                         if (event.key == Key.Escape && event.type == KeyEventType.KeyDown) { if (!item.busy) { editing = false; submitted = null; returnFocus() }; true } else false
-                    })
+                    },
+                )
             } else {
-                Text(item.title, Modifier.weight(1f).semantics { contentDescription = "Изменить пункт ${item.title}" }
-                    .clickable(enabled = !item.busy, role = Role.Button) { draft = item.title; submitted = null; editing = true }.padding(vertical = ChecklistRowDimens.spacingXs),
-                    style = typography.body, color = if (item.isDone) colors.textDone else colors.textPrimary,
-                    textDecoration = if (item.isDone) TextDecoration.LineThrough else TextDecoration.None)
+                Text(
+                    text = item.title,
+                    modifier = Modifier.weight(1f).semantics { contentDescription = "Изменить пункт ${item.title}" }
+                        .clickable(enabled = !item.busy, role = Role.Button) { draft = item.title; submitted = null; editing = true }.padding(vertical = ChecklistRowDimens.spacingXs),
+                    style = typography.body,
+                    color = if (item.isDone) colors.textDone else colors.textPrimary,
+                    textDecoration = if (item.isDone) TextDecoration.LineThrough else TextDecoration.None,
+                )
             }
-            Box(Modifier.size(ChecklistRowDimens.navItem).semantics { contentDescription = "Удалить пункт ${item.title}" }
-                .clickable(enabled = !item.busy, role = Role.Button) { onIntent(BoardIntent.DeleteChecklistItem(item.id)) }, contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier.size(ChecklistRowDimens.navItem).semantics { contentDescription = "Удалить пункт ${item.title}" }
+                    .clickable(enabled = !item.busy, role = Role.Button) { onIntent(BoardIntent.DeleteChecklistItem(item.id)) },
+                contentAlignment = Alignment.Center,
+                content = {
                 Text("×", style = typography.body, color = colors.textMuted)
-            }
-        }
+            },
+            )
+        },
+        )
         if (item.error) Text("Не удалось изменить пункт. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
     }
 }

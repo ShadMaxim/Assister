@@ -39,8 +39,11 @@ internal fun MyWeekCard(card: MyWeekCardItem, onIntent: (MyWeekIntent) -> Unit) 
     val colors = AssisterTheme.colors
     val haptic = LocalHapticFeedback.current
     Row(Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.listRow), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Выполнено: ${card.title}" }
-            .toggleable(card.isDone, enabled = !card.statusSaving, role = Role.Checkbox) { if (it) haptic.performHapticFeedback(HapticFeedbackType.Confirm); onIntent(MyWeekIntent.SetCardDone(card.id, it)) }, contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Выполнено: ${card.title}" }
+                .toggleable(card.isDone, enabled = !card.statusSaving, role = Role.Checkbox) { if (it) haptic.performHapticFeedback(HapticFeedbackType.Confirm); onIntent(MyWeekIntent.SetCardDone(card.id, it)) },
+            contentAlignment = Alignment.Center,
+            content = {
             val corner = AssisterRadius.tag
             val stroke = AssisterSizes.Stroke.control
             Canvas(Modifier.size(AssisterSizes.Android.checkbox)) {
@@ -54,14 +57,25 @@ internal fun MyWeekCard(card: MyWeekCardItem, onIntent: (MyWeekIntent) -> Unit) 
                     drawRoundRect(colors.controlBorder, Offset(width / 2, width / 2), Size(size.width - width, size.height - width), cornerRadius = radius, style = Stroke(width))
                 }
             }
-        }
-        Column(Modifier.weight(1f).heightIn(min = AssisterSizes.Android.touchTarget).clickable(role = Role.Button) { onIntent(MyWeekIntent.OpenCard(card.id)) }
-            .padding(vertical = AssisterSpacing.s, horizontal = AssisterSpacing.xs), verticalArrangement = Arrangement.Center) {
-            Text(card.title, style = AssisterTheme.typography.body, color = if (card.isDone) colors.textDone else colors.textPrimary,
-                textDecoration = if (card.isDone) TextDecoration.LineThrough else TextDecoration.None, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        },
+        )
+        Column(
+            modifier = Modifier.weight(1f).heightIn(min = AssisterSizes.Android.touchTarget).clickable(role = Role.Button) { onIntent(MyWeekIntent.OpenCard(card.id)) }
+                .padding(vertical = AssisterSpacing.s, horizontal = AssisterSpacing.xs),
+            verticalArrangement = Arrangement.Center,
+            content = {
+            Text(
+                text = card.title,
+                style = AssisterTheme.typography.body,
+                color = if (card.isDone) colors.textDone else colors.textPrimary,
+                textDecoration = if (card.isDone) TextDecoration.LineThrough else TextDecoration.None,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
             AssisterCardMeta(cardMetaParts(card.deadline, card.isOverdue, card.isDone, card.checklistDone, card.checklistTotal, card.commentCount, card.carryCount), card.isDone)
             if (card.statusError) Text("Не удалось изменить статус. Попробуйте ещё раз.", style = AssisterTheme.typography.caption, color = colors.danger)
-        }
+        },
+        )
     }
 }
 

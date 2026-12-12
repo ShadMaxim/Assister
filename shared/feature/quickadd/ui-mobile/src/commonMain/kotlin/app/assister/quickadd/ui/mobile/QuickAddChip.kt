@@ -25,14 +25,19 @@ import app.assister.quickadd.ui.preview.previewQuickAddProjectChip
 @Composable
 internal fun QuickAddChip(chip: QuickAddChip, enabled: Boolean, onClick: () -> Unit) {
     val colors = AssisterTheme.colors
-    Row(Modifier.heightIn(min = AssisterSizes.Android.touchTarget).background(colors.bgBase, AssisterTheme.shapes.chip)
-        .border(AssisterSizes.Stroke.hairline, if (chip.expanded) colors.accent else colors.borderStrong, AssisterTheme.shapes.chip)
-        .semantics { contentDescription = "${chip.key}: ${chip.value}" }
-        .clickable(enabled = enabled && chip.enabled, role = Role.Button, onClick = onClick)
-        .padding(horizontal = AssisterSpacing.toast), horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier.heightIn(min = AssisterSizes.Android.touchTarget).background(colors.bgBase, AssisterTheme.shapes.chip)
+            .border(AssisterSizes.Stroke.hairline, if (chip.expanded) colors.accent else colors.borderStrong, AssisterTheme.shapes.chip)
+            .semantics { contentDescription = "${chip.key}: ${chip.value}" }
+            .clickable(enabled = enabled && chip.enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = AssisterSpacing.toast),
+        horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+        content = {
         Text(chip.key, style = AssisterTheme.typography.meta, color = colors.textSecondary, maxLines = 1)
         Text(chip.value, style = AssisterTheme.typography.caption, color = if (chip.enabled) colors.textPrimary else colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+    },
+    )
 }
 
 @Composable

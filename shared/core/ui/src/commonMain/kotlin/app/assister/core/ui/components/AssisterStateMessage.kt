@@ -30,10 +30,14 @@ fun AssisterStateMessage(message: String, modifier: Modifier = Modifier, onRetry
     Column(modifier.padding(AssisterStateMessageDimens.spacingXl), verticalArrangement = Arrangement.spacedBy(AssisterStateMessageDimens.spacingS)) {
         Text(message, style = AssisterTheme.typography.body, color = colors.textMuted)
         if (onRetry != null) {
-            Text("Повторить", Modifier.background(colors.surfaceRaised, AssisterTheme.shapes.control)
-                .border(AssisterStateMessageDimens.hairlineStroke, colors.borderStrong, AssisterTheme.shapes.control)
-                .clickable(role = Role.Button, onClick = onRetry).padding(horizontal = AssisterStateMessageDimens.spacingL, vertical = AssisterStateMessageDimens.spacingS),
-                style = AssisterTheme.typography.bodyStrong, color = colors.textPrimary)
+            Text(
+                text = "Повторить",
+                modifier = Modifier.background(colors.surfaceRaised, AssisterTheme.shapes.control)
+                    .border(AssisterStateMessageDimens.hairlineStroke, colors.borderStrong, AssisterTheme.shapes.control)
+                    .clickable(role = Role.Button, onClick = onRetry).padding(horizontal = AssisterStateMessageDimens.spacingL, vertical = AssisterStateMessageDimens.spacingS),
+                style = AssisterTheme.typography.bodyStrong,
+                color = colors.textPrimary,
+            )
         }
     }
 }

@@ -32,63 +32,68 @@ internal fun DroidNav(
 ) {
     val colors = AssisterTheme.colors
     Row(
-        Modifier.fillMaxWidth().height(AssisterSizes.Android.bottomNav)
+        modifier = Modifier.fillMaxWidth().height(AssisterSizes.Android.bottomNav)
             .background(colors.surfaceSidebar)
             .drawBehind {
                 drawLine(
-                    colors.borderDefault,
-                    Offset.Zero,
-                    Offset(size.width, 0f),
-                    AssisterSizes.Stroke.hairline.toPx()
+                    color = colors.borderDefault,
+                    start = Offset.Zero,
+                    end = Offset(size.width, 0f),
+                    strokeWidth = AssisterSizes.Stroke.hairline.toPx(),
                 )
             },
         verticalAlignment = Alignment.CenterVertically,
-    ) {
-        NavItem(
-            0,
-            "Моя неделя",
-            selected == DroidTab.Week,
-            Modifier.weight(1f),
-            { onTab(DroidTab.Week) })
-        NavItem(
-            1,
-            "Проекты",
-            selected == DroidTab.Projects,
-            Modifier.weight(1f),
-            { onTab(DroidTab.Projects) })
-        Box(
-            modifier = Modifier.padding(horizontal = AssisterSpacing.columnInset)
-                .size(AssisterSizes.Android.micButton)
-                .drawBehind {
-                    if (recording) drawCircle(
-                        colors.accent.copy(alpha = 0.18f),
-                        radius = size.minDimension / 2 + AssisterSpacing.columnInset.toPx()
-                    )
-                }
-                .background(colors.accent, CircleShape)
-                .clickable(role = Role.Button, onClick = onVoice)
-                .semantics {
-                    contentDescription =
-                        if (recording) "Голосовая команда, идёт запись" else "Голосовая команда"
-                    toggleableState = ToggleableState(value = recording)
-                },
-            contentAlignment = Alignment.Center,
-        ) { NavIcon(icon = 4, color = colors.onAccent) }
-        NavItem(
-            icon = 2,
-            label = "Входящие",
-            selected = selected == DroidTab.Inbox,
-            modifier = Modifier.weight(1f),
-            onClick = { onTab(DroidTab.Inbox) },
-            count = count
-        )
-        NavItem(
-            3,
-            "Архив",
-            selected == DroidTab.Archive,
-            Modifier.weight(1f),
-            { onTab(DroidTab.Archive) })
-    }
+        content = {
+            NavItem(
+                icon = 0,
+                label = "Моя неделя",
+                selected = selected == DroidTab.Week,
+                modifier = Modifier.weight(1f),
+                onClick = { onTab(DroidTab.Week) },
+            )
+            NavItem(
+                icon = 1,
+                label = "Проекты",
+                selected = selected == DroidTab.Projects,
+                modifier = Modifier.weight(1f),
+                onClick = { onTab(DroidTab.Projects) },
+            )
+            Box(
+                modifier = Modifier.padding(horizontal = AssisterSpacing.columnInset)
+                    .size(AssisterSizes.Android.micButton)
+                    .drawBehind {
+                        if (recording) drawCircle(
+                            color = colors.accent.copy(alpha = 0.18f),
+                            radius = size.minDimension / 2 + AssisterSpacing.columnInset.toPx(),
+                        )
+                    }
+                    .background(colors.accent, CircleShape)
+                    .clickable(role = Role.Button, onClick = onVoice)
+                    .semantics {
+                        contentDescription =
+                            if (recording) "Голосовая команда, идёт запись" else "Голосовая команда"
+                        toggleableState = ToggleableState(value = recording)
+                    },
+                contentAlignment = Alignment.Center,
+                content = { NavIcon(icon = 4, color = colors.onAccent) },
+            )
+            NavItem(
+                icon = 2,
+                label = "Входящие",
+                selected = selected == DroidTab.Inbox,
+                modifier = Modifier.weight(1f),
+                onClick = { onTab(DroidTab.Inbox) },
+                count = count
+            )
+            NavItem(
+                icon = 3,
+                label = "Архив",
+                selected = selected == DroidTab.Archive,
+                modifier = Modifier.weight(1f),
+                onClick = { onTab(DroidTab.Archive) },
+            )
+        },
+    )
 }
 
 @Composable

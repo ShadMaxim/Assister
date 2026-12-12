@@ -85,246 +85,261 @@ internal fun CardScreen(
     Column(modifier.fillMaxSize().imePadding().background(colors.bgBase)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(AssisterSizes.Android.touchTarget)
+                modifier = Modifier.size(AssisterSizes.Android.touchTarget)
                     .semantics { contentDescription = "Назад к доске" }
                     .clickable(
                         enabled = !card.titleSaving && !card.descriptionSaving,
-                        role = Role.Button
-                    ) { onIntent(BoardIntent.CloseCard) }, contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "‹",
-                    style = typography.screenTitle,
-                    color = colors.textPrimary,
-                )
-            }
-            Text(
-                "${card.projectName} / ${card.columnName}".uppercase(),
-                Modifier.weight(1f),
-                style = typography.meta,
-                color = colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Box {
-                Box(
-                    Modifier.size(AssisterSizes.Android.touchTarget)
-                        .semantics { contentDescription = "Действия карточки" }
-                        .clickable(role = Role.Button) { menu = true },
-                    contentAlignment = Alignment.Center
-                ) {
+                        role = Role.Button,
+                        onClick = { onIntent(BoardIntent.CloseCard) },
+                    ),
+                contentAlignment = Alignment.Center,
+                content = {
                     Text(
-                        text = "⋮",
+                        text = "‹",
                         style = typography.screenTitle,
                         color = colors.textPrimary,
                     )
-                }
+                },
+            )
+            Text(
+                text = "${card.projectName} / ${card.columnName}".uppercase(),
+                modifier = Modifier.weight(1f),
+                style = typography.meta,
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Box {
+                Box(
+                    modifier = Modifier.size(AssisterSizes.Android.touchTarget)
+                        .semantics { contentDescription = "Действия карточки" }
+                        .clickable(role = Role.Button) { menu = true },
+                    contentAlignment = Alignment.Center,
+                    content = {
+                        Text(
+                            text = "⋮",
+                            style = typography.screenTitle,
+                            color = colors.textPrimary,
+                        )
+                    },
+                )
                 DropdownMenu(
                     expanded = menu,
                     onDismissRequest = { menu = false },
-                    containerColor = colors.surfaceRaised
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Удалить карточку", color = colors.danger) },
-                        enabled = !card.deleting,
-                        onClick = { menu = false; attemptedDelete = false; confirmDelete = true })
-                }
+                    containerColor = colors.surfaceRaised,
+                    content = {
+                        DropdownMenuItem(
+                            text = { Text("Удалить карточку", color = colors.danger) },
+                            enabled = !card.deleting,
+                            onClick = { menu = false; attemptedDelete = false; confirmDelete = true })
+                    },
+                )
             }
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(AssisterSpacing.xl),
-            verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xl)
-        ) {
-            CardEditableField(
-                card.id,
-                "заголовок",
-                card.title,
-                false,
-                card.titleSaving,
-                card.titleError,
-                { onIntent(BoardIntent.SetCardTitle(card.id, it)) },
-                {})
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget)
-                    .background(colors.surfaceRaised, AssisterTheme.shapes.control).border(
-                        AssisterSizes.Stroke.hairline,
-                        colors.borderDefault,
-                        AssisterTheme.shapes.control
-                    )
-                    .clickable(enabled = !card.statusSaving, role = Role.Button) {
-                        if (!card.isDone) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                        onIntent(
-                            BoardIntent.SetCardDone(card.id, !card.isDone)
+            verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xl),
+            content = {
+                CardEditableField(
+                    cardId = card.id,
+                    label = "заголовок",
+                    value = card.title,
+                    multiline = false,
+                    saving = card.titleSaving,
+                    error = card.titleError,
+                    onSave = { onIntent(BoardIntent.SetCardTitle(card.id, it)) },
+                    onReturnFocus = {},
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget)
+                        .background(colors.surfaceRaised, AssisterTheme.shapes.control).border(
+                            width = AssisterSizes.Stroke.hairline,
+                            color = colors.borderDefault,
+                            shape = AssisterTheme.shapes.control,
+                        )
+                        .clickable(enabled = !card.statusSaving, role = Role.Button) {
+                            if (!card.isDone) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            onIntent(
+                                BoardIntent.SetCardDone(card.id, !card.isDone)
+                            )
+                        },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = {
+                        AssisterCheckbox(
+                            checked = card.isDone,
+                            onCheckedChange = { if (it) haptic.performHapticFeedback(HapticFeedbackType.Confirm); onIntent(BoardIntent.SetCardDone(card.id, it)) },
+                            enabled = !card.statusSaving,
+                        )
+                        Spacer(Modifier.width(AssisterSpacing.s))
+                        Text(
+                            text = if (card.isDone) "Вернуть в работу" else "Отметить выполненной",
+                            style = typography.bodyStrong,
+                            color = colors.textPrimary,
                         )
                     },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                AssisterCheckbox(
-                    card.isDone,
-                    { if (it) haptic.performHapticFeedback(HapticFeedbackType.Confirm); onIntent(BoardIntent.SetCardDone(card.id, it)) },
-                    enabled = !card.statusSaving
                 )
-                Spacer(Modifier.width(AssisterSpacing.s))
-                Text(
-                    if (card.isDone) "Вернуть в работу" else "Отметить выполненной",
-                    style = typography.bodyStrong,
-                    color = colors.textPrimary
+                if (card.statusError) Text(
+                    text = "Не удалось изменить статус. Попробуйте ещё раз.",
+                    style = typography.caption,
+                    color = colors.danger,
                 )
-            }
-            if (card.statusError) Text(
-                "Не удалось изменить статус. Попробуйте ещё раз.",
-                style = typography.caption,
-                color = colors.danger
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
-                Text(
-                    text = "дедлайн · ${card.deadline?.let(::displayDeadline) ?: "не задан"}",
-                    style = typography.body,
-                    color = if (card.isOverdue) colors.danger else colors.textSecondary
-                )
-                Text(
-                    text = "колонка · ${card.columnName}",
-                    style = typography.body,
-                    color = colors.textSecondary
-                )
-                if (!deadlineEditing) {
+                Column(verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
                     Text(
-                        "Изменить дату",
-                        Modifier.clickable(role = Role.Button) {
-                            deadlineDraft =
-                                card.deadline?.let(::displayDeadline) ?: ""; deadlineInvalid =
-                            false; deadlineEditing = true
-                        }.padding(AssisterSpacing.xs),
-                        style = typography.caption,
-                        color = colors.textPrimary
+                        text = "дедлайн · ${card.deadline?.let(::displayDeadline) ?: "не задан"}",
+                        style = typography.body,
+                        color = if (card.isOverdue) colors.danger else colors.textSecondary
                     )
-                } else {
-                    DeadlinePickerButton(deadlineDraft, { deadlineDraft = it; deadlineInvalid = false; deadlinePending = false }, enabled = !card.deadlineSaving)
-                    if (deadlineInvalid) Text(
-                        "Выберите дату в календаре.",
-                        style = typography.caption,
-                        color = colors.danger
+                    Text(
+                        text = "колонка · ${card.columnName}",
+                        style = typography.body,
+                        color = colors.textSecondary
                     )
-                    if (card.deadlineError && deadlinePending) Text(
-                        "Не удалось сохранить дату. Попробуйте ещё раз.",
-                        style = typography.caption,
-                        color = colors.danger
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.m)) {
+                    if (!deadlineEditing) {
                         Text(
-                            "Сохранить",
-                            Modifier.clickable(
-                                enabled = !card.deadlineSaving,
-                                role = Role.Button,
-                                onClick = ::saveDeadline
-                            ).padding(AssisterSpacing.xs),
-                            style = typography.caption,
-                            color = colors.textPrimary
-                        )
-                        if (card.deadline != null) Text(
-                            "Снять дату",
-                            Modifier.clickable(
-                                enabled = !card.deadlineSaving,
-                                role = Role.Button
-                            ) {
-                                deadlineSubmitted = null
-                                deadlinePending = true
-                                onIntent(BoardIntent.SetCardDeadline(card.id, null))
+                            text = "Изменить дату",
+                            modifier = Modifier.clickable(role = Role.Button) {
+                                deadlineDraft =
+                                    card.deadline?.let(::displayDeadline) ?: ""; deadlineInvalid =
+                                false; deadlineEditing = true
                             }.padding(AssisterSpacing.xs),
                             style = typography.caption,
-                            color = colors.textPrimary
+                            color = colors.textPrimary,
                         )
-                        Text(
-                            text = "Отмена",
-                            modifier = Modifier
-                                .clickable(
-                                    enabled = !card.deadlineSaving,
-                                    role = Role.Button
-                                ) { deadlineEditing = false; deadlinePending = false }
-                                .padding(AssisterSpacing.xs),
+                    } else {
+                        DeadlinePickerButton(deadlineDraft, { deadlineDraft = it; deadlineInvalid = false; deadlinePending = false }, enabled = !card.deadlineSaving)
+                        if (deadlineInvalid) Text(
+                            text = "Выберите дату в календаре.",
                             style = typography.caption,
-                            color = colors.textSecondary)
+                            color = colors.danger,
+                        )
+                        if (card.deadlineError && deadlinePending) Text(
+                            text = "Не удалось сохранить дату. Попробуйте ещё раз.",
+                            style = typography.caption,
+                            color = colors.danger,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.m)) {
+                            Text(
+                                text = "Сохранить",
+                                modifier = Modifier.clickable(
+                                    enabled = !card.deadlineSaving,
+                                    role = Role.Button,
+                                    onClick = ::saveDeadline
+                                ).padding(AssisterSpacing.xs),
+                                style = typography.caption,
+                                color = colors.textPrimary,
+                            )
+                            if (card.deadline != null) Text(
+                                text = "Снять дату",
+                                modifier = Modifier.clickable(
+                                    enabled = !card.deadlineSaving,
+                                    role = Role.Button,
+                                    onClick = {
+                                        deadlineSubmitted = null
+                                        deadlinePending = true
+                                        onIntent(BoardIntent.SetCardDeadline(card.id, null))
+                                    },
+                                ).padding(AssisterSpacing.xs),
+                                style = typography.caption,
+                                color = colors.textPrimary,
+                            )
+                            Text(
+                                text = "Отмена",
+                                modifier = Modifier
+                                    .clickable(
+                                        enabled = !card.deadlineSaving,
+                                        role = Role.Button,
+                                        onClick = { deadlineEditing = false; deadlinePending = false },
+                                    )
+                                    .padding(AssisterSpacing.xs),
+                                style = typography.caption,
+                                color = colors.textSecondary)
+                        }
                     }
                 }
-            }
-            LabelSection(card, onIntent, {})
-            CardEditableField(
-                card.id,
-                "описание",
-                card.description,
-                true,
-                card.descriptionSaving,
-                card.descriptionError,
-                { onIntent(BoardIntent.SetCardDescription(card.id, it)) },
-                {})
-            ChecklistSection(card, onIntent, {})
-            CardLinksSection(card, onIntent, {})
-            CardTimelineSection(card) {
-        Column(Modifier.fillMaxWidth().background(colors.bgBase).padding(AssisterSpacing.m)) {
-            if (card.commentError && commentVersion != null) Text(
-                "Не удалось отправить комментарий. Попробуйте ещё раз.",
-                style = typography.caption,
-                color = colors.danger
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)
-            ) {
-                AssisterTextField(
-                    comment,
-                    {
-                        if (!card.commentAdding) {
-                            comment = it; commentVersion = null
-                        }
-                    },
-                    "Комментарий к карточке",
-                    ::sendComment,
-                    Modifier.weight(1f).semantics { contentDescription = "Новый комментарий" },
-                    readOnly = card.commentAdding
+                LabelSection(card, onIntent, {})
+                CardEditableField(
+                    cardId = card.id,
+                    label = "описание",
+                    value = card.description,
+                    multiline = true,
+                    saving = card.descriptionSaving,
+                    error = card.descriptionError,
+                    onSave = { onIntent(BoardIntent.SetCardDescription(card.id, it)) },
+                    onReturnFocus = {},
                 )
-                if (onCommentVoice != null) Box(
-                    Modifier.size(AssisterSizes.Android.touchTarget)
-                        .semantics { contentDescription = "Надиктовать комментарий" }
-                        .clickable(enabled = !card.commentAdding, role = Role.Button) {
-                            onCommentVoice(
-                                comment
-                            ) { text -> comment = text; commentVersion = null }
-                        }, contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "●",
-                        style = typography.bodyStrong,
-                        color = colors.accent,
-                    )
-                }
-                Box(
-                    Modifier.size(AssisterSizes.Android.touchTarget)
-                        .semantics { contentDescription = "Отправить комментарий" }
-                        .clickable(
-                            enabled = !card.commentAdding && comment.isNotBlank(),
-                            role = Role.Button,
-                            onClick = ::sendComment
-                        ), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = "➤",
-                        style = typography.bodyStrong,
-                        color = colors.accent,
-                    )
-                }
+                ChecklistSection(card, onIntent, {})
+                CardLinksSection(card, onIntent, {})
+                CardTimelineSection(card) {
+            Column(Modifier.fillMaxWidth().background(colors.bgBase).padding(AssisterSpacing.m)) {
+                if (card.commentError && commentVersion != null) Text(
+                    text = "Не удалось отправить комментарий. Попробуйте ещё раз.",
+                    style = typography.caption,
+                    color = colors.danger,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s),
+                    content = {
+                        AssisterTextField(
+                            value = comment,
+                            onValueChange = {
+                                if (!card.commentAdding) {
+                                    comment = it; commentVersion = null
+                                }
+                            },
+                            placeholder = "Комментарий к карточке",
+                            onSubmit = ::sendComment,
+                            modifier = Modifier.weight(1f).semantics { contentDescription = "Новый комментарий" },
+                            readOnly = card.commentAdding,
+                        )
+                        if (onCommentVoice != null) Box(
+                            modifier = Modifier.size(AssisterSizes.Android.touchTarget)
+                                .semantics { contentDescription = "Надиктовать комментарий" }
+                                .clickable(enabled = !card.commentAdding, role = Role.Button) {
+                                    onCommentVoice(comment) { text -> comment = text; commentVersion = null }
+                                },
+                            contentAlignment = Alignment.Center,
+                            content = {
+                                Text(
+                                    text = "●",
+                                    style = typography.bodyStrong,
+                                    color = colors.accent,
+                                )
+                            },
+                        )
+                        Box(
+                            modifier = Modifier.size(AssisterSizes.Android.touchTarget)
+                                .semantics { contentDescription = "Отправить комментарий" }
+                                .clickable(
+                                    enabled = !card.commentAdding && comment.isNotBlank(),
+                                    role = Role.Button,
+                                    onClick = ::sendComment
+                                ),
+                            contentAlignment = Alignment.Center,
+                            content = {
+                        Text(
+                            text = "➤",
+                            style = typography.bodyStrong,
+                            color = colors.accent,
+                        )
+                    },
+                        )
+                    },
+                )
             }
-        }
-            }
-        }
+                }
+            },
+        )
         undoNotice?.let { notice ->
             AssisterUndoNotice(
-                notice.message,
-                { onIntent(BoardIntent.Undo(notice.id)) },
-                Modifier.fillMaxWidth().padding(horizontal = AssisterSpacing.m),
-                notice.destination,
-                notice.busy,
-                notice.error
+                message = notice.message,
+                onUndo = { onIntent(BoardIntent.Undo(notice.id)) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = AssisterSpacing.m),
+                destination = notice.destination,
+                busy = notice.busy,
+                error = notice.error,
             )
         }
 
@@ -334,29 +349,31 @@ internal fun CardScreen(
         properties = DialogProperties(
             dismissOnBackPress = !card.deleting,
             dismissOnClickOutside = !card.deleting
-        )
-    ) {
-        BoardDeleteConfirmation(
-            "Удалить карточку?",
-            "Карточка «${card.title}» исчезнет с доски.",
-            "Не удалось удалить карточку. Попробуйте ещё раз.".takeIf { attemptedDelete && card.deleteError && !card.deleting },
-            card.deleting,
-            onCancel = { confirmDelete = false },
-            onConfirm = { attemptedDelete = true; onIntent(BoardIntent.DeleteCard(card.id)) },
-            confirmDescription = "Подтвердить удаление карточки"
-        )
-    }
+        ),
+        content = {
+            BoardDeleteConfirmation(
+                title = "Удалить карточку?",
+                description = "Карточка «${card.title}» исчезнет с доски.",
+                error = "Не удалось удалить карточку. Попробуйте ещё раз.".takeIf { attemptedDelete && card.deleteError && !card.deleting },
+                deleting = card.deleting,
+                onCancel = { confirmDelete = false },
+                onConfirm = { attemptedDelete = true; onIntent(BoardIntent.DeleteCard(card.id)) },
+                confirmDescription = "Подтвердить удаление карточки",
+            )
+        },
+    )
 }
 
 @Composable
 private fun CardScreenPreview(card: CardDetailsItem, undoNotice: UndoNoticeItem? = null) {
     AssisterMobilePreview {
         CardScreen(
-            card,
-            {},
-            Modifier.fillMaxSize(),
-            undoNotice,
-            onCommentVoice = { _, _ -> })
+            card = card,
+            onIntent = {},
+            modifier = Modifier.fillMaxSize(),
+            undoNotice = undoNotice,
+            onCommentVoice = { _, _ -> },
+        )
     }
 }
 

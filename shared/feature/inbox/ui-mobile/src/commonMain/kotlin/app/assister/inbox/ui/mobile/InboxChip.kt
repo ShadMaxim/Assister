@@ -23,14 +23,18 @@ import app.assister.core.ui.preview.AssisterMobilePreview
 @Composable
 internal fun InboxChip(text: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit, dot: androidx.compose.ui.graphics.Color? = null) {
     val colors = AssisterTheme.colors
-    Row(Modifier.heightIn(min = AssisterSizes.Android.touchTarget).background(if (selected) colors.chipSelected else colors.surfaceRaised, CircleShape)
-        .border(AssisterSizes.Stroke.hairline, if (selected) colors.chipSelectedBorder else colors.borderStrong, CircleShape)
-        .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick).padding(horizontal = AssisterSpacing.toast),
-        horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.columnInset), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier.heightIn(min = AssisterSizes.Android.touchTarget).background(if (selected) colors.chipSelected else colors.surfaceRaised, CircleShape)
+            .border(AssisterSizes.Stroke.hairline, if (selected) colors.chipSelectedBorder else colors.borderStrong, CircleShape)
+            .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick).padding(horizontal = AssisterSpacing.toast),
+        horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.columnInset),
+        verticalAlignment = Alignment.CenterVertically,
+        content = {
         if (dot != null) Box(Modifier.size(AssisterSizes.Desktop.projectDot).background(dot, CircleShape))
         Text(text, style = AssisterTheme.typography.body, color = colors.textPrimary)
         if (selected) Text("✓", style = AssisterTheme.typography.body, color = colors.textSecondary)
-    }
+    },
+    )
 }
 
 @Composable

@@ -20,13 +20,17 @@ internal fun QuickAddStore.State.toUiState(): QuickAddUiState {
         QuickAddStore.Preview.Kind.Card -> listOf(
             projectChip(preview),
             QuickAddChip(
-                QuickAddChipKind.Column, "колонка", preview.columnLabel ?: "—",
-                preview.columns.map(QuickAddStore.Option::toApi).toImmutableList(),
+                kind = QuickAddChipKind.Column,
+                key = "колонка",
+                value = preview.columnLabel ?: "—",
+                options = preview.columns.map(QuickAddStore.Option::toApi).toImmutableList(),
                 expanded = expanded == QuickAddChipKind.Column && preview.columns.isNotEmpty(),
                 enabled = preview.columns.isNotEmpty(),
             ),
             QuickAddChip(
-                QuickAddChipKind.Deadline, "дедлайн", preview.deadlineLabel,
+                kind = QuickAddChipKind.Deadline,
+                key = "дедлайн",
+                value = preview.deadlineLabel,
                 draft = deadlineChoice ?: preview.deadlineDraft,
                 expanded = expanded == QuickAddChipKind.Deadline,
             ),
@@ -49,8 +53,10 @@ internal fun QuickAddStore.State.toUiState(): QuickAddUiState {
 }
 
 private fun QuickAddStore.State.projectChip(preview: QuickAddStore.Preview) = QuickAddChip(
-    QuickAddChipKind.Project, "проект", preview.projectLabel,
-    preview.projects.map(QuickAddStore.Option::toApi).toImmutableList(),
+    kind = QuickAddChipKind.Project,
+    key = "проект",
+    value = preview.projectLabel,
+    options = preview.projects.map(QuickAddStore.Option::toApi).toImmutableList(),
     expanded = expanded == QuickAddChipKind.Project,
 )
 

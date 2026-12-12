@@ -34,9 +34,9 @@ class DefaultSearchUseCase(private val repository: BoardRepository) : SearchUseC
         val visible = (if (query.includeActive) active else emptyList()) + (if (query.includeArchive) archived else emptyList())
         val hidden = if (query.includeActive && !query.includeArchive) archived else emptyList()
         return SearchResult(
-            visible.sortedWith(compareBy({ it.matchRank }, { it.isArchived })),
-            hidden.size,
-            hidden.firstOrNull(),
+            hits = visible.sortedWith(compareBy({ it.matchRank }, { it.isArchived })),
+            hiddenArchived = hidden.size,
+            firstHidden = hidden.firstOrNull(),
         )
     }
 }

@@ -31,19 +31,28 @@ class DefaultSettingsComponent internal constructor(factory: SettingsStoreFactor
         val caps = state.speechCapabilities
         val (speechStatus, speechDetail) = speechStatus(caps, state.speechChecking)
         val system = state.system
-        SettingsState(backgroundMode = system?.backgroundMode?.enabled ?: true,
+        SettingsState(
+            backgroundMode = system?.backgroundMode?.enabled ?: true,
             backgroundModeDetail = backgroundModeDetail(system?.backgroundMode),
             hotKeyEnabled = system?.hotKeyEnabled ?: true,
             launchAtLogin = system?.launchAtLogin?.enabled ?: false,
             launchStatus = system?.launchAtLogin?.status?.settingsLabel() ?: CHECKING,
             hotKeyStatus = system?.hotKey?.settingsLabel() ?: CHECKING,
-            speechStatus = speechStatus, speechDetail = speechDetail, speechContextEnabled = state.speechContext,
-            speechError = state.speechPreferenceError ?: state.speechError, zone = effective?.id.orEmpty(), pending = pending?.id,
+            speechStatus = speechStatus,
+            speechDetail = speechDetail,
+            speechContextEnabled = state.speechContext,
+            speechError = state.speechPreferenceError ?: state.speechError,
+            zone = effective?.id.orEmpty(),
+            pending = pending?.id,
             boundary = if (zone != null && state.week != null) state.week.period.closesAt.toLocalDateTime(effective ?: zone.current).toString().replace('T', ' ') else "",
             appliesFrom = if (pending != null) zone.pendingFrom?.toLocalDateTime(zone.current)?.date?.toString() else null,
-            zones = zones, hideCompleted = state.filter ?: false, loading = zone == null || state.week == null || state.filter == null,
+            zones = zones,
+            hideCompleted = state.filter ?: false,
+            loading = zone == null || state.week == null || state.filter == null,
             weeklyTarget = state.weeklyTarget,
-            busy = state.busy, error = state.error)
+            busy = state.busy,
+            error = state.error,
+        )
             .copy(exportBusy = state.exportBusy, exportPath = state.exportPath, exportError = state.exportError, accountEmail = state.accountEmail, accountBusy = state.accountBusy, accountError = state.accountError)
     }
     override fun setZone(value: String) = store.accept(SettingsStore.Intent.Zone(value))

@@ -71,7 +71,7 @@ fun AssisterUndoNotice(
     val shape = AssisterTheme.shapes.panel
     val undoShortcut = if (AssisterTheme.formFactor == AssisterFormFactor.Desktop) AssisterTheme.shortcuts.undo else ""
     Row(
-        modifier.widthIn(max = AssisterUndoNoticeDimens.toastMaxWidth)
+        modifier = modifier.widthIn(max = AssisterUndoNoticeDimens.toastMaxWidth)
             .assisterShadow(AssisterShadows.toast, shape)
             .background(colors.surfaceToast, shape)
             .border(AssisterUndoNoticeDimens.hairlineStroke, colors.borderStrong, shape)
@@ -79,51 +79,52 @@ fun AssisterUndoNotice(
             .padding(start = AssisterUndoNoticeDimens.spacingL, end = AssisterUndoNoticeDimens.spacingToast, top = AssisterUndoNoticeDimens.spacingM, bottom = AssisterUndoNoticeDimens.spacingM),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AssisterUndoNoticeDimens.spacingToast),
-    ) {
-        val accent = colors.accent
-        Canvas(Modifier.size(AssisterUndoNoticeDimens.toastIcon)) {
-            val check = Path().apply {
-                moveTo(size.width * 5 / 24, size.height * 12 / 24)
-                lineTo(size.width * 10 / 24, size.height * 17 / 24)
-                lineTo(size.width * 19 / 24, size.height * 7 / 24)
+        content = {
+            val accent = colors.accent
+            Canvas(Modifier.size(AssisterUndoNoticeDimens.toastIcon)) {
+                val check = Path().apply {
+                    moveTo(size.width * 5 / 24, size.height * 12 / 24)
+                    lineTo(size.width * 10 / 24, size.height * 17 / 24)
+                    lineTo(size.width * 19 / 24, size.height * 7 / 24)
+                }
+                drawPath(check, accent, style = Stroke(width = size.width * 2.4f / 24, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
-            drawPath(check, accent, style = Stroke(width = size.width * 2.4f / 24, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
-        Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(AssisterUndoNoticeDimens.spacingXs)) {
-            // Сокращается только текст действия: место назначения остаётся видимым.
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(message, Modifier.weight(1f, fill = false), style = typography.body, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (destination != null) {
-                    val text = buildAnnotatedString {
-                        append(" → ")
-                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(destination) }
+            Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(AssisterUndoNoticeDimens.spacingXs)) {
+                // Сокращается только текст действия: место назначения остаётся видимым.
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(message, Modifier.weight(1f, fill = false), style = typography.body, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (destination != null) {
+                        val text = buildAnnotatedString {
+                            append(" → ")
+                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(destination) }
+                        }
+                        Text(text, style = typography.body, color = colors.textPrimary, maxLines = 1)
                     }
-                    Text(text, style = typography.body, color = colors.textPrimary, maxLines = 1)
+                }
+                if (error != null) Text(error, style = typography.caption, color = colors.danger)
+            }
+            val label = buildAnnotatedString {
+                append("Отменить")
+                if (undoShortcut.isNotEmpty()) {
+                    append(" ")
+                    withStyle(typography.meta.toSpanStyle().copy(color = colors.textMuted)) { append(undoShortcut) }
                 }
             }
-            if (error != null) Text(error, style = typography.caption, color = colors.danger)
-        }
-        val label = buildAnnotatedString {
-            append("Отменить")
-            if (undoShortcut.isNotEmpty()) {
-                append(" ")
-                withStyle(typography.meta.toSpanStyle().copy(color = colors.textMuted)) { append(undoShortcut) }
-            }
-        }
-        Text(
-            label,
-            Modifier.testTag(UndoNoticeButtonTag)
-                .height(AssisterUndoNoticeDimens.toastButton)
-                .background(colors.borderStrong, AssisterTheme.shapes.item)
-                .semantics { contentDescription = "Отменить действие" }
-                .clickableWithoutRipple(enabled = !busy, role = Role.Button, onClick = onUndo)
-                .padding(horizontal = AssisterUndoNoticeDimens.spacingM)
-                .wrapContentHeight(Alignment.CenterVertically),
-            style = typography.body,
-            color = colors.textPrimary,
-            maxLines = 1,
-        )
-    }
+            Text(
+                text = label,
+                modifier = Modifier.testTag(UndoNoticeButtonTag)
+                    .height(AssisterUndoNoticeDimens.toastButton)
+                    .background(colors.borderStrong, AssisterTheme.shapes.item)
+                    .semantics { contentDescription = "Отменить действие" }
+                    .clickableWithoutRipple(enabled = !busy, role = Role.Button, onClick = onUndo)
+                    .padding(horizontal = AssisterUndoNoticeDimens.spacingM)
+                    .wrapContentHeight(Alignment.CenterVertically),
+                style = typography.body,
+                color = colors.textPrimary,
+                maxLines = 1,
+            )
+        },
+    )
 }
 
 @Composable

@@ -46,25 +46,26 @@ fun FridayReviewSection(
     val type = AssisterTheme.typography
 
     Column(
-        modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.dialog)
+        modifier = modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.dialog)
             .border(FridayReviewDimens.hairline, colors.borderDefault, AssisterTheme.shapes.dialog)
             .padding(FridayReviewDimens.spacingXl),
         verticalArrangement = Arrangement.spacedBy(FridayReviewDimens.spacingL),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(FridayReviewDimens.spacingXs)) {
-            Text("ПЯТНИЧНЫЙ ОБЗОР", style = type.label, color = colors.textMuted)
-            Text("Проверь, что завершить и что перенести в план", style = type.panelTitle, color = colors.textPrimary)
-        }
-        val cards = review.groups.flatMap { it.cards }
-        if (cards.isEmpty()) {
-            Text("На этой неделе пока нет карточек для обзора", style = type.body, color = colors.textSecondary)
-        } else {
-            val done = cards.count { it.isDone }
-            val open = cards.count { !it.isDone }
-            val repeated = cards.count { !it.isDone && it.carryCount >= 2 }
-            Text("Выполнено: $done · Осталось: $open · Перенесено несколько раз: $repeated", style = type.body, color = colors.textSecondary)
-        }
-    }
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(FridayReviewDimens.spacingXs)) {
+                Text("ПЯТНИЧНЫЙ ОБЗОР", style = type.label, color = colors.textMuted)
+                Text("Проверь, что завершить и что перенести в план", style = type.panelTitle, color = colors.textPrimary)
+            }
+            val cards = review.groups.flatMap { it.cards }
+            if (cards.isEmpty()) {
+                Text("На этой неделе пока нет карточек для обзора", style = type.body, color = colors.textSecondary)
+            } else {
+                val done = cards.count { it.isDone }
+                val open = cards.count { !it.isDone }
+                val repeated = cards.count { !it.isDone && it.carryCount >= 2 }
+                Text("Выполнено: $done · Осталось: $open · Перенесено несколько раз: $repeated", style = type.body, color = colors.textSecondary)
+            }
+        },
+    )
 }
 
 @Composable
@@ -80,42 +81,56 @@ fun FridayReviewActions(card: MyWeekCardItem, onIntent: (MyWeekIntent) -> Unit, 
         Dialog(
             onDismissRequest = { splitCard = null },
             properties = DialogProperties(usePlatformDefaultWidth = !compact),
-        ) {
-            Column(
-                modifier = (if (compact) Modifier.fillMaxWidth().padding(AssisterSpacing.xl) else Modifier.size(
-                    width = FridayReviewDimens.dialogWidth,
-                    height = AssisterSizes.Desktop.projectDialogHeight,
-                ))
-                    .background(colors.surfaceRaised, AssisterTheme.shapes.dialog)
-                    .border(FridayReviewDimens.hairline, colors.borderStrong, AssisterTheme.shapes.dialog)
-                    .padding(horizontal = FridayReviewDimens.spacingXxl, vertical = FridayReviewDimens.spacingXl),
-                verticalArrangement = Arrangement.spacedBy(FridayReviewDimens.spacingXl),
-            ) {
-                Text("Разделить задачу", style = type.screenTitle, color = colors.textPrimary)
-                Text("Исходная карточка останется в плане. Новая появится в текущей неделе проекта.",
-                    style = type.body, color = colors.textSecondary)
-                Column(verticalArrangement = Arrangement.spacedBy(FridayReviewDimens.spacingXs)) {
-                    Text("КАРТОЧКА-ПРОДОЛЖЕНИЕ", style = type.label, color = colors.textMuted)
-                    AssisterTextField(
-                        value = splitTitle,
-                        onValueChange = { splitTitle = it },
-                        placeholder = "Название карточки",
-                        onSubmit = { if (splitTitle.isNotBlank()) { onIntent(MyWeekIntent.SplitReviewCard(card.id, splitTitle)); splitCard = null } },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                Text("Отмена", Modifier.align(Alignment.End).clickable(role = Role.Button) { splitCard = null }
-                    .padding(FridayReviewDimens.spacingS), style = type.bodyStrong, color = colors.textSecondary)
-                Text("Создать карточку", Modifier.align(Alignment.End)
-                    .background(if (splitTitle.isNotBlank()) colors.accent else colors.controlOff, AssisterTheme.shapes.control)
-                    .semantics { contentDescription = "Создать карточку-продолжение" }
-                    .clickable(enabled = splitTitle.isNotBlank(), role = Role.Button) {
-                        onIntent(MyWeekIntent.SplitReviewCard(card.id, splitTitle))
-                        splitCard = null
-                    }.padding(horizontal = FridayReviewDimens.spacingL, vertical = FridayReviewDimens.spacingS),
-                    style = type.bodyStrong, color = if (splitTitle.isNotBlank()) colors.onAccent else colors.textMuted)
-            }
-        }
+            content = {
+                Column(
+                    modifier = (if (compact) Modifier.fillMaxWidth().padding(AssisterSpacing.xl) else Modifier.size(
+                        width = FridayReviewDimens.dialogWidth,
+                        height = AssisterSizes.Desktop.projectDialogHeight,
+                    ))
+                        .background(colors.surfaceRaised, AssisterTheme.shapes.dialog)
+                        .border(FridayReviewDimens.hairline, colors.borderStrong, AssisterTheme.shapes.dialog)
+                        .padding(horizontal = FridayReviewDimens.spacingXxl, vertical = FridayReviewDimens.spacingXl),
+                    verticalArrangement = Arrangement.spacedBy(FridayReviewDimens.spacingXl),
+                    content = {
+                        Text("Разделить задачу", style = type.screenTitle, color = colors.textPrimary)
+                        Text(
+                            text = "Исходная карточка останется в плане. Новая появится в текущей неделе проекта.",
+                            style = type.body,
+                            color = colors.textSecondary,
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(FridayReviewDimens.spacingXs)) {
+                            Text("КАРТОЧКА-ПРОДОЛЖЕНИЕ", style = type.label, color = colors.textMuted)
+                            AssisterTextField(
+                                value = splitTitle,
+                                onValueChange = { splitTitle = it },
+                                placeholder = "Название карточки",
+                                onSubmit = { if (splitTitle.isNotBlank()) { onIntent(MyWeekIntent.SplitReviewCard(card.id, splitTitle)); splitCard = null } },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        Text(
+                            text = "Отмена",
+                            modifier = Modifier.align(Alignment.End).clickable(role = Role.Button) { splitCard = null }
+                                .padding(FridayReviewDimens.spacingS),
+                            style = type.bodyStrong,
+                            color = colors.textSecondary,
+                        )
+                        Text(
+                            text = "Создать карточку",
+                            modifier = Modifier.align(Alignment.End)
+                                .background(if (splitTitle.isNotBlank()) colors.accent else colors.controlOff, AssisterTheme.shapes.control)
+                                .semantics { contentDescription = "Создать карточку-продолжение" }
+                                .clickable(enabled = splitTitle.isNotBlank(), role = Role.Button) {
+                                    onIntent(MyWeekIntent.SplitReviewCard(card.id, splitTitle))
+                                    splitCard = null
+                                }.padding(horizontal = FridayReviewDimens.spacingL, vertical = FridayReviewDimens.spacingS),
+                            style = type.bodyStrong,
+                            color = if (splitTitle.isNotBlank()) colors.onAccent else colors.textMuted,
+                        )
+                    },
+                )
+            },
+        )
     }
 }
 

@@ -56,11 +56,16 @@ import kotlinx.collections.immutable.persistentListOf
 private val previewMenuBoard = BoardUiState.Content(
     weekLabel = "30 ноя — 6 дек",
     projects = persistentListOf(),
-    board = BoardItem("Android", "1/3", persistentListOf(ColumnItem("current", "Текущая неделя", "1/3", .3f, persistentListOf(
-        CardItem("release", "Подготовить релиз Compose", false, deadline = "04.12"),
-        CardItem("docs", "Обновить документацию", false, deadline = "05.12"),
-        CardItem("tests", "Прогнать UI-тесты", true),
-    ))), projectId = "android"),
+    board = BoardItem(
+        projectName = "Android",
+        progressLabel = "1/3",
+        columns = persistentListOf(ColumnItem("current", "Текущая неделя", "1/3", .3f, persistentListOf(
+            CardItem("release", "Подготовить релиз Compose", false, deadline = "04.12"),
+            CardItem("docs", "Обновить документацию", false, deadline = "05.12"),
+            CardItem("tests", "Прогнать UI-тесты", true),
+        ))),
+        projectId = "android",
+    ),
     timeUntilClose = "до закрытия 4 д 6 ч",
 )
 

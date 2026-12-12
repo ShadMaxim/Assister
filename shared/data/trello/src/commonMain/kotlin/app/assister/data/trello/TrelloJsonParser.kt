@@ -208,16 +208,16 @@ class TrelloJsonParser {
         }
         if (ignoredActionCount > 0) {
             diagnostics += warning(
-                TrelloImportDiagnostic.Code.UnsupportedData,
-                "actions",
-                "История действий содержит $ignoredActionCount записей, которые не являются комментариями; она не импортируется.",
+                code = TrelloImportDiagnostic.Code.UnsupportedData,
+                path = "actions",
+                message = "История действий содержит $ignoredActionCount записей, которые не являются комментариями; она не импортируется.",
             )
         }
         if (actions.size >= TRELLO_BOARD_ACTION_EXPORT_LIMIT) {
             diagnostics += warning(
-                TrelloImportDiagnostic.Code.LimitedHistory,
-                "actions",
-                "Экспорт содержит $TRELLO_BOARD_ACTION_EXPORT_LIMIT последних действий; более ранние комментарии могли не попасть в файл.",
+                code = TrelloImportDiagnostic.Code.LimitedHistory,
+                path = "actions",
+                message = "Экспорт содержит $TRELLO_BOARD_ACTION_EXPORT_LIMIT последних действий; более ранние комментарии могли не попасть в файл.",
             )
         }
 
@@ -241,7 +241,7 @@ class TrelloJsonParser {
         }
         reportUnsupportedSections(root, diagnostics)
         return TrelloParseResult(
-            TrelloBoardImport(
+            board = TrelloBoardImport(
                 sourceId = root.getValue("id").jsonPrimitive.content,
                 name = root.getValue("name").jsonPrimitive.content,
                 closed = root["closed"].booleanOr(false),
@@ -250,7 +250,7 @@ class TrelloJsonParser {
                 sourceActionCount = actions.size,
                 ignoredActionCount = ignoredActionCount,
             ),
-            diagnostics,
+            diagnostics = diagnostics,
         )
     }
 
@@ -259,9 +259,9 @@ class TrelloJsonParser {
             .filter { root[it]?.hasRecords() == true }
         if (unsupported.isNotEmpty()) {
             diagnostics += warning(
-                TrelloImportDiagnostic.Code.UnsupportedData,
-                "$",
-                "Не импортируются разделы Trello: ${unsupported.joinToString()}.",
+                code = TrelloImportDiagnostic.Code.UnsupportedData,
+                path = "$",
+                message = "Не импортируются разделы Trello: ${unsupported.joinToString()}.",
             )
         }
     }
@@ -275,9 +275,9 @@ class TrelloJsonParser {
             .filter { card[it]?.hasRecords() == true }
         if (unsupported.isNotEmpty()) {
             diagnostics += warning(
-                TrelloImportDiagnostic.Code.UnsupportedData,
-                path,
-                "У карточки есть неподдержанные данные, которые не будут перенесены: ${unsupported.joinToString()}.",
+                code = TrelloImportDiagnostic.Code.UnsupportedData,
+                path = path,
+                message = "У карточки есть неподдержанные данные, которые не будут перенесены: ${unsupported.joinToString()}.",
             )
         }
     }

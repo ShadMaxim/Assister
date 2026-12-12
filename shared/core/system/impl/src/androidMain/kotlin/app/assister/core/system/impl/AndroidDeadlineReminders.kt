@@ -70,16 +70,15 @@ class AndroidDeadlineReminders(private val context: Context) : DeadlineReminders
             preferences(context).edit().putString("schedule", json.toString()).commit()
         }
 
-        private fun intent(context: Context, cardId: String, profile: String = activeProfile(context)): PendingIntent = PendingIntent.getBroadcast(
-            context, 0,
-            Intent(context, DeadlineAlarmReceiver::class.java).setData(
-                Uri.Builder().scheme("assister").authority("deadline").apply {
-                    if (profile != "local") appendPath(profile)
-                    appendPath(cardId)
-                }.build(),
-            ),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        private fun intent(context: Context, cardId: String, profile: String = activeProfile(context)): PendingIntent {
+            val data = Uri.Builder().scheme("assister").authority("deadline").apply {
+                if (profile != "local") appendPath(profile)
+                appendPath(cardId)
+            }.build()
+            val broadcast = Intent(context, DeadlineAlarmReceiver::class.java).setData(data)
+            // Параметры Java-метода нельзя передать по имени, поэтому все аргументы — в одной строке.
+            return PendingIntent.getBroadcast(context, 0, broadcast, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        }
 
         private fun cancel(context: Context, cardId: String, profile: String = activeProfile(context)) {
             context.getSystemService(AlarmManager::class.java).cancel(intent(context, cardId, profile))

@@ -33,14 +33,15 @@ fun QuickAddWindow(component: QuickAddComponent, focusRequest: Int, onDismiss: (
         undecorated = true,
         transparent = true,
         alwaysOnTop = true,
-    ) {
-        DisposableEffect(component) { onDispose(onClosed) }
-        AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
-            QuickAddScreen(state, component::onIntent)
-        }
-        LaunchedEffect(focusRequest) {
-            window.toFront()
-            window.requestFocus()
-        }
-    }
+        content = {
+            DisposableEffect(component) { onDispose(onClosed) }
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
+                QuickAddScreen(state, component::onIntent)
+            }
+            LaunchedEffect(focusRequest) {
+                window.toFront()
+                window.requestFocus()
+            }
+        },
+    )
 }

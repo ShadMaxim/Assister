@@ -66,20 +66,33 @@ fun ArchiveScreen(
                             LaunchedEffect(selected) {
                                 if (selected) bringIntoView.bringIntoView()
                             }
-                            Row(Modifier.fillMaxWidth().bringIntoViewRequester(bringIntoView).semantics { this.selected = selected }
-                                .background(if (selected) colors.surfaceSelected else colors.surfaceRaised, AssisterTheme.shapes.card)
-                                .border(ArchiveScreenDimens.hairlineStroke, if (selected) colors.accent else colors.borderDefault, AssisterTheme.shapes.card)
-                                .padding(ArchiveScreenDimens.spacingL), verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().bringIntoViewRequester(bringIntoView).semantics { this.selected = selected }
+                                    .background(if (selected) colors.surfaceSelected else colors.surfaceRaised, AssisterTheme.shapes.card)
+                                    .border(ArchiveScreenDimens.hairlineStroke, if (selected) colors.accent else colors.borderDefault, AssisterTheme.shapes.card)
+                                    .padding(ArchiveScreenDimens.spacingL),
+                                verticalAlignment = Alignment.CenterVertically,
+                                content = {
                                 Column(Modifier.weight(1f)) {
                                     Text(project.name, style = typography.bodyStrong, color = colors.textPrimary)
                                     Text("В архиве с ${project.archivedDate}", style = typography.meta, color = colors.textMuted)
                                 }
-                                Text("Восстановить", modifier = Modifier.clickable(enabled = project.id !in state.restoringIds) { onRestore(project.id) }
-                                    .padding(ArchiveScreenDimens.spacingS), style = typography.bodyStrong,
-                                    color = if (project.id in state.restoringIds) colors.textMuted else colors.accent)
-                                Text("Удалить", modifier = Modifier.clickable(enabled = project.id !in state.restoringIds) { onRequestDelete(project.id) }
-                                    .padding(ArchiveScreenDimens.spacingS), style = typography.bodyStrong, color = colors.danger)
-                            }
+                                Text(
+                                    text = "Восстановить",
+                                    modifier = Modifier.clickable(enabled = project.id !in state.restoringIds) { onRestore(project.id) }
+                                        .padding(ArchiveScreenDimens.spacingS),
+                                    style = typography.bodyStrong,
+                                    color = if (project.id in state.restoringIds) colors.textMuted else colors.accent,
+                                )
+                                Text(
+                                    text = "Удалить",
+                                    modifier = Modifier.clickable(enabled = project.id !in state.restoringIds) { onRequestDelete(project.id) }
+                                        .padding(ArchiveScreenDimens.spacingS),
+                                    style = typography.bodyStrong,
+                                    color = colors.danger,
+                                )
+                            },
+                            )
                         }
                     }
                 }
@@ -87,8 +100,10 @@ fun ArchiveScreen(
         }
     }
     state.deleteTarget?.let { project ->
-        Dialog(onDismissRequest = { if (!state.deleting) onCancelDelete() },
-            properties = DialogProperties(dismissOnBackPress = !state.deleting, dismissOnClickOutside = !state.deleting)) {
+        Dialog(
+            onDismissRequest = { if (!state.deleting) onCancelDelete() },
+            properties = DialogProperties(dismissOnBackPress = !state.deleting, dismissOnClickOutside = !state.deleting),
+            content = {
             BoardDeleteConfirmation(
                 title = "Удалить проект?",
                 description = "Проект «${project.name}», его колонки и карточки будут удалены, в том числе карточки из архива недель.",
@@ -97,7 +112,8 @@ fun ArchiveScreen(
                 onCancel = onCancelDelete,
                 onConfirm = onConfirmDelete,
             )
-        }
+        },
+        )
     }
 }
 

@@ -89,16 +89,31 @@ fun CardLinksSection(card: CardDetailsItem, onIntent: (BoardIntent) -> Unit, ret
             androidx.compose.runtime.key(link.id) {
                 Column {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CardLinksSectionDimens.spacingS)) {
-                        Text(link.title, Modifier.weight(1f).semantics { contentDescription = "Открыть ссылку ${link.title}" }
-                            .clickable(role = Role.Button) {
-                                openError = try {
-                                    if (!isValidWebAddress(link.url)) "Некорректный адрес ссылки." else { uriHandler.openUri(link.url); null }
-                                } catch (_: Exception) { "Не удалось открыть ссылку." }
-                            }.padding(vertical = CardLinksSectionDimens.spacingXs), style = typography.body, color = colors.accent)
-                        Text("Изменить", Modifier.semantics { contentDescription = "Изменить ссылку ${link.title}" }
-                            .clickable(enabled = !link.busy, role = Role.Button) { start(link.id, link.title, link.url) }.padding(CardLinksSectionDimens.spacingXs), style = typography.caption, color = colors.textMuted)
-                        Text("×", Modifier.semantics { contentDescription = "Удалить ссылку ${link.title}" }
-                            .clickable(enabled = !link.busy, role = Role.Button) { onIntent(BoardIntent.DeleteCardLink(link.id)) }.padding(CardLinksSectionDimens.spacingXs), style = typography.body, color = colors.textMuted)
+                        Text(
+                            text = link.title,
+                            modifier = Modifier.weight(1f).semantics { contentDescription = "Открыть ссылку ${link.title}" }
+                                .clickable(role = Role.Button) {
+                                    openError = try {
+                                        if (!isValidWebAddress(link.url)) "Некорректный адрес ссылки." else { uriHandler.openUri(link.url); null }
+                                    } catch (_: Exception) { "Не удалось открыть ссылку." }
+                                }.padding(vertical = CardLinksSectionDimens.spacingXs),
+                            style = typography.body,
+                            color = colors.accent,
+                        )
+                        Text(
+                            text = "Изменить",
+                            modifier = Modifier.semantics { contentDescription = "Изменить ссылку ${link.title}" }
+                                .clickable(enabled = !link.busy, role = Role.Button) { start(link.id, link.title, link.url) }.padding(CardLinksSectionDimens.spacingXs),
+                            style = typography.caption,
+                            color = colors.textMuted,
+                        )
+                        Text(
+                            text = "×",
+                            modifier = Modifier.semantics { contentDescription = "Удалить ссылку ${link.title}" }
+                                .clickable(enabled = !link.busy, role = Role.Button) { onIntent(BoardIntent.DeleteCardLink(link.id)) }.padding(CardLinksSectionDimens.spacingXs),
+                            style = typography.body,
+                            color = colors.textMuted,
+                        )
                     }
                     if (link.error && editing != link.id) Text("Не удалось изменить ссылку. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
                 }
@@ -108,15 +123,25 @@ fun CardLinksSection(card: CardDetailsItem, onIntent: (BoardIntent) -> Unit, ret
         if (editing == null) {
             Text("+ ссылка", Modifier.clickable(role = Role.Button) { start(NEW_LINK, "", "") }.padding(CardLinksSectionDimens.spacingXs), style = typography.caption, color = colors.textMuted)
         } else {
-            AssisterTextField(title, { if (!busy) { title = it; invalidTitle = false; submittedTitle = null; submittedVersion = null } }, "Название ссылки", ::save,
-                Modifier.fillMaxWidth().focusRequester(titleFocus).semantics { contentDescription = "Название ссылки" }.onPreviewKeyEvent { event ->
+            AssisterTextField(
+                value = title,
+                onValueChange = { if (!busy) { title = it; invalidTitle = false; submittedTitle = null; submittedVersion = null } },
+                placeholder = "Название ссылки",
+                onSubmit = ::save,
+                modifier = Modifier.fillMaxWidth().focusRequester(titleFocus).semantics { contentDescription = "Название ссылки" }.onPreviewKeyEvent { event ->
                     if (event.key == Key.Escape && event.type == KeyEventType.KeyDown) { cancel(); true } else false
-                })
+                },
+            )
             if (invalidTitle) Text("Введите название ссылки.", style = typography.caption, color = colors.danger)
-            AssisterTextField(url, { if (!busy) { url = it; invalidUrl = false; submittedUrl = null; submittedVersion = null } }, "https://…", ::save,
-                Modifier.fillMaxWidth().semantics { contentDescription = "Адрес ссылки" }.onPreviewKeyEvent { event ->
+            AssisterTextField(
+                value = url,
+                onValueChange = { if (!busy) { url = it; invalidUrl = false; submittedUrl = null; submittedVersion = null } },
+                placeholder = "https://…",
+                onSubmit = ::save,
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Адрес ссылки" }.onPreviewKeyEvent { event ->
                     if (event.key == Key.Escape && event.type == KeyEventType.KeyDown) { cancel(); true } else false
-                })
+                },
+            )
             if (invalidUrl) Text("Введите полный адрес HTTP или HTTPS.", style = typography.caption, color = colors.danger)
             if (saveError && (submittedTitle != null || submittedVersion != null)) Text("Не удалось сохранить ссылку. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
             Row(horizontalArrangement = Arrangement.spacedBy(CardLinksSectionDimens.spacingM)) {

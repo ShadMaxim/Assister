@@ -5,8 +5,13 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
 
 private val weekdays = mapOf(
-    DayOfWeek.MONDAY to "пн", DayOfWeek.TUESDAY to "вт", DayOfWeek.WEDNESDAY to "ср", DayOfWeek.THURSDAY to "чт",
-    DayOfWeek.FRIDAY to "пт", DayOfWeek.SATURDAY to "сб", DayOfWeek.SUNDAY to "вс",
+    DayOfWeek.MONDAY to "пн",
+    DayOfWeek.TUESDAY to "вт",
+    DayOfWeek.WEDNESDAY to "ср",
+    DayOfWeek.THURSDAY to "чт",
+    DayOfWeek.FRIDAY to "пт",
+    DayOfWeek.SATURDAY to "сб",
+    DayOfWeek.SUNDAY to "вс",
 )
 
 /** Дата в чипе: «пт 04.12». */

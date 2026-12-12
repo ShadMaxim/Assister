@@ -33,11 +33,16 @@ internal fun QuickAddChipEditor(chip: QuickAddChip, onIntent: (QuickAddIntent) -
             DeadlinePickerButton(chip.draft.orEmpty(), { onIntent(QuickAddIntent.EditDeadline(it)) })
         } else {
             chip.options.forEach { option ->
-                Text((if (option.selected) "✓ " else "   ") + option.label,
-                    Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget).clickable(role = Role.Button) {
+                Text(
+                    text = (if (option.selected) "✓ " else "   ") + option.label,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget).clickable(role = Role.Button) {
                         onIntent(if (chip.kind == QuickAddChipKind.Project) QuickAddIntent.ChooseProject(option.id) else QuickAddIntent.ChooseColumn(option.id.orEmpty()))
-                    }.wrapContentHeight(Alignment.CenterVertically), style = AssisterTheme.typography.body,
-                    color = if (option.selected) colors.accentText else colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }.wrapContentHeight(Alignment.CenterVertically),
+                    style = AssisterTheme.typography.body,
+                    color = if (option.selected) colors.accentText else colors.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

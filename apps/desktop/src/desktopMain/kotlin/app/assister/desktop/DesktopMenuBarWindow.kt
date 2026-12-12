@@ -19,7 +19,8 @@ internal data class MenuBarClick(val x: Int, val y: Int)
 @Composable
 internal fun DesktopMenuBarWindow(position: MenuBarClick, state: BoardUiState, shortcuts: ShortcutLabels, onQuickAdd: () -> Unit, onVoice: () -> Unit, onOpen: () -> Unit, onSettings: () -> Unit, onQuit: () -> Unit, onDismiss: () -> Unit, hotKeyAvailable: Boolean) {
     val windowState = rememberWindowState(
-        width = AssisterSizes.Desktop.menuBarWidth, height = AssisterSizes.Desktop.menuBarHeight,
+        width = AssisterSizes.Desktop.menuBarWidth,
+        height = AssisterSizes.Desktop.menuBarHeight,
         position = WindowPosition.Absolute(position.x.dp, position.y.dp),
     )
     Window(onCloseRequest = onDismiss, state = windowState, undecorated = true, transparent = true, alwaysOnTop = true, resizable = false) {

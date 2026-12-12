@@ -36,7 +36,7 @@ internal fun InboxProjectChoices(triage: InboxTriageItem, onIntent: (InboxIntent
         }
         if (triage.projects.isEmpty() && !triage.destinationsFailed) {
             Text(
-                if (triage.destinationsLoading) "Загрузка проектов…" else "Нет активных проектов",
+                text = if (triage.destinationsLoading) "Загрузка проектов…" else "Нет активных проектов",
                 style = typography.caption,
                 color = colors.textMuted,
             )

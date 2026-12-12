@@ -116,14 +116,18 @@ private fun SearchStore.State.toUiState() = SearchUiState(
 
 private fun SearchHit.toItem(): SearchItem = when (this) {
     is SearchHit.ProjectHit -> SearchItem(
-        key, title, titleMatches.toImmutableList(),
-        if (isArchived) "Проект · Архив" else "Проект",
-        ProjectColor.valueOf(color.name),
+        id = key,
+        title = title,
+        titleMatches = titleMatches.toImmutableList(),
+        metadata = if (isArchived) "Проект · Архив" else "Проект",
+        projectColor = ProjectColor.valueOf(color.name),
         isProject = true,
         isDone = false,
     )
     is SearchHit.CardHit -> SearchItem(
-        key, title, titleMatches.toImmutableList(),
+        id = key,
+        title = title,
+        titleMatches = titleMatches.toImmutableList(),
         metadata = buildList {
             add(projectName ?: "Входящие")
             val week = archivedWeekStart

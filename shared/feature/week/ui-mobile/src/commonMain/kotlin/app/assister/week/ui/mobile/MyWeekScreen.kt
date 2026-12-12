@@ -50,23 +50,34 @@ internal fun MyWeekScreen(state: MyWeekUiState, onIntent: (MyWeekIntent) -> Unit
                         val labels = listOf("открыто", "готово", "тянутся")
                         val stats = labels.mapIndexed { index, label -> MyWeekStat(state.summary.stats.getOrNull(index)?.value ?: "0", label) } + MyWeekStat(state.overdueCount.toString(), "просрочено")
                         stats.forEachIndexed { index, stat ->
-                            Column(Modifier.weight(1f).fillMaxHeight().background(colors.surfaceRaised, AssisterTheme.shapes.card)
-                                .border(AssisterSizes.Stroke.hairline, colors.borderDefault, AssisterTheme.shapes.card).padding(AssisterSpacing.s)) {
+                            Column(
+                                modifier = Modifier.weight(1f).fillMaxHeight().background(colors.surfaceRaised, AssisterTheme.shapes.card)
+                                    .border(AssisterSizes.Stroke.hairline, colors.borderDefault, AssisterTheme.shapes.card).padding(AssisterSpacing.s),
+                                content = {
                                 Text(stat.value, style = AssisterTheme.typography.number, color = when (index) { 1 -> colors.accent; 2 -> colors.warning; 3 -> colors.danger; else -> colors.textPrimary })
                                 Text(stat.label, style = AssisterTheme.typography.caption, color = colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
+                            },
+                            )
                         }
                     }
-                    Text(text = if (state.hideCompleted) "Показать выполненные" else "Скрыть выполненные",
+                    Text(
+                        text = if (state.hideCompleted) "Показать выполненные" else "Скрыть выполненные",
                         modifier = Modifier.heightIn(min = AssisterSizes.Android.touchTarget).clickable(enabled = !state.filterBusy, role = Role.Button) {
                             onIntent(MyWeekIntent.SetHideCompleted(!state.hideCompleted))
-                        }.wrapContentHeight(Alignment.CenterVertically), style = AssisterTheme.typography.caption, color = colors.textSecondary)
+                        }.wrapContentHeight(Alignment.CenterVertically),
+                        style = AssisterTheme.typography.caption,
+                        color = colors.textSecondary,
+                    )
                     state.summary.forecast?.let { forecast ->
                         var expanded by rememberSaveable { mutableStateOf(false) }
                         Column {
-                            Text(text = if (expanded) "Скрыть прогноз закрытия" else "Прогноз закрытия", modifier = Modifier.heightIn(min = AssisterSizes.Android.touchTarget)
-                                .clickable(role = Role.Button) { expanded = !expanded }.wrapContentHeight(Alignment.CenterVertically),
-                                style = AssisterTheme.typography.caption, color = colors.textPrimary)
+                            Text(
+                                text = if (expanded) "Скрыть прогноз закрытия" else "Прогноз закрытия",
+                                modifier = Modifier.heightIn(min = AssisterSizes.Android.touchTarget)
+                                    .clickable(role = Role.Button) { expanded = !expanded }.wrapContentHeight(Alignment.CenterVertically),
+                                style = AssisterTheme.typography.caption,
+                                color = colors.textPrimary,
+                            )
                             if (expanded) {
                                 Text(forecast.title, style = AssisterTheme.typography.meta, color = colors.textSecondary)
                                 Text(forecast.lead, style = AssisterTheme.typography.body, color = colors.textSecondary)
@@ -86,21 +97,28 @@ internal fun MyWeekScreen(state: MyWeekUiState, onIntent: (MyWeekIntent) -> Unit
             }
             state.groups.forEach { group ->
                 item(key = "group:${group.projectId}") {
-                    Row(modifier = Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget).semantics { stateDescription = if (group.projectExpanded) "Развернут" else "Свернут" }.clickable(role = Role.Button) { onIntent(MyWeekIntent.ToggleProject(group.projectId)) }.padding(horizontal = AssisterSpacing.xl),
-                        horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget).semantics { stateDescription = if (group.projectExpanded) "Развернут" else "Свернут" }.clickable(role = Role.Button) { onIntent(MyWeekIntent.ToggleProject(group.projectId)) }.padding(horizontal = AssisterSpacing.xl),
+                        horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s),
+                        verticalAlignment = Alignment.CenterVertically,
+                        content = {
                         Box(Modifier.size(AssisterSizes.Desktop.projectDot).background(projectColor(group.color), CircleShape))
                         Text(group.name.uppercase(), Modifier.weight(1f), style = AssisterTheme.typography.columnTitle, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(group.progress, style = AssisterTheme.typography.meta, color = colors.textSecondary)
                         Text(if (group.projectExpanded) "⌃" else "⌄", style = AssisterTheme.typography.body, color = colors.textSecondary)
-                    }
+                    },
+                    )
                 }
                 items(group.cards, key = { "card:${it.id}" }) { card -> Box(Modifier.animateItem()) { AnimatedVisibility(visible = group.projectExpanded, enter = expandVertically(), exit = shrinkVertically()) { Column { MyWeekCard(card, onIntent); if (state.fridayReview != null) FridayReviewActions(card, onIntent, compact = true) } } } }
                 if (group.hiddenDone > 0) item(key = "done:${group.projectId}") {
-                    AnimatedVisibility(visible = group.projectExpanded, enter = expandVertically(), exit = shrinkVertically()) { Text(text = if (group.expanded) "Свернуть выполненные" else "+ ${group.hiddenDone} выполнено",
+                    AnimatedVisibility(visible = group.projectExpanded, enter = expandVertically(), exit = shrinkVertically()) { Text(
+                        text = if (group.expanded) "Свернуть выполненные" else "+ ${group.hiddenDone} выполнено",
                         modifier = Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget)
                             .clickable(role = Role.Button) { onIntent(MyWeekIntent.ToggleDone(group.projectId)) }
                             .padding(horizontal = AssisterSpacing.xl).wrapContentHeight(Alignment.CenterVertically),
-                        style = AssisterTheme.typography.caption, color = colors.textSecondary) }
+                        style = AssisterTheme.typography.caption,
+                        color = colors.textSecondary,
+                    ) }
                 }
             }
         }

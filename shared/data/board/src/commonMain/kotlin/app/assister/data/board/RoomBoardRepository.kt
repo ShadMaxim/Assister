@@ -268,25 +268,31 @@ class RoomBoardRepository(
 
     override fun observeBoard(projectId: ProjectId): Flow<Board?> =
         combine(
-            combine(dao.observeProject(projectId.value), dao.observeColumns(projectId.value), dao.observeCards(projectId.value),
-                checklistDao.observeProjectItems(projectId.value),
-                combine(dao.observeProjectCardHistory(projectId.value), dao.observeAllColumns()) { ops, all -> ops to all }) { project, columns, cards, checklist, (ops, all) ->
+            flow = combine(
+                flow = dao.observeProject(projectId.value),
+                flow2 = dao.observeColumns(projectId.value),
+                flow3 = dao.observeCards(projectId.value),
+                flow4 = checklistDao.observeProjectItems(projectId.value),
+                flow5 = combine(dao.observeProjectCardHistory(projectId.value), dao.observeAllColumns()) { ops, all -> ops to all },
+                transform = { project, columns, cards, checklist, (ops, all) ->
                 project?.let {
                     val history = CardHistory.build(ops, all.associate { column -> column.id to column.title }, cards.associate { card -> card.id to card.createdAt })
                     toBoard(it, columns, cards, checklist, history)
                 }
             },
-            labelDao.observeLabels(),
-            labelDao.observeProjectLinks(projectId.value),
-            cardLinkDao.observeProjectLinks(projectId.value),
-            commentDao.observeProjectComments(projectId.value),
-        ) { board, labels, links, cardLinks, comments ->
-            board?.copy(labels = labels.map { Label(LabelId(it.id), it.name) }, columns = board.columns.map { column ->
-                column.copy(cards = column.cards.map { card -> card.copy(labelIds = links.filter { it.cardId == card.id.value }.map { LabelId(it.labelId) },
-                    links = cardLinks.filter { it.cardId == card.id.value }.map { CardLink(CardLinkId(it.id), it.title, it.url) },
-                    comments = comments.filter { it.cardId == card.id.value }.map { CardComment(CardCommentId(it.id), it.text, it.authorId, Instant.fromEpochMilliseconds(it.createdAt)) }) })
-            })
-        }
+            ),
+            flow2 = labelDao.observeLabels(),
+            flow3 = labelDao.observeProjectLinks(projectId.value),
+            flow4 = cardLinkDao.observeProjectLinks(projectId.value),
+            flow5 = commentDao.observeProjectComments(projectId.value),
+            transform = { board, labels, links, cardLinks, comments ->
+                board?.copy(labels = labels.map { Label(LabelId(it.id), it.name) }, columns = board.columns.map { column ->
+                    column.copy(cards = column.cards.map { card -> card.copy(labelIds = links.filter { it.cardId == card.id.value }.map { LabelId(it.labelId) },
+                        links = cardLinks.filter { it.cardId == card.id.value }.map { CardLink(CardLinkId(it.id), it.title, it.url) },
+                        comments = comments.filter { it.cardId == card.id.value }.map { CardComment(CardCommentId(it.id), it.text, it.authorId, Instant.fromEpochMilliseconds(it.createdAt)) }) })
+                })
+            },
+        )
 
     override suspend fun createProject(name: String, color: ProjectColor, isPinned: Boolean): ProjectId {
         val now = clock.now().toEpochMilliseconds()
@@ -325,8 +331,14 @@ class RoomBoardRepository(
     override suspend fun deleteArchivedProject(projectId: ProjectId): Boolean {
         val now = clock.now().toEpochMilliseconds()
         val operation = OperationEntity(
-            id = newId(), entityType = EntityType.PROJECT, entityId = projectId.value,
-            action = OperationAction.DELETE, field = null, value = null, createdAt = now, syncedAt = null,
+            id = newId(),
+            entityType = EntityType.PROJECT,
+            entityId = projectId.value,
+            action = OperationAction.DELETE,
+            field = null,
+            value = null,
+            createdAt = now,
+            syncedAt = null,
         )
         return dao.deleteArchivedProject(projectId.value, now, operation)
     }
@@ -394,11 +406,15 @@ class RoomBoardRepository(
     )
 
     private fun CardEntity.toInboxCard() = app.assister.domain.api.model.InboxCard(
-        CardId(id), title, isDone, Instant.fromEpochMilliseconds(createdAt), doneAt?.let(Instant::fromEpochMilliseconds),
-        if (source == app.assister.core.database.entity.CardSourceValue.VOICE) app.assister.domain.api.model.CardSource.Voice else app.assister.domain.api.model.CardSource.Manual,
-        archivedWeekStart?.let(LocalDate::parse),
-        deadline?.let(LocalDate::parse),
-        deadlineTime?.let(kotlinx.datetime.LocalTime::parse),
+        id = CardId(id),
+        title = title,
+        isDone = isDone,
+        createdAt = Instant.fromEpochMilliseconds(createdAt),
+        doneAt = doneAt?.let(Instant::fromEpochMilliseconds),
+        source = if (source == app.assister.core.database.entity.CardSourceValue.VOICE) app.assister.domain.api.model.CardSource.Voice else app.assister.domain.api.model.CardSource.Manual,
+        archivedWeekStart = archivedWeekStart?.let(LocalDate::parse),
+        deadline = deadline?.let(LocalDate::parse),
+        deadlineTime = deadlineTime?.let(kotlinx.datetime.LocalTime::parse),
     )
 
     override fun observeMyWeek(): Flow<List<app.assister.domain.api.model.MyWeekGroup>> = dao.observeMyWeek().map { rows ->
@@ -406,11 +422,22 @@ class RoomBoardRepository(
         rows.groupBy { it.projectId }.values.map { group ->
             val first = group.first()
             app.assister.domain.api.model.MyWeekGroup(
-                ProjectId(first.projectId), first.projectName,
-                ProjectColor.entries.firstOrNull { it.name.equals(first.projectColor, ignoreCase = true) } ?: ProjectColor.Green,
-                group.map { row ->
-                    app.assister.domain.api.model.MyWeekCard(CardId(row.cardId), ProjectId(row.projectId), row.title, row.isDone,
-                        row.deadline?.let(LocalDate::parse), row.checklistDone, row.checklistTotal, row.commentCount, row.carryCount, row.deadlineTime?.let(kotlinx.datetime.LocalTime::parse))
+                projectId = ProjectId(first.projectId),
+                projectName = first.projectName,
+                projectColor = ProjectColor.entries.firstOrNull { it.name.equals(first.projectColor, ignoreCase = true) } ?: ProjectColor.Green,
+                cards = group.map { row ->
+                    app.assister.domain.api.model.MyWeekCard(
+                        id = CardId(row.cardId),
+                        projectId = ProjectId(row.projectId),
+                        title = row.title,
+                        isDone = row.isDone,
+                        deadline = row.deadline?.let(LocalDate::parse),
+                        checklistDone = row.checklistDone,
+                        checklistTotal = row.checklistTotal,
+                        commentCount = row.commentCount,
+                        carryCount = row.carryCount,
+                        deadlineTime = row.deadlineTime?.let(kotlinx.datetime.LocalTime::parse),
+                    )
                 },
             )
         }
@@ -488,15 +515,29 @@ class RoomBoardRepository(
         ProjectColor.entries.firstOrNull { it.name.equals(this, ignoreCase = true) } ?: ProjectColor.Green
 
     private fun projectOperation(projectId: ProjectId, field: String, value: String?, now: Long) = OperationEntity(
-        id = newId(), entityType = EntityType.PROJECT, entityId = projectId.value,
-        action = OperationAction.SET, field = field, value = value, createdAt = now, syncedAt = null,
+        id = newId(),
+        entityType = EntityType.PROJECT,
+        entityId = projectId.value,
+        action = OperationAction.SET,
+        field = field,
+        value = value,
+        createdAt = now,
+        syncedAt = null,
     )
 
     override suspend fun moveCustomColumn(columnId: ColumnId, beforeColumnId: ColumnId?): Boolean {
         val now = clock.now().toEpochMilliseconds()
         return dao.moveCustomColumn(columnId.value, beforeColumnId?.value, now, SortKeys::between) { key ->
-            OperationEntity(id = newId(), entityType = EntityType.COLUMN, entityId = columnId.value,
-                action = OperationAction.SET, field = "sort_key", value = key, createdAt = now, syncedAt = null)
+            OperationEntity(
+                id = newId(),
+                entityType = EntityType.COLUMN,
+                entityId = columnId.value,
+                action = OperationAction.SET,
+                field = "sort_key",
+                value = key,
+                createdAt = now,
+                syncedAt = null,
+            )
         }
     }
 
@@ -515,12 +556,20 @@ class RoomBoardRepository(
     private suspend fun deleteCustomColumnInternal(columnId: ColumnId, scope: Pair<String, String>?): Boolean {
         val now = clock.now().toEpochMilliseconds()
         fun operation(type: String, id: String, action: String, field: String?, value: String?) = OperationEntity(
-            id = newId(), entityType = type, entityId = id, action = action, field = field, value = value,
-            createdAt = now, syncedAt = null,
+            id = newId(),
+            entityType = type,
+            entityId = id,
+            action = action,
+            field = field,
+            value = value,
+            createdAt = now,
+            syncedAt = null,
         )
         val deletion = operation(EntityType.COLUMN, columnId.value, OperationAction.DELETE, null, null)
         return dao.deleteCustomColumn(
-            columnId = columnId.value, now = now, nextKey = SortKeys::after,
+            columnId = columnId.value,
+            now = now,
+            nextKey = SortKeys::after,
             moveOperations = { card, target, key -> listOf(
                 operation(EntityType.CARD, card.id, OperationAction.SET, "column_id", target),
                 operation(EntityType.CARD, card.id, OperationAction.SET, "sort_key", key),
@@ -542,8 +591,15 @@ class RoomBoardRepository(
                         }
                     })
                 }
-                SyncQueueEntity(operationId = deletion.id, accountId = account, workspaceId = workspace,
-                    protocolVersion = 1, payload = body.toString(), state = "pending", createdAt = now)
+                SyncQueueEntity(
+                    operationId = deletion.id,
+                    accountId = account,
+                    workspaceId = workspace,
+                    protocolVersion = 1,
+                    payload = body.toString(),
+                    state = "pending",
+                    createdAt = now,
+                )
             } },
         )
     }
@@ -551,8 +607,14 @@ class RoomBoardRepository(
     override suspend fun renameColumn(columnId: ColumnId, title: String): Boolean {
         val now = clock.now().toEpochMilliseconds()
         val operation = OperationEntity(
-            id = newId(), entityType = EntityType.COLUMN, entityId = columnId.value,
-            action = OperationAction.SET, field = "title", value = title, createdAt = now, syncedAt = null,
+            id = newId(),
+            entityType = EntityType.COLUMN,
+            entityId = columnId.value,
+            action = OperationAction.SET,
+            field = "title",
+            value = title,
+            createdAt = now,
+            syncedAt = null,
         )
         return dao.renameColumn(columnId.value, title, now, operation)
     }
@@ -577,8 +639,14 @@ class RoomBoardRepository(
     ): CardChange? {
         val now = clock.now().toEpochMilliseconds()
         fun operation(field: String, value: String) = OperationEntity(
-            id = newId(), entityType = EntityType.CARD, entityId = cardId.value,
-            action = OperationAction.SET, field = field, value = value, createdAt = now, syncedAt = null,
+            id = newId(),
+            entityType = EntityType.CARD,
+            entityId = cardId.value,
+            action = OperationAction.SET,
+            field = field,
+            value = value,
+            createdAt = now,
+            syncedAt = null,
         )
         return dao.moveCard(cardId.value, targetColumnId.value, beforeCardId?.value, now, SortKeys::between, requireNextColumn) { card, target, key ->
             buildList {
@@ -671,8 +739,15 @@ class RoomBoardRepository(
         checklistDao.deleteItem(id.value, clock.now().toEpochMilliseconds())
 
     private fun cardFieldOperation(cardId: CardId, field: String, value: String, now: Long) = OperationEntity(
-        id = newId(), entityType = EntityType.CARD, entityId = cardId.value,
-        action = OperationAction.SET, field = field, value = value, createdAt = now, syncedAt = null)
+        id = newId(),
+        entityType = EntityType.CARD,
+        entityId = cardId.value,
+        action = OperationAction.SET,
+        field = field,
+        value = value,
+        createdAt = now,
+        syncedAt = null,
+    )
 
     override suspend fun setCardTitle(cardId: CardId, title: String): Boolean {
         val value = title.trim()
@@ -689,8 +764,16 @@ class RoomBoardRepository(
     override suspend fun setCardDeadline(cardId: CardId, deadline: LocalDate?): Boolean {
         val now = clock.now().toEpochMilliseconds()
         val value = deadline?.toString()
-        val operation = OperationEntity(id = newId(), entityType = EntityType.CARD, entityId = cardId.value,
-            action = OperationAction.SET, field = "deadline", value = value, createdAt = now, syncedAt = null)
+        val operation = OperationEntity(
+            id = newId(),
+            entityType = EntityType.CARD,
+            entityId = cardId.value,
+            action = OperationAction.SET,
+            field = "deadline",
+            value = value,
+            createdAt = now,
+            syncedAt = null,
+        )
         return dao.setCardDeadline(cardId.value, value, now, operation)
     }
 
@@ -732,9 +815,12 @@ class RoomBoardRepository(
             } else {
                 combine(dao.observeSummaryProjects(week.weekStart), dao.observeSummaryCarriedCards(week.weekStart)) { projects, cards ->
                     PendingWeekSummary(
-                        LocalDate.parse(week.weekStart), week.archivedCount, week.carriedCount, week.raisedCount,
-                        projects.map { PendingSummaryProject(it.projectId, it.projectName, it.projectColor, it.archived, it.carried, it.raised) },
-                        cards.map { PendingSummaryCard(it.cardId, it.title, it.projectName, it.carryCount) },
+                        weekStart = LocalDate.parse(week.weekStart),
+                        archived = week.archivedCount,
+                        carried = week.carriedCount,
+                        raised = week.raisedCount,
+                        projects = projects.map { PendingSummaryProject(it.projectId, it.projectName, it.projectColor, it.archived, it.carried, it.raised) },
+                        mostCarried = cards.map { PendingSummaryCard(it.cardId, it.title, it.projectName, it.carryCount) },
                     )
                 }
             }
@@ -775,9 +861,9 @@ class RoomBoardRepository(
     }
 
     private fun zoneSettings(zone: String, pending: String?, pendingFrom: String?) = app.assister.core.time.AccountTimeZoneSettings(
-        kotlinx.datetime.TimeZone.of(zone),
-        pending?.let(kotlinx.datetime.TimeZone::of),
-        pendingFrom?.toLongOrNull()?.let(Instant::fromEpochMilliseconds),
+        current = kotlinx.datetime.TimeZone.of(zone),
+        pending = pending?.let(kotlinx.datetime.TimeZone::of),
+        pendingFrom = pendingFrom?.toLongOrNull()?.let(Instant::fromEpochMilliseconds),
     ).let { if (it.pending == null || it.pendingFrom == null) it.copy(pending = null, pendingFrom = null) else it }
 
     override suspend fun weekTrackingStart(candidate: LocalDate): LocalDate {
@@ -799,13 +885,21 @@ class RoomBoardRepository(
         val cardsByColumn = snapshot.cards.groupBy { it.columnId }
         val columnsByProject = snapshot.columns.groupBy { it.projectId }
         fun CardEntity.toClosing() = ClosingCard(CardId(id), isDone, carryCount, deadline?.let(LocalDate::parse), deletedAt != null)
-        return WeekClosingInput(weekStart, snapshot.projects.map { project ->
-            ClosingProject(ProjectId(project.id), columnsByProject[project.id].orEmpty().map { column ->
-                ClosingColumn(ColumnId(column.id), column.kind.toColumnKind(), cardsByColumn[column.id].orEmpty().map { card ->
-                    ClosingCard(CardId(card.id), card.isDone, card.carryCount, card.deadline?.let(LocalDate::parse), card.deletedAt != null)
-                })
-            }, isArchived = project.archivedAt != null)
-        }, inbox = snapshot.inbox.map { it.toClosing() })
+        return WeekClosingInput(
+            weekStart = weekStart,
+            projects = snapshot.projects.map { project ->
+                ClosingProject(
+                    id = ProjectId(project.id),
+                    columns = columnsByProject[project.id].orEmpty().map { column ->
+                        ClosingColumn(ColumnId(column.id), column.kind.toColumnKind(), cardsByColumn[column.id].orEmpty().map { card ->
+                            ClosingCard(CardId(card.id), card.isDone, card.carryCount, card.deadline?.let(LocalDate::parse), card.deletedAt != null)
+                        })
+                    },
+                    isArchived = project.archivedAt != null,
+                )
+            },
+            inbox = snapshot.inbox.map { it.toClosing() },
+        )
     }
 
     override fun observeClosingInput(weekStart: LocalDate): Flow<WeekClosingInput> =
@@ -864,8 +958,15 @@ class RoomBoardRepository(
         val write = WeekClosingWrite(
             cards = updates,
             operations = operations,
-            week = ClosedWeekEntity(week, now, summary.archived, summary.carried, summary.raised, summary.inboxArchived,
-                summary.mostCarried.joinToString(",", "[", "]") { "\"${it.value}\"" }),
+            week = ClosedWeekEntity(
+                weekStart = week,
+                closedAt = now,
+                archivedCount = summary.archived,
+                carriedCount = summary.carried,
+                raisedCount = summary.raised,
+                inboxArchived = summary.inboxArchived,
+                mostCarried = summary.mostCarried.joinToString(",", "[", "]") { "\"${it.value}\"" },
+            ),
             projects = summary.byProject.map { ClosedWeekProjectEntity(week, it.projectId.value, it.archived, it.carried, it.raised) },
             summaryCards = summary.mostCarried.mapIndexed { index, id ->
                 val before = original.getValue(id.value)
@@ -890,9 +991,17 @@ class RoomBoardRepository(
                     id = ColumnId(column.id),
                     title = column.title,
                     kind = column.kind.toColumnKind(),
-                    cards = cardsByColumn[column.id].orEmpty().map { Card(CardId(it.id), it.title, it.isDone, it.deadline?.let(LocalDate::parse), it.description,
-                        itemsByCard[it.id].orEmpty().map { item -> ChecklistItem(ChecklistItemId(item.id), item.title, item.isDone) },
-                        history = history[it.id].orEmpty(), carryCount = it.carryCount, deadlineTime = it.deadlineTime?.let(kotlinx.datetime.LocalTime::parse)) },
+                    cards = cardsByColumn[column.id].orEmpty().map { Card(
+                        id = CardId(it.id),
+                        title = it.title,
+                        isDone = it.isDone,
+                        deadline = it.deadline?.let(LocalDate::parse),
+                        description = it.description,
+                        checklist = itemsByCard[it.id].orEmpty().map { item -> ChecklistItem(ChecklistItemId(item.id), item.title, item.isDone) },
+                        history = history[it.id].orEmpty(),
+                        carryCount = it.carryCount,
+                        deadlineTime = it.deadlineTime?.let(kotlinx.datetime.LocalTime::parse),
+                    ) },
                 )
             },
         )

@@ -47,7 +47,7 @@ internal fun InboxCardRow(
     val typography = AssisterTheme.typography
     val shape = AssisterTheme.shapes.card
     Row(
-        Modifier.fillMaxWidth().heightIn(min = InboxCardRowDimens.inboxRow)
+        modifier = Modifier.fillMaxWidth().heightIn(min = InboxCardRowDimens.inboxRow)
             .background(if (isSelected) colors.surfaceSelected else colors.surfaceRaised, shape)
             .border(InboxCardRowDimens.hairlineStroke, if (isSelected) colors.accent else colors.borderDefault, shape)
             .semantics { selected = isSelected }
@@ -55,27 +55,28 @@ internal fun InboxCardRow(
             .padding(horizontal = InboxCardRowDimens.spacingM, vertical = InboxCardRowDimens.spacingS),
         horizontalArrangement = Arrangement.spacedBy(InboxCardRowDimens.spacingM),
         verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AssisterCheckbox(
-            checked = card.isDone,
-            onCheckedChange = onCheckedChange,
-            modifier = Modifier.semantics { contentDescription = card.title },
-            enabled = !card.statusSaving && (canOpen || !isSelected),
-        )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(InboxCardRowDimens.spacingXxs)) {
-            Text(
-                card.title,
-                style = typography.body,
-                color = if (card.isDone) colors.textDone else colors.textPrimary,
-                textDecoration = if (card.isDone) TextDecoration.LineThrough else null,
+        content = {
+            AssisterCheckbox(
+                checked = card.isDone,
+                onCheckedChange = onCheckedChange,
+                modifier = Modifier.semantics { contentDescription = card.title },
+                enabled = !card.statusSaving && (canOpen || !isSelected),
             )
-            Text(card.metadata, style = typography.meta, color = colors.textMuted)
-            if (card.statusFailed) {
-                Text("Не удалось изменить статус", style = typography.caption, color = colors.danger)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(InboxCardRowDimens.spacingXxs)) {
+                Text(
+                    text = card.title,
+                    style = typography.body,
+                    color = if (card.isDone) colors.textDone else colors.textPrimary,
+                    textDecoration = if (card.isDone) TextDecoration.LineThrough else null,
+                )
+                Text(card.metadata, style = typography.meta, color = colors.textMuted)
+                if (card.statusFailed) {
+                    Text("Не удалось изменить статус", style = typography.caption, color = colors.danger)
+                }
             }
-        }
-        if (isSelected) Text("M — разобрать", style = typography.meta, color = colors.accent)
-    }
+            if (isSelected) Text("M — разобрать", style = typography.meta, color = colors.accent)
+        },
+    )
 }
 
 @Composable

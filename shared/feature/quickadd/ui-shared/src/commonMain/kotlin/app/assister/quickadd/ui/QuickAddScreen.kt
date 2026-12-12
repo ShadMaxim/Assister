@@ -66,7 +66,7 @@ fun QuickAddScreen(state: QuickAddUiState, onIntent: (QuickAddIntent) -> Unit, m
     val tokens = if (field.text == state.text) state.tokens else emptyList()
     val expanded = state.chips.firstOrNull { it.expanded }
     Column(
-        modifier.width(QuickAddScreenDimens.width).height(QuickAddScreenDimens.height)
+        modifier = modifier.width(QuickAddScreenDimens.width).height(QuickAddScreenDimens.height)
             .clip(shape).background(colors.surfaceRaised).border(QuickAddScreenDimens.hairline, colors.borderDefault, shape)
             .semantics { paneTitle = "Быстро добавить" }
             .onPreviewKeyEvent { event ->
@@ -83,54 +83,66 @@ fun QuickAddScreen(state: QuickAddUiState, onIntent: (QuickAddIntent) -> Unit, m
                 }
                 true
             },
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = QuickAddScreenDimens.spacingXl + QuickAddScreenDimens.spacingXs / 2,
-                end = QuickAddScreenDimens.spacingXl + QuickAddScreenDimens.spacingXs / 2, top = QuickAddScreenDimens.spacingXl,
-                bottom = QuickAddScreenDimens.spacingToast),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(QuickAddScreenDimens.spacingToast),
-        ) {
-            Box(
-                Modifier.size(QuickAddScreenDimens.badge).background(colors.accent, AssisterTheme.shapes.item),
-                contentAlignment = Alignment.Center,
-            ) { Text("+", style = typography.meta, color = colors.onAccent) }
-            QuickAddInput(
-                field, tokens, { next -> field = next; onIntent(QuickAddIntent.EditText(next.text)) }, readOnly = locked,
-                Modifier.weight(1f).focusRequester(focus),
+        content = {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(
+                    start = QuickAddScreenDimens.spacingXl + QuickAddScreenDimens.spacingXs / 2,
+                    end = QuickAddScreenDimens.spacingXl + QuickAddScreenDimens.spacingXs / 2,
+                    top = QuickAddScreenDimens.spacingXl,
+                    bottom = QuickAddScreenDimens.spacingToast,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(QuickAddScreenDimens.spacingToast),
+                content = {
+                    Box(
+                        modifier = Modifier.size(QuickAddScreenDimens.badge).background(colors.accent, AssisterTheme.shapes.item),
+                        contentAlignment = Alignment.Center,
+                        content = { Text("+", style = typography.meta, color = colors.onAccent) },
+                    )
+                    QuickAddInput(
+                        value = field,
+                        tokens = tokens,
+                        onValueChange = { next -> field = next; onIntent(QuickAddIntent.EditText(next.text)) },
+                        readOnly = locked,
+                        modifier = Modifier.weight(1f).focusRequester(focus),
+                    )
+                    MicButton()
+                },
             )
-            MicButton()
-        }
-        Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(start = QuickAddScreenDimens.indent, end = QuickAddScreenDimens.spacingXl),
-            verticalArrangement = Arrangement.spacedBy(QuickAddScreenDimens.spacingToast),
-        ) {
-            if (state.chips.isNotEmpty()) QuickAddChips(state.chips, !locked, onIntent)
-            if (expanded != null && !locked) QuickAddChipEditor(expanded, onIntent, { deadlineFocused = it })
-            QuickAddNote(state, onIntent)
-        }
-        HorizontalDivider(thickness = QuickAddScreenDimens.hairline, color = colors.borderDefault)
-        Row(
-            Modifier.fillMaxWidth().height(QuickAddScreenDimens.footer).padding(horizontal = QuickAddScreenDimens.spacingXl),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(QuickAddScreenDimens.spacingL),
-        ) {
-            listOf("#проект", "«на следующую неделю»", "«до …»").forEach {
-                Text(it, style = typography.meta, color = colors.textSecondary, maxLines = 1)
-            }
-            Spacer(Modifier.weight(1f))
-            Text("Esc — закрыть", style = typography.meta, color = colors.textSecondary, maxLines = 1)
-            val canSubmit = !locked && field.text.isNotBlank()
-            Box(
-                Modifier.height(QuickAddScreenDimens.button).background(if (canSubmit) colors.accent else colors.controlOff, AssisterTheme.shapes.control)
-                    .semantics { contentDescription = "Добавить" }
-                    .clickable(enabled = canSubmit, role = Role.Button) { onIntent(QuickAddIntent.Submit) }
-                    .padding(horizontal = QuickAddScreenDimens.spacingL),
-                contentAlignment = Alignment.Center,
-            ) { Text("Добавить ↵", style = typography.bodyStrong, color = if (canSubmit) colors.onAccent else colors.textMuted, maxLines = 1) }
-        }
-    }
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(start = QuickAddScreenDimens.indent, end = QuickAddScreenDimens.spacingXl),
+                verticalArrangement = Arrangement.spacedBy(QuickAddScreenDimens.spacingToast),
+                content = {
+                    if (state.chips.isNotEmpty()) QuickAddChips(state.chips, !locked, onIntent)
+                    if (expanded != null && !locked) QuickAddChipEditor(expanded, onIntent, { deadlineFocused = it })
+                    QuickAddNote(state, onIntent)
+                },
+            )
+            HorizontalDivider(thickness = QuickAddScreenDimens.hairline, color = colors.borderDefault)
+            Row(
+                modifier = Modifier.fillMaxWidth().height(QuickAddScreenDimens.footer).padding(horizontal = QuickAddScreenDimens.spacingXl),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(QuickAddScreenDimens.spacingL),
+                content = {
+                    listOf("#проект", "«на следующую неделю»", "«до …»").forEach {
+                        Text(it, style = typography.meta, color = colors.textSecondary, maxLines = 1)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text("Esc — закрыть", style = typography.meta, color = colors.textSecondary, maxLines = 1)
+                    val canSubmit = !locked && field.text.isNotBlank()
+                    Box(
+                        modifier = Modifier.height(QuickAddScreenDimens.button).background(if (canSubmit) colors.accent else colors.controlOff, AssisterTheme.shapes.control)
+                            .semantics { contentDescription = "Добавить" }
+                            .clickable(enabled = canSubmit, role = Role.Button) { onIntent(QuickAddIntent.Submit) }
+                            .padding(horizontal = QuickAddScreenDimens.spacingL),
+                        contentAlignment = Alignment.Center,
+                        content = { Text("Добавить ↵", style = typography.bodyStrong, color = if (canSubmit) colors.onAccent else colors.textMuted, maxLines = 1) },
+                    )
+                },
+            )
+        },
+    )
     LaunchedEffect(Unit) { focus.requestFocus() }
 }
 

@@ -32,9 +32,11 @@ fun cardMetaParts(
 ): List<CardMetaPart> = buildList {
     if (deadline != null) {
         val overdue = isOverdue && !isDone
-        add(CardMetaPart(if (overdue) "до $deadline · просрочено" else "до $deadline",
-            if (overdue) "срок $deadline, просрочено" else "срок $deadline",
-            if (overdue) CardMetaPart.Kind.Danger else CardMetaPart.Kind.Plain))
+        add(CardMetaPart(
+            text = if (overdue) "до $deadline · просрочено" else "до $deadline",
+            description = if (overdue) "срок $deadline, просрочено" else "срок $deadline",
+            kind = if (overdue) CardMetaPart.Kind.Danger else CardMetaPart.Kind.Plain,
+        ))
     }
     if (checklistTotal > 0) add(CardMetaPart("[$checklistDone/$checklistTotal]", "чек-лист $checklistDone из $checklistTotal", CardMetaPart.Kind.Plain))
     if (commentCount > 0) add(CardMetaPart("$commentCount комм", "комментариев: $commentCount", CardMetaPart.Kind.Plain))
@@ -72,35 +74,36 @@ fun AssisterCardMeta(parts: List<CardMetaPart>, isDone: Boolean = false, modifie
             }
         },
         modifier = modifier,
-    ) { measurables, constraints ->
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val items = measurables.take(parts.size).map { it.measure(loose) }
-        val separators = measurables.drop(parts.size).map { it.measure(loose) }
-        val maxWidth = constraints.maxWidth
-        // Позиции: элемент i и разделитель перед ним (null в начале строки).
-        data class Slot(val x: Int, val y: Int, val separatorX: Int?)
-        val slots = mutableListOf<Slot>()
-        var x = 0; var y = 0; var lineHeight = 0; var width = 0
-        items.forEachIndexed { index, item ->
-            val separator = separators.getOrNull(index - 1)
-            val withSeparator = (separator?.width ?: 0) + item.width
-            if (index == 0 || x + withSeparator > maxWidth) {
-                if (index > 0) { y += lineHeight; lineHeight = 0 }
-                slots += Slot(0, y, null); x = item.width
-            } else {
-                slots += Slot(x + separator!!.width, y, x); x += withSeparator
-            }
-            lineHeight = maxOf(lineHeight, item.height)
-            width = maxOf(width, minOf(x, maxWidth))
-        }
-        layout(width, y + lineHeight) {
+        measurePolicy = { measurables, constraints ->
+            val loose = constraints.copy(minWidth = 0, minHeight = 0)
+            val items = measurables.take(parts.size).map { it.measure(loose) }
+            val separators = measurables.drop(parts.size).map { it.measure(loose) }
+            val maxWidth = constraints.maxWidth
+            // Позиции: элемент i и разделитель перед ним (null в начале строки).
+            data class Slot(val x: Int, val y: Int, val separatorX: Int?)
+            val slots = mutableListOf<Slot>()
+            var x = 0; var y = 0; var lineHeight = 0; var width = 0
             items.forEachIndexed { index, item ->
-                val slot = slots[index]
-                slot.separatorX?.let { separators[index - 1].placeRelative(it, slot.y) }
-                item.placeRelative(slot.x, slot.y)
+                val separator = separators.getOrNull(index - 1)
+                val withSeparator = (separator?.width ?: 0) + item.width
+                if (index == 0 || x + withSeparator > maxWidth) {
+                    if (index > 0) { y += lineHeight; lineHeight = 0 }
+                    slots += Slot(0, y, null); x = item.width
+                } else {
+                    slots += Slot(x + separator!!.width, y, x); x += withSeparator
+                }
+                lineHeight = maxOf(lineHeight, item.height)
+                width = maxOf(width, minOf(x, maxWidth))
             }
-        }
-    }
+            layout(width, y + lineHeight) {
+                items.forEachIndexed { index, item ->
+                    val slot = slots[index]
+                    slot.separatorX?.let { separators[index - 1].placeRelative(it, slot.y) }
+                    item.placeRelative(slot.x, slot.y)
+                }
+            }
+        },
+    )
 }
 
 @Composable
@@ -108,8 +111,15 @@ fun AssisterCardMeta(parts: List<CardMetaPart>, isDone: Boolean = false, modifie
 private fun AssisterCardMeta_UpcomingPreview() {
     AssisterPreview {
         AssisterCardMeta(
-            parts = cardMetaParts("04.12", isOverdue = false, isDone = false,
-                checklistDone = 2, checklistTotal = 3, commentCount = 1, carryCount = 2),
+            parts = cardMetaParts(
+                deadline = "04.12",
+                isOverdue = false,
+                isDone = false,
+                checklistDone = 2,
+                checklistTotal = 3,
+                commentCount = 1,
+                carryCount = 2,
+            ),
             isDone = false,
         )
     }
@@ -120,8 +130,15 @@ private fun AssisterCardMeta_UpcomingPreview() {
 private fun AssisterCardMeta_OverduePreview() {
     AssisterPreview {
         AssisterCardMeta(
-            parts = cardMetaParts("27.11", isOverdue = true, isDone = false,
-                checklistDone = 2, checklistTotal = 3, commentCount = 1, carryCount = 2),
+            parts = cardMetaParts(
+                deadline = "27.11",
+                isOverdue = true,
+                isDone = false,
+                checklistDone = 2,
+                checklistTotal = 3,
+                commentCount = 1,
+                carryCount = 2,
+            ),
             isDone = false,
         )
     }
@@ -132,8 +149,15 @@ private fun AssisterCardMeta_OverduePreview() {
 private fun AssisterCardMeta_DonePreview() {
     AssisterPreview {
         AssisterCardMeta(
-            parts = cardMetaParts("27.11", isOverdue = true, isDone = true,
-                checklistDone = 2, checklistTotal = 3, commentCount = 1, carryCount = 2),
+            parts = cardMetaParts(
+                deadline = "27.11",
+                isOverdue = true,
+                isDone = true,
+                checklistDone = 2,
+                checklistTotal = 3,
+                commentCount = 1,
+                carryCount = 2,
+            ),
             isDone = true,
         )
     }

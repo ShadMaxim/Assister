@@ -25,11 +25,15 @@ import app.assister.core.ui.preview.AssisterPreview
 internal fun VoiceButton(label: String, primary: Boolean, onClick: () -> Unit) {
     val colors = AssisterTheme.colors
     val shape = AssisterTheme.shapes.control
-    Row(Modifier.height(AssisterSizes.Desktop.projectButtonHeight).clip(shape).background(if (primary) colors.accent else colors.surfaceRaised)
-        .border(AssisterSizes.Stroke.hairline, if (primary) colors.accent else colors.borderStrong, shape)
-        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = AssisterSpacing.l), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier.height(AssisterSizes.Desktop.projectButtonHeight).clip(shape).background(if (primary) colors.accent else colors.surfaceRaised)
+            .border(AssisterSizes.Stroke.hairline, if (primary) colors.accent else colors.borderStrong, shape)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = AssisterSpacing.l),
+        verticalAlignment = Alignment.CenterVertically,
+        content = {
         Text(label, style = AssisterTheme.typography.body, color = if (primary) colors.onAccent else colors.textPrimary)
-    }
+    },
+    )
 }
 
 @Composable

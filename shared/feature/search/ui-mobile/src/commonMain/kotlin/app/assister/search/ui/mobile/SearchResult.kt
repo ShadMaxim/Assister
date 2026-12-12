@@ -31,21 +31,34 @@ internal fun SearchResult(item: SearchItem, selected: Boolean, enabled: Boolean,
         val style = SpanStyle(background = colors.accentHighlight, color = colors.accentText)
         item.titleMatches.forEach { range -> addStyle(style, range.first, range.last + 1) }
     }
-    Row(Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.micButton)
-        .background(if (selected) colors.surfaceSelected else colors.bgBase), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).heightIn(min = AssisterSizes.Android.micButton).clickable(enabled = enabled, role = Role.Button) { onIntent(SearchIntent.SelectItem(item.id)) }
-            .padding(start = AssisterSpacing.xl, end = AssisterSpacing.s), horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.l), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.micButton)
+            .background(if (selected) colors.surfaceSelected else colors.bgBase),
+        verticalAlignment = Alignment.CenterVertically,
+        content = {
+        Row(
+            modifier = Modifier.weight(1f).heightIn(min = AssisterSizes.Android.micButton).clickable(enabled = enabled, role = Role.Button) { onIntent(SearchIntent.SelectItem(item.id)) }
+                .padding(start = AssisterSpacing.xl, end = AssisterSpacing.s),
+            horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.l),
+            verticalAlignment = Alignment.CenterVertically,
+            content = {
             Box(Modifier.size(AssisterSizes.Desktop.projectDot).background(item.projectColor?.let { colors.projects.all[it.ordinal] } ?: colors.textMuted, AssisterTheme.shapes.tag))
             Column(Modifier.weight(1f).padding(vertical = AssisterSpacing.s)) {
                 Text(title, style = AssisterTheme.typography.body, color = if (item.isDone) colors.textDone else colors.textPrimary, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Text(item.metadata, style = AssisterTheme.typography.meta, color = colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-        }
-        Box(Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Команды для ${item.title}" }
-            .clickable(enabled = enabled, role = Role.Button) { onIntent(SearchIntent.SelectItem(item.id)) }, contentAlignment = Alignment.Center) {
+        },
+        )
+        Box(
+            modifier = Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Команды для ${item.title}" }
+                .clickable(enabled = enabled, role = Role.Button) { onIntent(SearchIntent.SelectItem(item.id)) },
+            contentAlignment = Alignment.Center,
+            content = {
             Text("⋮", style = AssisterTheme.typography.bodyStrong, color = colors.textSecondary)
-        }
-    }
+        },
+        )
+    },
+    )
 }
 
 @Composable

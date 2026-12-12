@@ -13,11 +13,15 @@ import kotlinx.collections.immutable.persistentListOf
 private const val previewQuickAddText = "Купить батарейки для мыши #Дом до пятницы"
 
 val previewQuickAddProjectChip = QuickAddChip(
-    QuickAddChipKind.Project, "проект", "Дом",
+    kind = QuickAddChipKind.Project,
+    key = "проект",
+    value = "Дом",
     options = persistentListOf(QuickAddOption(null, "Входящие", false), QuickAddOption("home", "Дом", true), QuickAddOption("android", "Android", false)),
 )
 val previewQuickAddColumnChip = QuickAddChip(
-    QuickAddChipKind.Column, "колонка", "Текущая неделя",
+    kind = QuickAddChipKind.Column,
+    key = "колонка",
+    value = "Текущая неделя",
     options = persistentListOf(QuickAddOption("current", "Текущая неделя", true), QuickAddOption("next", "Следующая неделя", false)),
 )
 val previewQuickAddDeadlineChip = QuickAddChip(QuickAddChipKind.Deadline, "дедлайн", "пт 04.12", draft = "пятница")

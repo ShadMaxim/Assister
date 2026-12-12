@@ -260,12 +260,15 @@ class InboxStoreFactory(
                 is InboxDeadlineChange.Set -> {
                     dispatch(Message.TriageSaving)
                     scope.launch {
-                        recovering(onFailure = {
-                            dispatch(Message.TriageFailed(triage.cardId, "Не удалось сохранить дедлайн"))
-                        }) {
-                            if (setInboxDeadline.withTime(triage.cardId, change.date, change.time)) closeTriage(triage.cardId)
-                            else dispatch(Message.TriageFailed(triage.cardId, "Карточка больше недоступна"))
-                        }
+                        recovering(
+                            onFailure = {
+                                dispatch(Message.TriageFailed(triage.cardId, "Не удалось сохранить дедлайн"))
+                            },
+                            block = {
+                                if (setInboxDeadline.withTime(triage.cardId, change.date, change.time)) closeTriage(triage.cardId)
+                                else dispatch(Message.TriageFailed(triage.cardId, "Карточка больше недоступна"))
+                            },
+                        )
                     }
                 }
                 null -> Unit
@@ -281,18 +284,21 @@ class InboxStoreFactory(
             val deadline = deadlineChange(triage) ?: return
             dispatch(Message.TriageSaving)
             scope.launch {
-                recovering(onFailure = {
-                    dispatch(Message.TriageFailed(card.id, "Не удалось переместить карточку"))
-                }) {
-                    val undoId = moveInboxCard(card.id, project.id, column.id, deadline)
-                    if (undoId == null) {
-                        dispatch(Message.TriageFailed(card.id, "Карточка или выбранная колонка больше недоступна"))
-                    } else {
-                        closeTriage(card.id)
-                        dispatch(Message.UndoAvailable(UndoAction(undoId, card.id, UndoKind.Move, card.title, project.name, column.title)))
-                        startUndoTimer(undoId)
-                    }
-                }
+                recovering(
+                    onFailure = {
+                        dispatch(Message.TriageFailed(card.id, "Не удалось переместить карточку"))
+                    },
+                    block = {
+                        val undoId = moveInboxCard(card.id, project.id, column.id, deadline)
+                        if (undoId == null) {
+                            dispatch(Message.TriageFailed(card.id, "Карточка или выбранная колонка больше недоступна"))
+                        } else {
+                            closeTriage(card.id)
+                            dispatch(Message.UndoAvailable(UndoAction(undoId, card.id, UndoKind.Move, card.title, project.name, column.title)))
+                            startUndoTimer(undoId)
+                        }
+                    },
+                )
             }
         }
 

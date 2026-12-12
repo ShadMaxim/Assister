@@ -68,12 +68,17 @@ fun ChecklistSection(card: CardDetailsItem, onIntent: (BoardIntent) -> Unit, ret
                     onIntent(BoardIntent.AddChecklistItem(card.id, draft.trim()))
                 }
             }
-            AssisterTextField(draft, { if (!card.checklistAdding) { draft = it; submittedVersion = null } }, "Новый пункт", ::save,
-                Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Новый пункт чек-листа" }.onPreviewKeyEvent { event ->
+            AssisterTextField(
+                value = draft,
+                onValueChange = { if (!card.checklistAdding) { draft = it; submittedVersion = null } },
+                placeholder = "Новый пункт",
+                onSubmit = ::save,
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Новый пункт чек-листа" }.onPreviewKeyEvent { event ->
                     if (event.key == Key.Escape && event.type == KeyEventType.KeyDown) {
                         if (!card.checklistAdding) { adding = false; draft = ""; submittedVersion = null; returnFocus() }; true
                     } else false
-                })
+                },
+            )
             if (card.checklistAddError && submittedVersion != null) Text("Не удалось добавить пункт. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
             Row(horizontalArrangement = Arrangement.spacedBy(ChecklistSectionDimens.spacingM)) {
                 Text("Добавить", Modifier.semantics { contentDescription = "Сохранить новый пункт" }.clickable(enabled = !card.checklistAdding, role = Role.Button, onClick = ::save).padding(ChecklistSectionDimens.spacingXs), style = typography.caption, color = colors.textPrimary)

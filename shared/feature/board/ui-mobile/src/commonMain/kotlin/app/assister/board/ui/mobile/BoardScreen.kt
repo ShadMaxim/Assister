@@ -70,89 +70,95 @@ internal fun BoardScreen(
     Box(modifier.background(colors.bgBase)) {
         when (state) {
             BoardUiState.Loading -> AssisterStateMessage(
-                "Загрузка проектов…",
-                Modifier.align(Alignment.Center)
+                message = "Загрузка проектов…",
+                modifier = Modifier.align(Alignment.Center),
             )
 
             BoardUiState.ProjectsError -> AssisterStateMessage(
-                "Не удалось загрузить проекты",
-                Modifier.align(Alignment.Center)
-            ) { onIntent(BoardIntent.RetryProjects) }
+                message = "Не удалось загрузить проекты",
+                modifier = Modifier.align(Alignment.Center),
+                onRetry = { onIntent(BoardIntent.RetryProjects) },
+            )
 
             is BoardUiState.Content -> {
                 val board = state.board
                 if (board == null) {
                     AssisterStateMessage(
-                        if (state.boardLoading) "Загрузка доски…" else if (state.boardError) "Не удалось загрузить доску" else "Проект недоступен",
-                        Modifier.align(Alignment.Center),
-                        onRetry = if (state.boardError) ({ onIntent(BoardIntent.RetryBoard) }) else null
+                        message = if (state.boardLoading) "Загрузка доски…" else if (state.boardError) "Не удалось загрузить доску" else "Проект недоступен",
+                        modifier = Modifier.align(Alignment.Center),
+                        onRetry = if (state.boardError) ({ onIntent(BoardIntent.RetryBoard) }) else null,
                     )
                 } else {
                     Column(Modifier.fillMaxSize()) {
                         Row(
-                            Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth()
                                 .padding(start = AssisterSpacing.xl, top = AssisterSpacing.toast),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(
-                                Modifier.weight(1f)
-                                    .heightIn(min = AssisterSizes.Android.touchTarget)
-                                    .clickable(onClick = onProjects),
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Text(
-                                    "${board.projectName} ▾",
-                                    style = AssisterTheme.typography.screenTitle,
-                                    color = colors.textPrimary,
-                                    maxLines = 1
+                            verticalAlignment = Alignment.CenterVertically,
+                            content = {
+                                Column(
+                                    modifier = Modifier.weight(1f)
+                                        .heightIn(min = AssisterSizes.Android.touchTarget)
+                                        .clickable(onClick = onProjects),
+                                    verticalArrangement = Arrangement.Center,
+                                    content = {
+                                        Text(
+                                            text = "${board.projectName} ▾",
+                                            style = AssisterTheme.typography.screenTitle,
+                                            color = colors.textPrimary,
+                                            maxLines = 1,
+                                        )
+                                    },
                                 )
-                            }
-                            BoardHeaderButton("Поиск", "⌕", onSearch)
-                            BoardHeaderButton("Быстро добавить", "+", onQuickAdd)
-                        }
+                                BoardHeaderButton("Поиск", "⌕", onSearch)
+                                BoardHeaderButton("Быстро добавить", "+", onQuickAdd)
+                            },
+                        )
                         Text(
-                            "${state.weekLabel} · ${board.progressLabel} · ${state.timeUntilClose}",
-                            Modifier.padding(horizontal = AssisterSpacing.xl),
+                            text = "${state.weekLabel} · ${board.progressLabel} · ${state.timeUntilClose}",
+                            modifier = Modifier.padding(horizontal = AssisterSpacing.xl),
                             style = AssisterTheme.typography.meta,
                             color = colors.textSecondary,
-                            maxLines = 2
+                            maxLines = 2,
                         )
                         Row(
-                            Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth()
                                 .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = AssisterSpacing.s)
-                        ) {
-                            board.columns.forEachIndexed { index, column ->
-                                val active = pagerState.currentPage == index
-                                Column(
-                                    Modifier
-                                        .heightIn(min = AssisterSizes.Android.touchTarget)
-                                        .selectable(
-                                        selected = active,
-                                        role = Role.Tab
-                                    ) { scope.launch { pagerState.animateScrollToPage(index) } }
-                                        .padding(horizontal = AssisterSpacing.m),
-                                    verticalArrangement = Arrangement.Bottom
-                                ) {
-                                    Text(
-                                        "${column.title}  ${column.counter}",
-                                        Modifier.padding(bottom = AssisterSpacing.s),
-                                        style = AssisterTheme.typography.bodyStrong,
-                                        color = if (active) colors.accent else colors.textSecondary,
-                                        maxLines = 1
-                                    )
-                                    Box(
-                                        Modifier.fillMaxWidth()
-                                            .height(AssisterSizes.Stroke.progress)
-                                            .background(if (active) colors.accent else colors.bgBase)
+                                .padding(horizontal = AssisterSpacing.s),
+                            content = {
+                                board.columns.forEachIndexed { index, column ->
+                                    val active = pagerState.currentPage == index
+                                    Column(
+                                        modifier = Modifier
+                                            .heightIn(min = AssisterSizes.Android.touchTarget)
+                                            .selectable(
+                                                selected = active,
+                                                role = Role.Tab,
+                                                onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
+                                            )
+                                            .padding(horizontal = AssisterSpacing.m),
+                                        verticalArrangement = Arrangement.Bottom,
+                                        content = {
+                                            Text(
+                                                text = "${column.title}  ${column.counter}",
+                                                modifier = Modifier.padding(bottom = AssisterSpacing.s),
+                                                style = AssisterTheme.typography.bodyStrong,
+                                                color = if (active) colors.accent else colors.textSecondary,
+                                                maxLines = 1,
+                                            )
+                                            Box(
+                                                Modifier.fillMaxWidth()
+                                                    .height(AssisterSizes.Stroke.progress)
+                                                    .background(if (active) colors.accent else colors.bgBase)
+                                            )
+                                        },
                                     )
                                 }
-                            }
-                        }
+                            },
+                        )
                         val selectedColumn = board.columns.getOrNull(pagerState.currentPage)
                         val cards = selectedColumn?.allCards.orEmpty()
                         val progress by animateFloatAsState(
-                            if (cards.isEmpty()) 0f else cards.count { it.isDone }.toFloat() / cards.size,
+                            targetValue = if (cards.isEmpty()) 0f else cards.count { it.isDone }.toFloat() / cards.size,
                             label = "Прогресс колонки",
                         )
                         AnimatedVisibility(visible = cards.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
@@ -161,38 +167,40 @@ internal fun BoardScreen(
                             }
                         }
                         if (state.boardError) AssisterStateMessage(
-                            "Не удалось обновить доску",
-                            onRetry = { onIntent(BoardIntent.RetryBoard) })
+                            message = "Не удалось обновить доску",
+                            onRetry = { onIntent(BoardIntent.RetryBoard) },
+                        )
                         if (board.columns.isEmpty()) AssisterStateMessage("Нет колонок") else HorizontalPager(
-                            pagerState,
-                            Modifier.weight(1f),
+                            state = pagerState,
+                            modifier = Modifier.weight(1f),
                             key = { board.columns[it].id },
-                            verticalAlignment = Alignment.Top
-                        ) { page ->
-                            val column = board.columns[page]
-                            columnStates.SaveableStateProvider(column.id) {
-                                BoardColumn(
-                                    column,
-                                    board.columns,
-                                    state.hideCompleted,
-                                    state.movingCardIds,
-                                    state.moveFailedCardIds,
-                                    onIntent,
-                                    Modifier.fillMaxSize()
-                                )
-                            }
-                        }
+                            verticalAlignment = Alignment.Top,
+                            pageContent = { page ->
+                                val column = board.columns[page]
+                                columnStates.SaveableStateProvider(column.id) {
+                                    BoardColumn(
+                                        column = column,
+                                        columns = board.columns,
+                                        hideCompleted = state.hideCompleted,
+                                        movingIds = state.movingCardIds,
+                                        failedIds = state.moveFailedCardIds,
+                                        onIntent = onIntent,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                            },
+                        )
                     }
 
                 }
                 state.undoNotice?.let { notice ->
                     AssisterUndoNotice(
-                        notice.message,
-                        { onIntent(BoardIntent.Undo(notice.id)) },
-                        Modifier.align(Alignment.BottomCenter).padding(AssisterSpacing.xl),
-                        notice.destination,
-                        notice.busy,
-                        notice.error
+                        message = notice.message,
+                        onUndo = { onIntent(BoardIntent.Undo(notice.id)) },
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(AssisterSpacing.xl),
+                        destination = notice.destination,
+                        busy = notice.busy,
+                        error = notice.error,
                     )
                 }
             }
@@ -256,9 +264,9 @@ private fun BoardScreen_HiddenDonePreview() = BoardScreenPreview(
 private fun BoardScreen_UndoPreview() = BoardScreenPreview(
     previewBoardState.copy(
         undoNotice = UndoNoticeItem(
-            1,
-            "Карточка удалена",
-            "Текущая неделя"
+            id = 1,
+            message = "Карточка удалена",
+            destination = "Текущая неделя",
         )
     )
 )

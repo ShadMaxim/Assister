@@ -51,26 +51,28 @@ internal fun InboxProjectChoice(project: ProjectItem, number: Int?, enabled: Boo
         ProjectColor.Teal -> swatch.teal
     }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = InboxProjectChoiceDimens.inboxChoice)
+        modifier = Modifier.fillMaxWidth().heightIn(min = InboxProjectChoiceDimens.inboxChoice)
             .background(if (project.isSelected) colors.surfaceSelected else colors.surfaceSidebar, shape)
             .selectable(selected = project.isSelected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = InboxProjectChoiceDimens.spacingS, vertical = InboxProjectChoiceDimens.spacingXxs),
         horizontalArrangement = Arrangement.spacedBy(InboxProjectChoiceDimens.spacingM),
         verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(InboxProjectChoiceDimens.checkbox)
-                .border(InboxProjectChoiceDimens.controlStroke, if (project.isSelected) colors.accent else colors.controlBorder, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (project.isSelected) {
-                Box(Modifier.size(InboxProjectChoiceDimens.projectDot).background(colors.accent, CircleShape))
-            }
-        }
-        Box(Modifier.size(InboxProjectChoiceDimens.projectDot).background(projectColor, shape))
-        Text(project.name, Modifier.weight(1f), style = typography.body, color = colors.textPrimary)
-        number?.let { Text(it.toString(), style = typography.meta, color = colors.textMuted) }
-    }
+        content = {
+            Box(
+                modifier = Modifier.size(InboxProjectChoiceDimens.checkbox)
+                    .border(InboxProjectChoiceDimens.controlStroke, if (project.isSelected) colors.accent else colors.controlBorder, CircleShape),
+                contentAlignment = Alignment.Center,
+                content = {
+                    if (project.isSelected) {
+                        Box(Modifier.size(InboxProjectChoiceDimens.projectDot).background(colors.accent, CircleShape))
+                    }
+                },
+            )
+            Box(Modifier.size(InboxProjectChoiceDimens.projectDot).background(projectColor, shape))
+            Text(project.name, Modifier.weight(1f), style = typography.body, color = colors.textPrimary)
+            number?.let { Text(it.toString(), style = typography.meta, color = colors.textMuted) }
+        },
+    )
 }
 
 @Composable

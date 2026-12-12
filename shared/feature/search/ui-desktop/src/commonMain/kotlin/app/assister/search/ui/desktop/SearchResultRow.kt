@@ -44,23 +44,29 @@ internal fun SearchResultRow(item: SearchItem, selected: Boolean, enabled: Boole
         item.titleMatches.forEach { range -> addStyle(highlight, range.first, range.last + 1) }
     }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = SearchResultRowDimens.searchResult)
+        modifier = Modifier.fillMaxWidth().heightIn(min = SearchResultRowDimens.searchResult)
             .clip(AssisterTheme.shapes.control)
             .background(if (selected) colors.surfaceSelected else colors.surfaceRaised)
             .selectable(selected, enabled = enabled, role = Role.Button, onClick = onOpen).padding(horizontal = SearchResultRowDimens.spacingM),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(SearchResultRowDimens.spacingM),
-    ) {
-        Box(Modifier.size(SearchResultRowDimens.projectDot).background(
-            item.projectColor?.let { colors.projects.all[it.ordinal] } ?: colors.textMuted, AssisterTheme.shapes.tag,
-        ))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = typography.body, color = if (item.isDone) colors.textDone else colors.textPrimary,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(item.metadata, style = typography.meta, color = colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        if (selected) Text("↵ открыть", style = typography.meta, color = colors.accent)
-    }
+        content = {
+            Box(Modifier.size(SearchResultRowDimens.projectDot).background(
+                item.projectColor?.let { colors.projects.all[it.ordinal] } ?: colors.textMuted, AssisterTheme.shapes.tag,
+            ))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = typography.body,
+                    color = if (item.isDone) colors.textDone else colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(item.metadata, style = typography.meta, color = colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (selected) Text("↵ открыть", style = typography.meta, color = colors.accent)
+        },
+    )
 }
 
 @Composable

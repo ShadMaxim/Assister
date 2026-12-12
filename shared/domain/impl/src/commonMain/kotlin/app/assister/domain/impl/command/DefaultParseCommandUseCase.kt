@@ -12,19 +12,19 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 
 private val commandPrefix = Regex(
-    """^(добавь|отметь\s+выполненной|создай\s+колонку)(?=\s|$|[.,;:!?])""",
-    RegexOption.IGNORE_CASE,
+    pattern = """^(добавь|отметь\s+выполненной|создай\s+колонку)(?=\s|$|[.,;:!?])""",
+    option = RegexOption.IGNORE_CASE,
 )
 private val reservedVerb = Regex("""^(добавь|отметь|создай)(?=\s|$|[.,;:!?])""", RegexOption.IGNORE_CASE)
 
 // «До» становится аргументом перед числом или известным словом даты. В остальных случаях оно остаётся в заголовке.
 private const val DEADLINE_START = """(?:\d|(?:сегодня|завтра|послезавтра|понедельника|вторника|среды|четверга|пятницы|субботы|воскресенья)(?=\s|$|[.,;!?]))"""
 internal val argumentMarker = Regex(
-    """(?<!\S)(?:(?<project>#|в\s+проект(?:е)?(?=\s|$|[.,;!?]$))""" +
+    pattern = """(?<!\S)(?:(?<project>#|в\s+проект(?:е)?(?=\s|$|[.,;!?]$))""" +
         """|(?<column>в\s+колонк[уе](?=\s|$|[.,;!?]$))""" +
         """|(?<week>на\s+(?:эту|текущую|следующую)\s+неделю)(?=\s|$|[.,;!?])""" +
         """|(?<deadline>до)(?=\s+$DEADLINE_START|$|[.,;!?]$))""",
-    RegexOption.IGNORE_CASE,
+    option = RegexOption.IGNORE_CASE,
 )
 private val possibleProjectMarker = Regex("""(?<!\S)в(?=\s)""", RegexOption.IGNORE_CASE)
 

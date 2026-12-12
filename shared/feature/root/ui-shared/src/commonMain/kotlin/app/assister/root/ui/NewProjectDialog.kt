@@ -15,7 +15,8 @@ fun NewProjectDialog(state: BoardUiState.Content, onIntent: (BoardIntent) -> Uni
             dismissOnClickOutside = !state.isCreatingProject,
             usePlatformDefaultWidth = false
         ),
-    ) {
-        NewProjectDialogContent(state, onIntent)
-    }
+        content = {
+            NewProjectDialogContent(state, onIntent)
+        },
+    )
 }

@@ -39,15 +39,16 @@ fun InboxTriageAction(text: String, enabled: Boolean, primary: Boolean, modifier
         else -> colors.textPrimary
     }
     Box(
-        modifier.heightIn(min = InboxTriageActionDimens.inboxAction)
+        modifier = modifier.heightIn(min = InboxTriageActionDimens.inboxAction)
             .background(background, shape)
             .border(InboxTriageActionDimens.hairlineStroke, if (primary && enabled) colors.accent else colors.borderStrong, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = InboxTriageActionDimens.spacingS, vertical = InboxTriageActionDimens.spacingXxs),
         contentAlignment = Alignment.Center,
-    ) {
-        Text(text, style = AssisterTheme.typography.bodyStrong, color = foreground)
-    }
+        content = {
+            Text(text, style = AssisterTheme.typography.bodyStrong, color = foreground)
+        },
+    )
 }
 
 @Composable

@@ -106,25 +106,52 @@ class BoardUiStateMapper(private val timeZoneProvider: AccountTimeZoneProvider) 
             selectedCard = state.board?.let { board ->
                 board.columns.firstNotNullOfOrNull { column ->
                     column.cards.firstOrNull { it.id == state.selectedCardId }?.let { card ->
-                        CardDetailsItem(card.id.value, card.title, board.project.name, column.title, card.isDone, column.id.value,
-                            card.deadlineIso(), card.overdue(state.today, state.nowLocal, state.nowInstant),
-                            card.id in state.savingDeadlines, card.id in state.deadlineFailures,
-                            card.description, card.id in state.savingTitles, card.id in state.titleFailures,
-                            card.id in state.savingDescriptions, card.id in state.descriptionFailures,
-                            card.checklist.map { ChecklistEntry(it.id.value, it.title, it.isDone, it.id in state.updatingChecklist, it.id in state.checklistFailures) }.toImmutableList(),
-                            card.id in state.addingChecklist, card.id in state.checklistAddFailures, state.checklistAddVersions[card.id] ?: 0,
-                            board.labels.map { LabelOption(it.id.value, it.name, it.id in card.labelIds) }.toImmutableList(),
-                            card.id in state.savingLabels, card.id in state.labelFailures, state.labelVersions[card.id] ?: 0,
-                            card.links.map { CardLinkEntry(it.id.value, it.title, it.url, it.id in state.updatingLinks, it.id in state.linkFailures) }.toImmutableList(),
-                            card.id in state.addingLinks, card.id in state.linkAddFailures, state.linkAddVersions[card.id] ?: 0,
-                            card.comments.map { comment ->
+                        CardDetailsItem(
+                            id = card.id.value,
+                            title = card.title,
+                            projectName = board.project.name,
+                            columnName = column.title,
+                            isDone = card.isDone,
+                            columnId = column.id.value,
+                            deadline = card.deadlineIso(),
+                            isOverdue = card.overdue(state.today, state.nowLocal, state.nowInstant),
+                            deadlineSaving = card.id in state.savingDeadlines,
+                            deadlineError = card.id in state.deadlineFailures,
+                            description = card.description,
+                            titleSaving = card.id in state.savingTitles,
+                            titleError = card.id in state.titleFailures,
+                            descriptionSaving = card.id in state.savingDescriptions,
+                            descriptionError = card.id in state.descriptionFailures,
+                            checklist = card.checklist.map { ChecklistEntry(it.id.value, it.title, it.isDone, it.id in state.updatingChecklist, it.id in state.checklistFailures) }.toImmutableList(),
+                            checklistAdding = card.id in state.addingChecklist,
+                            checklistAddError = card.id in state.checklistAddFailures,
+                            checklistAddVersion = state.checklistAddVersions[card.id] ?: 0,
+                            labels = board.labels.map { LabelOption(it.id.value, it.name, it.id in card.labelIds) }.toImmutableList(),
+                            labelsBusy = card.id in state.savingLabels,
+                            labelsError = card.id in state.labelFailures,
+                            labelsVersion = state.labelVersions[card.id] ?: 0,
+                            links = card.links.map { CardLinkEntry(it.id.value, it.title, it.url, it.id in state.updatingLinks, it.id in state.linkFailures) }.toImmutableList(),
+                            linkAdding = card.id in state.addingLinks,
+                            linkAddError = card.id in state.linkAddFailures,
+                            linkAddVersion = state.linkAddVersions[card.id] ?: 0,
+                            comments = card.comments.map { comment ->
                                 val local = comment.createdAt.toLocalDateTime(timeZoneProvider.current())
-                                CardCommentItem(comment.id.value, comment.text, if (comment.authorId == "local") "Вы" else comment.authorId,
-                                    "${local.day.twoDigits()}.${local.month.number.twoDigits()}.${local.year} ${local.hour.twoDigits()}:${local.minute.twoDigits()}")
-                            }.toImmutableList(), card.id in state.addingComments, card.id in state.commentFailures, state.commentVersions[card.id] ?: 0,
-                            card.id in state.savingStatuses, card.id in state.statusFailures,
-                            card.id in state.deletingCards, card.id in state.cardDeleteFailures,
-                            timeline(card))
+                                CardCommentItem(
+                                    id = comment.id.value,
+                                    text = comment.text,
+                                    author = if (comment.authorId == "local") "Вы" else comment.authorId,
+                                    date = "${local.day.twoDigits()}.${local.month.number.twoDigits()}.${local.year} ${local.hour.twoDigits()}:${local.minute.twoDigits()}",
+                                )
+                            }.toImmutableList(),
+                            commentAdding = card.id in state.addingComments,
+                            commentError = card.id in state.commentFailures,
+                            commentVersion = state.commentVersions[card.id] ?: 0,
+                            statusSaving = card.id in state.savingStatuses,
+                            statusError = card.id in state.statusFailures,
+                            deleting = card.id in state.deletingCards,
+                            deleteError = card.id in state.cardDeleteFailures,
+                            timeline = timeline(card),
+                        )
                     }
                 }
             },

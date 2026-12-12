@@ -18,13 +18,23 @@ import app.assister.week.api.FridayReviewGroupItem
 import app.assister.week.api.FridayReviewItem
 
 val previewWeekCard = MyWeekCardItem(
-    id = "release", projectId = "android", title = "Подготовить релиз Compose", isDone = false,
-    deadline = "04.12.2026", checklistDone = 2, checklistTotal = 3, commentCount = 1,
+    id = "release",
+    projectId = "android",
+    title = "Подготовить релиз Compose",
+    isDone = false,
+    deadline = "04.12.2026",
+    checklistDone = 2,
+    checklistTotal = 3,
+    commentCount = 1,
 )
 
 val previewWeekGroup = MyWeekGroupItem(
-    projectId = "android", name = "Android", color = ProjectColor.Green, progress = "1/2",
-    cards = persistentListOf(previewWeekCard), hiddenDone = 1,
+    projectId = "android",
+    name = "Android",
+    color = ProjectColor.Green,
+    progress = "1/2",
+    cards = persistentListOf(previewWeekCard),
+    hiddenDone = 1,
 )
 
 val previewWeekSummary = MyWeekSummaryItem(
@@ -54,7 +64,9 @@ val previewCarriedWeekCard = MyWeekCardItem(
 )
 
 val previewFridayReviewGroup = FridayReviewGroupItem(
-    projectId = "android", name = "Android", color = ProjectColor.Green,
+    projectId = "android",
+    name = "Android",
+    color = ProjectColor.Green,
     cards = persistentListOf(previewWeekCard.copy(id = "tests", title = "Прогнать UI-тесты", isDone = true), previewWeekCard.copy(carryCount = 1), previewCarriedWeekCard),
 )
 

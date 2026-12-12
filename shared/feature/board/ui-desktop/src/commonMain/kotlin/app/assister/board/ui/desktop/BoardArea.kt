@@ -231,60 +231,82 @@ internal fun BoardArea(
             }
         }.focusRequester(dragFocus).onFocusChanged { boardFocused = it.isFocused }.focusable().padding(BoardAreaDimens.spacingXl),
         verticalArrangement = Arrangement.spacedBy(BoardAreaDimens.spacingL),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BoardAreaDimens.spacingM)) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(BoardAreaDimens.spacingM)) {
-                Text(board.projectName, style = typography.screenTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                val weekDetails = listOf(weekLabel, board.progressLabel, timeUntilClose).filter { it.isNotEmpty() }.joinToString(" · ")
-                Text(weekDetails, style = typography.meta, color = colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Text("Скрыть выполненные", Modifier.background(if (hideCompleted) colors.surfaceSelected else colors.bgBase, AssisterTheme.shapes.item)
-                .border(BoardAreaDimens.hairlineStroke, colors.borderStrong, AssisterTheme.shapes.item)
-                .toggleable(value = hideCompleted, enabled = !filterBusy, role = Role.Checkbox) { onIntent(BoardIntent.SetHideCompleted(it)) }
-                .padding(horizontal = BoardAreaDimens.spacingM, vertical = BoardAreaDimens.spacingXs),
-                style = typography.caption, color = if (filterBusy) colors.textMuted else colors.textPrimary, maxLines = 1)
-        }
-        if (filterError) AssisterStateMessage("Не удалось загрузить или сохранить настройку фильтра.", onRetry = { onIntent(BoardIntent.RetryFilter) })
-        Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { viewport = it.boundsInRoot() }) {
-            Row(Modifier.fillMaxHeight().horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(BoardAreaDimens.spacingM)) {
-                displayColumns.forEachIndexed { index, column ->
-                    key(column.id) {
-                        BoardColumn(column = column, columns = displayColumns, onIntent = onIntent, renaming = column.id in renaming,
-                            renameFailed = column.id in renameFailures, deleting = column.id in deleting,
-                            deleteFailed = column.id in deleteFailures, moving = column.id in moving, moveFailed = column.id in moveFailures,
-                            canMoveLeft = index > 0, canMoveRight = index < board.columns.lastIndex,
-                            isDragTarget = drag?.valid == true && drag?.target == index && drag?.id != column.id,
-                            onMove = { delta -> moveColumn(board.columns, column.id, index + delta)?.let(onIntent) },
-                            onDragStart = { point -> dragFocus.requestFocus(); updateDrag(column.id, point) },
-                            onDragUpdate = { point -> if (drag?.id == column.id) updateDrag(column.id, point) },
-                            onDragEnd = {
-                                val current = drag
-                                if (current?.id == column.id && current.valid) moveColumn(board.columns, column.id, current.target)?.let(onIntent)
-                                drag = null
-                            }, onDragCancel = { drag = null },
-                            cardDrag = cardDrag, movingCards = movingCards, cardMoveFailures = cardMoveFailures, selectedCardId = selectedCardId ?: keyboardCardId,
-                            addRequest = addRequest?.takeIf { it.first == column.id }?.second ?: 0, boardFocus = boardFocus,
-                            onColumnBounds = { columnBounds[column.id] = it },
-                            onColumnDispose = { columnBounds.remove(column.id); columnScrolls.remove(column.id) },
-                            onScrollState = { columnScrolls[column.id] = it },
-                            onCardBounds = { id, rect -> cardBounds[id] = rect }, onCardDispose = { cardBounds.remove(it) },
-                            onCardDragStart = { id, point -> dragFocus.requestFocus(); updateCardDrag(id, point) },
-                            onCardDragUpdate = { id, point -> if (cardDrag?.id == id) updateCardDrag(id, point) },
-                            doneExpanded = doneExpansion[column.id] ?: !hideCompleted,
-                            onToggleDone = { doneExpansion[column.id] = !(doneExpansion[column.id] ?: !hideCompleted) },
-                            onCardDragEnd = { id ->
-                                val current = cardDrag
-                                if (current?.id == id && current.targetColumnId != null) {
-                                    onIntent(BoardIntent.MoveCard(id, current.targetColumnId, current.beforeCardId))
-                                }
-                                cardDrag = null
-                            }, onCardDragCancel = { cardDrag = null })
-                    }
+        content = {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BoardAreaDimens.spacingM)) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(BoardAreaDimens.spacingM)) {
+                    Text(board.projectName, style = typography.screenTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    val weekDetails = listOf(weekLabel, board.progressLabel, timeUntilClose).filter { it.isNotEmpty() }.joinToString(" · ")
+                    Text(weekDetails, style = typography.meta, color = colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                SubmitField(placeholder = "+ Колонка", onSubmit = { onIntent(BoardIntent.AddColumn(it)) }, modifier = Modifier.width(BoardAreaDimens.column))
+                Text(
+                    text = "Скрыть выполненные",
+                    modifier = Modifier.background(if (hideCompleted) colors.surfaceSelected else colors.bgBase, AssisterTheme.shapes.item)
+                        .border(BoardAreaDimens.hairlineStroke, colors.borderStrong, AssisterTheme.shapes.item)
+                        .toggleable(value = hideCompleted, enabled = !filterBusy, role = Role.Checkbox) { onIntent(BoardIntent.SetHideCompleted(it)) }
+                        .padding(horizontal = BoardAreaDimens.spacingM, vertical = BoardAreaDimens.spacingXs),
+                    style = typography.caption,
+                    color = if (filterBusy) colors.textMuted else colors.textPrimary,
+                    maxLines = 1,
+                )
             }
-        }
-    }
+            if (filterError) AssisterStateMessage("Не удалось загрузить или сохранить настройку фильтра.", onRetry = { onIntent(BoardIntent.RetryFilter) })
+            Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { viewport = it.boundsInRoot() }) {
+                Row(Modifier.fillMaxHeight().horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(BoardAreaDimens.spacingM)) {
+                    displayColumns.forEachIndexed { index, column ->
+                        key(column.id) {
+                            BoardColumn(
+                                column = column,
+                                columns = displayColumns,
+                                onIntent = onIntent,
+                                renaming = column.id in renaming,
+                                renameFailed = column.id in renameFailures,
+                                deleting = column.id in deleting,
+                                deleteFailed = column.id in deleteFailures,
+                                moving = column.id in moving,
+                                moveFailed = column.id in moveFailures,
+                                canMoveLeft = index > 0,
+                                canMoveRight = index < board.columns.lastIndex,
+                                isDragTarget = drag?.valid == true && drag?.target == index && drag?.id != column.id,
+                                onMove = { delta -> moveColumn(board.columns, column.id, index + delta)?.let(onIntent) },
+                                onDragStart = { point -> dragFocus.requestFocus(); updateDrag(column.id, point) },
+                                onDragUpdate = { point -> if (drag?.id == column.id) updateDrag(column.id, point) },
+                                onDragEnd = {
+                                    val current = drag
+                                    if (current?.id == column.id && current.valid) moveColumn(board.columns, column.id, current.target)?.let(onIntent)
+                                    drag = null
+                                },
+                                onDragCancel = { drag = null },
+                                cardDrag = cardDrag,
+                                movingCards = movingCards,
+                                cardMoveFailures = cardMoveFailures,
+                                selectedCardId = selectedCardId ?: keyboardCardId,
+                                addRequest = addRequest?.takeIf { it.first == column.id }?.second ?: 0,
+                                boardFocus = boardFocus,
+                                onColumnBounds = { columnBounds[column.id] = it },
+                                onColumnDispose = { columnBounds.remove(column.id); columnScrolls.remove(column.id) },
+                                onScrollState = { columnScrolls[column.id] = it },
+                                onCardBounds = { id, rect -> cardBounds[id] = rect },
+                                onCardDispose = { cardBounds.remove(it) },
+                                onCardDragStart = { id, point -> dragFocus.requestFocus(); updateCardDrag(id, point) },
+                                onCardDragUpdate = { id, point -> if (cardDrag?.id == id) updateCardDrag(id, point) },
+                                doneExpanded = doneExpansion[column.id] ?: !hideCompleted,
+                                onToggleDone = { doneExpansion[column.id] = !(doneExpansion[column.id] ?: !hideCompleted) },
+                                onCardDragEnd = { id ->
+                                    val current = cardDrag
+                                    if (current?.id == id && current.targetColumnId != null) {
+                                        onIntent(BoardIntent.MoveCard(id, current.targetColumnId, current.beforeCardId))
+                                    }
+                                    cardDrag = null
+                                },
+                                onCardDragCancel = { cardDrag = null },
+                            )
+                        }
+                    }
+                    SubmitField(placeholder = "+ Колонка", onSubmit = { onIntent(BoardIntent.AddColumn(it)) }, modifier = Modifier.width(BoardAreaDimens.column))
+                }
+            }
+        },
+    )
 }
 
 private data class ColumnDrag(val id: String, val target: Int, val valid: Boolean, val point: Offset)
@@ -304,11 +326,27 @@ private fun BoardArea_ColumnsPreview() {
     AssisterPreview(padding = 0.dp) {
         val focus = remember { FocusRequester() }
         BoardArea(
-            board = previewBoard, weekLabel = previewBoardState.weekLabel, timeUntilClose = previewBoardState.timeUntilClose,
-            onIntent = {}, renaming = emptySet(), renameFailures = emptySet(), deleting = emptySet(), deleteFailures = emptySet(),
-            moving = emptySet(), moveFailures = emptySet(), movingCards = emptySet(), cardMoveFailures = emptySet(),
-            hideCompleted = false, filterBusy = false, filterError = false, selectedCardId = null, boardFocus = focus,
-            undoNotice = null, onEditDeadline = {}, onComment = {}, modifier = Modifier.fillMaxSize(),
+            board = previewBoard,
+            weekLabel = previewBoardState.weekLabel,
+            timeUntilClose = previewBoardState.timeUntilClose,
+            onIntent = {},
+            renaming = emptySet(),
+            renameFailures = emptySet(),
+            deleting = emptySet(),
+            deleteFailures = emptySet(),
+            moving = emptySet(),
+            moveFailures = emptySet(),
+            movingCards = emptySet(),
+            cardMoveFailures = emptySet(),
+            hideCompleted = false,
+            filterBusy = false,
+            filterError = false,
+            selectedCardId = null,
+            boardFocus = focus,
+            undoNotice = null,
+            onEditDeadline = {},
+            onComment = {},
+            modifier = Modifier.fillMaxSize(),
         )
     }
 }

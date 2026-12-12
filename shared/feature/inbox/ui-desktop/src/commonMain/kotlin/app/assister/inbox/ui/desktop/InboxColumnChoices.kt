@@ -42,7 +42,7 @@ internal fun InboxColumnChoices(triage: InboxTriageItem, onIntent: (InboxIntent)
         }
         if (triage.columns.isEmpty() && !triage.destinationsFailed) {
             Text(
-                if (triage.destinationsLoading) "Загрузка колонок…" else "Нет доступных колонок",
+                text = if (triage.destinationsLoading) "Загрузка колонок…" else "Нет доступных колонок",
                 style = typography.caption,
                 color = colors.textMuted,
             )

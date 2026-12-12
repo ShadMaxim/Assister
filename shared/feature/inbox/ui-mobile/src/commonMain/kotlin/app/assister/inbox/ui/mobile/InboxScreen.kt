@@ -50,17 +50,32 @@ internal fun InboxScreen(state: InboxUiState, onIntent: (InboxIntent) -> Unit, o
                     Text("Входящие", style = AssisterTheme.typography.screenTitle, color = colors.textPrimary)
                     state.openCount?.let { Text("$it открыто · без проекта и колонки", style = AssisterTheme.typography.meta, color = colors.textSecondary) }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
-                        AssisterTextField(state.draft, { onIntent(InboxIntent.EditDraft(it)) }, "Записать во входящие", { onIntent(InboxIntent.Submit) },
-                            Modifier.weight(1f).semantics { contentDescription = "Новая задача во входящие" }, readOnly = state.adding)
-                        Box(Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Добавить задачу во входящие" }
-                            .clickable(enabled = !state.adding && state.draft.isNotBlank(), role = Role.Button) { onIntent(InboxIntent.Submit) }, contentAlignment = Alignment.Center) {
+                        AssisterTextField(
+                            value = state.draft,
+                            onValueChange = { onIntent(InboxIntent.EditDraft(it)) },
+                            placeholder = "Записать во входящие",
+                            onSubmit = { onIntent(InboxIntent.Submit) },
+                            modifier = Modifier.weight(1f).semantics { contentDescription = "Новая задача во входящие" },
+                            readOnly = state.adding,
+                        )
+                        Box(
+                            modifier = Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Добавить задачу во входящие" }
+                                .clickable(enabled = !state.adding && state.draft.isNotBlank(), role = Role.Button) { onIntent(InboxIntent.Submit) },
+                            contentAlignment = Alignment.Center,
+                            content = {
                             Text("+", style = AssisterTheme.typography.screenTitle, color = colors.accent)
-                        }
+                        },
+                        )
                     }
                     if (state.adding) Text("Сохранение…", style = AssisterTheme.typography.caption, color = colors.textSecondary)
                     if (state.addFailed) Text("Не удалось записать задачу. Попробуйте ещё раз.", style = AssisterTheme.typography.caption, color = colors.danger)
-                    Text("Архив входящих", Modifier.heightIn(min = AssisterSizes.Android.touchTarget).clickable(role = Role.Button, onClick = onArchive)
-                        .wrapContentHeight(Alignment.CenterVertically), style = AssisterTheme.typography.caption, color = colors.textSecondary)
+                    Text(
+                        text = "Архив входящих",
+                        modifier = Modifier.heightIn(min = AssisterSizes.Android.touchTarget).clickable(role = Role.Button, onClick = onArchive)
+                            .wrapContentHeight(Alignment.CenterVertically),
+                        style = AssisterTheme.typography.caption,
+                        color = colors.textSecondary,
+                    )
                 }
             }
             if (state.loading) item(key = "loading") { AssisterStateMessage("Загрузка входящих…", Modifier.padding(AssisterSpacing.xl)) }

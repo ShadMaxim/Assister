@@ -73,10 +73,15 @@ internal fun startApplication(
     lateinit var host: DesktopProfileHost
     val accountScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val auth = SupabasePasswordAuth(authTransport ?: HttpsAuthTransport(AssisterAuthConfig.PROJECT_URL, AssisterAuthConfig.PUBLISHABLE_KEY))
-    val coordinator = AccountSessionCoordinator(auth, object : AccountProfileSwitcher {
-        override suspend fun openAccount(userId: String) { host.switchTo(DatabaseProfile.Cloud(userId)) }
-        override suspend fun openLocal() { host.switchTo(DatabaseProfile.Local) }
-    }, sessionStore) { System.currentTimeMillis() / 1000 }
+    val coordinator = AccountSessionCoordinator(
+        auth = auth,
+        profiles = object : AccountProfileSwitcher {
+            override suspend fun openAccount(userId: String) { host.switchTo(DatabaseProfile.Cloud(userId)) }
+            override suspend fun openLocal() { host.switchTo(DatabaseProfile.Local) }
+        },
+        store = sessionStore,
+        epochSeconds = { System.currentTimeMillis() / 1000 },
+    )
     host = DesktopProfileHost(createGraphFactory<DesktopAppGraph.Factory>(), ScopedAccountController(coordinator, accountScope))
     runBlocking { host.switchTo(DatabaseProfile.Local) }
     try {
@@ -180,23 +185,26 @@ private fun ApplicationScope.DesktopProfileWindows(
                     width = app.assister.core.ui.theme.AssisterSizes.Desktop.welcomeWidth,
                     height = app.assister.core.ui.theme.AssisterSizes.Desktop.welcomeHeight,
                 ),
-            ) {
-                AssisterTheme(formFactor = AssisterFormFactor.Desktop, shortcuts = shortcuts) {
-                    WelcomeScreen(
-                        onContinue = { zone ->
-                            onboardingBusy.value = true
-                            onboardingError.value = null
-                            backgroundScope.launch {
-                                // Выбранный пояс сохраняется до запуска: шаг пояса его не перезапишет.
-                                runCatching { graph.loadAccountTimeZone(zone); graph.appStartup.run(backgroundScope, ::logStartup) }
-                                    .onSuccess { firstLaunch.complete(); onMonitorReady(weekMonitor); onboardingComplete.value = true }
-                                    .onFailure { onboardingError.value = "Не удалось сохранить профиль: ${it.message ?: "неизвестная ошибка"}" }
-                                onboardingBusy.value = false
-                            }
-                        }, error = currentOnboardingError, busy = isOnboardingBusy,
-                    )
-                }
-            }
+                content = {
+                    AssisterTheme(formFactor = AssisterFormFactor.Desktop, shortcuts = shortcuts) {
+                        WelcomeScreen(
+                            onContinue = { zone ->
+                                onboardingBusy.value = true
+                                onboardingError.value = null
+                                backgroundScope.launch {
+                                    // Выбранный пояс сохраняется до запуска: шаг пояса его не перезапишет.
+                                    runCatching { graph.loadAccountTimeZone(zone); graph.appStartup.run(backgroundScope, ::logStartup) }
+                                        .onSuccess { firstLaunch.complete(); onMonitorReady(weekMonitor); onboardingComplete.value = true }
+                                        .onFailure { onboardingError.value = "Не удалось сохранить профиль: ${it.message ?: "неизвестная ошибка"}" }
+                                    onboardingBusy.value = false
+                                }
+                            },
+                            error = currentOnboardingError,
+                            busy = isOnboardingBusy,
+                        )
+                    }
+                },
+            )
             return
         }
         val windowState = rememberWindowState(width = 1280.dp, height = 800.dp)
@@ -242,15 +250,16 @@ private fun ApplicationScope.DesktopProfileWindows(
             state = windowState,
             title = APP_NAME,
             icon = AppIcon.painter,
-        ) {
-            DisposableEffect(window, weekMonitor) {
-                val stopListening = listenForWeekRefresh(window, weekMonitor::requestRefresh)
-                onDispose(stopListening)
-            }
-            AssisterTheme(formFactor = AssisterFormFactor.Desktop, shortcuts = shortcuts) {
-                graph.rootUi.Content(root, Modifier.fillMaxSize())
-            }
-        }
+            content = {
+                DisposableEffect(window, weekMonitor) {
+                    val stopListening = listenForWeekRefresh(window, weekMonitor::requestRefresh)
+                    onDispose(stopListening)
+                }
+                AssisterTheme(formFactor = AssisterFormFactor.Desktop, shortcuts = shortcuts) {
+                    graph.rootUi.Content(root, Modifier.fillMaxSize())
+                }
+            },
+        )
         val quickAdd by root.quickAdd.subscribeAsState()
         val focusRequest by quickAddFocusRequest.collectAsState()
         val menuClick by menuBarClick.collectAsState()
@@ -264,7 +273,9 @@ private fun ApplicationScope.DesktopProfileWindows(
         }
         menuClick?.let { click ->
             DesktopMenuBarWindow(
-                click, boardState, shortcuts,
+                position = click,
+                state = boardState,
+                shortcuts = shortcuts,
                 onQuickAdd = { menuBarClick.value = null; root.showGlobalQuickAdd() },
                 onVoice = { menuBarClick.value = null; mainWindowVisible.value = true; windowState.isMinimized = false; root.showGlobalVoice() },
                 onOpen = { menuBarClick.value = null; mainWindowVisible.value = true; windowState.isMinimized = false },

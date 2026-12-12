@@ -54,8 +54,12 @@ class MyWeekUiStateMapper(private val clock: Clock, private val timeZone: Accoun
                     MyWeekStat(state.groups.sumOf { group -> group.cards.count { it.carryCount > 0 } }.toString(), "перенесены"),
                 ).toImmutableList(),
                 projects = state.groups.map { group ->
-                    MyWeekProjectBar(group.projectName, group.projectColor.toUi(), "${group.doneCount}/${group.cards.size}",
-                        if (group.cards.isEmpty()) 0f else group.doneCount.toFloat() / group.cards.size)
+                    MyWeekProjectBar(
+                        name = group.projectName,
+                        color = group.projectColor.toUi(),
+                        value = "${group.doneCount}/${group.cards.size}",
+                        progress = if (group.cards.isEmpty()) 0f else group.doneCount.toFloat() / group.cards.size,
+                    )
                 }.toImmutableList(),
                 forecast = state.forecast?.let(::forecastItem),
                 weeklyPlan = state.weeklyTarget?.let { target ->
@@ -67,8 +71,12 @@ class MyWeekUiStateMapper(private val clock: Clock, private val timeZone: Accoun
             overdueCount = state.groups.sumOf { group -> group.cards.count { it.overdue(instant) } },
             fridayReview = if (today.dayOfWeek == DayOfWeek.FRIDAY) {
                 FridayReviewItem(state.groups.filter { it.cards.isNotEmpty() }.map { group ->
-                    FridayReviewGroupItem(group.projectId.value, group.projectName, group.projectColor.toUi(),
-                        group.cards.map { cardItem(it, state, instant) }.toImmutableList())
+                    FridayReviewGroupItem(
+                        projectId = group.projectId.value,
+                        name = group.projectName,
+                        color = group.projectColor.toUi(),
+                        cards = group.cards.map { cardItem(it, state, instant) }.toImmutableList(),
+                    )
                 }.toImmutableList())
             } else null,
         )
