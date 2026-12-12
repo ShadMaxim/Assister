@@ -9,9 +9,13 @@ import app.assister.search.api.SearchUiState
 import kotlinx.collections.immutable.persistentListOf
 
 val previewSearchItem = SearchItem(
-    id = "release", title = "Подготовить релиз Compose", titleMatches = persistentListOf(11..15),
-    metadata = "Android · Текущая · до 04.12 · [2/3]", projectColor = ProjectColor.Green,
-    isProject = false, isDone = false,
+    id = "release",
+    title = "Подготовить релиз Compose",
+    titleMatches = persistentListOf(11..15),
+    metadata = "Android · Текущая · до 04.12 · [2/3]",
+    projectColor = ProjectColor.Green,
+    isProject = false,
+    isDone = false,
 )
 
 val previewArchivedSearchItem = previewSearchItem.copy(

@@ -67,12 +67,16 @@ internal fun AddCardControl(columnTitle: String, addRequest: Int, onDismiss: () 
             if (requestFocus) { focusRequester.requestFocus(); requestFocus = false }
         }
     } else {
-        Box(Modifier.fillMaxWidth().height(AddCardControlDimens.navItem)
-            .semantics { contentDescription = "Добавить карточку в $columnTitle" }
-            .clickable(role = Role.Button) { expanded = true; requestFocus = true }
-            .padding(horizontal = AddCardControlDimens.spacingS), contentAlignment = Alignment.CenterStart) {
+        Box(
+            modifier = Modifier.fillMaxWidth().height(AddCardControlDimens.navItem)
+                .semantics { contentDescription = "Добавить карточку в $columnTitle" }
+                .clickable(role = Role.Button) { expanded = true; requestFocus = true }
+                .padding(horizontal = AddCardControlDimens.spacingS),
+            contentAlignment = Alignment.CenterStart,
+            content = {
             Text("+ карточка", style = AssisterTheme.typography.body, color = AssisterTheme.colors.textMuted)
-        }
+        },
+        )
     }
 }
 

@@ -37,10 +37,16 @@ import app.assister.inbox.ui.preview.previewInboxCard
 internal fun InboxRow(card: InboxCardItem, selected: Boolean, enabled: Boolean, onIntent: (InboxIntent) -> Unit) {
     val colors = AssisterTheme.colors
     val haptic = LocalHapticFeedback.current
-    Row(Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.projectRow)
-        .background(if (selected) colors.surfaceSelected else colors.bgBase).semantics { this.selected = selected }, verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Выполнено: ${card.title}" }
-            .toggleable(card.isDone, enabled = enabled && !card.statusSaving, role = Role.Checkbox) { if (it) haptic.performHapticFeedback(HapticFeedbackType.Confirm); onIntent(InboxIntent.SetDone(card.id, it)) }, contentAlignment = Alignment.Center) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.projectRow)
+            .background(if (selected) colors.surfaceSelected else colors.bgBase).semantics { this.selected = selected },
+        verticalAlignment = Alignment.CenterVertically,
+        content = {
+        Box(
+            modifier = Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Выполнено: ${card.title}" }
+                .toggleable(card.isDone, enabled = enabled && !card.statusSaving, role = Role.Checkbox) { if (it) haptic.performHapticFeedback(HapticFeedbackType.Confirm); onIntent(InboxIntent.SetDone(card.id, it)) },
+            contentAlignment = Alignment.Center,
+            content = {
             val corner = AssisterRadius.tag
             val stroke = AssisterSizes.Stroke.control
             Canvas(Modifier.size(AssisterSizes.Android.checkbox)) {
@@ -54,17 +60,32 @@ internal fun InboxRow(card: InboxCardItem, selected: Boolean, enabled: Boolean, 
                     drawRoundRect(colors.controlBorder, Offset(width / 2, width / 2), Size(size.width - width, size.height - width), cornerRadius = radius, style = Stroke(width))
                 }
             }
-        }
-        Column(Modifier.weight(1f).heightIn(min = AssisterSizes.Android.touchTarget).clickable(enabled = enabled, role = Role.Button) { onIntent(InboxIntent.OpenTriage(card.id)) }
-            .padding(vertical = AssisterSpacing.s, horizontal = AssisterSpacing.xs), verticalArrangement = Arrangement.Center) {
-            Text(card.title, style = AssisterTheme.typography.body, color = if (card.isDone) colors.textDone else colors.textPrimary,
-                textDecoration = if (card.isDone) TextDecoration.LineThrough else TextDecoration.None)
+        },
+        )
+        Column(
+            modifier = Modifier.weight(1f).heightIn(min = AssisterSizes.Android.touchTarget).clickable(enabled = enabled, role = Role.Button) { onIntent(InboxIntent.OpenTriage(card.id)) }
+                .padding(vertical = AssisterSpacing.s, horizontal = AssisterSpacing.xs),
+            verticalArrangement = Arrangement.Center,
+            content = {
+            Text(
+                text = card.title,
+                style = AssisterTheme.typography.body,
+                color = if (card.isDone) colors.textDone else colors.textPrimary,
+                textDecoration = if (card.isDone) TextDecoration.LineThrough else TextDecoration.None,
+            )
             Text(card.metadata, style = AssisterTheme.typography.meta, color = colors.textSecondary)
             if (card.statusFailed) Text("Не удалось изменить статус. Попробуйте ещё раз.", style = AssisterTheme.typography.caption, color = colors.danger)
-        }
-        Text("разобрать ›", Modifier.clickable(enabled = enabled, role = Role.Button) { onIntent(InboxIntent.OpenTriage(card.id)) }
-            .padding(AssisterSpacing.s), style = AssisterTheme.typography.meta, color = colors.textSecondary)
-    }
+        },
+        )
+        Text(
+            text = "разобрать ›",
+            modifier = Modifier.clickable(enabled = enabled, role = Role.Button) { onIntent(InboxIntent.OpenTriage(card.id)) }
+                .padding(AssisterSpacing.s),
+            style = AssisterTheme.typography.meta,
+            color = colors.textSecondary,
+        )
+    },
+    )
 }
 
 @Composable

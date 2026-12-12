@@ -52,15 +52,17 @@ fun AssisterTheme(
         LocalAssisterTypography provides typography,
         LocalAssisterShapes provides shapes,
         LocalShortcutLabels provides shortcuts,
-    ) {
-        MaterialTheme(
-            colorScheme = remember(colors) { colors.toMaterialColorScheme() },
-            typography = remember(typography) { typography.toMaterialTypography() },
-            shapes = remember { materialShapes() },
-        ) {
-            CompositionLocalProvider(LocalContentColor provides colors.textPrimary, LocalIndication provides NoRippleIndication, LocalRippleConfiguration provides null, content = content)
-        }
-    }
+        content = {
+            MaterialTheme(
+                colorScheme = remember(colors) { colors.toMaterialColorScheme() },
+                typography = remember(typography) { typography.toMaterialTypography() },
+                shapes = remember { materialShapes() },
+                content = {
+                    CompositionLocalProvider(LocalContentColor provides colors.textPrimary, LocalIndication provides NoRippleIndication, LocalRippleConfiguration provides null, content = content)
+                },
+            )
+        },
+    )
 }
 
 object AssisterTheme {

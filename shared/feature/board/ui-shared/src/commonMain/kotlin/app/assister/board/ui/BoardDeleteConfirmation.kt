@@ -49,27 +49,39 @@ fun BoardDeleteConfirmation(
         contentDescription = confirmDescription
     } else Modifier
     Column(
-        Modifier.width(BoardDeleteConfirmationDimens.width)
+        modifier = Modifier.width(BoardDeleteConfirmationDimens.width)
             .background(colors.surfaceRaised, shape)
             .border(BoardDeleteConfirmationDimens.border, colors.borderStrong, shape)
             .padding(BoardDeleteConfirmationDimens.padding),
         verticalArrangement = Arrangement.spacedBy(BoardDeleteConfirmationDimens.sectionGap),
-    ) {
-        Text(title, style = typography.screenTitle, color = colors.textPrimary)
-        Text(description, style = typography.body, color = colors.textSecondary)
-        if (error != null) Text(error, style = typography.caption, color = colors.danger)
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(BoardDeleteConfirmationDimens.buttonGap, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Отмена", Modifier.clickable(enabled = !deleting, role = role, onClick = onCancel)
-                .padding(BoardDeleteConfirmationDimens.buttonPadding), style = typography.body, color = colors.textPrimary)
-            Text("Удалить", Modifier.background(colors.danger, AssisterTheme.shapes.control).then(confirmSemantics)
-                .clickable(enabled = !deleting, role = role, onClick = onConfirm)
-                .padding(BoardDeleteConfirmationDimens.buttonPadding), style = typography.bodyStrong, color = colors.onAccent)
-        }
-    }
+        content = {
+            Text(title, style = typography.screenTitle, color = colors.textPrimary)
+            Text(description, style = typography.body, color = colors.textSecondary)
+            if (error != null) Text(error, style = typography.caption, color = colors.danger)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(BoardDeleteConfirmationDimens.buttonGap, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+                content = {
+                    Text(
+                        text = "Отмена",
+                        modifier = Modifier.clickable(enabled = !deleting, role = role, onClick = onCancel)
+                            .padding(BoardDeleteConfirmationDimens.buttonPadding),
+                        style = typography.body,
+                        color = colors.textPrimary,
+                    )
+                    Text(
+                        text = "Удалить",
+                        modifier = Modifier.background(colors.danger, AssisterTheme.shapes.control).then(confirmSemantics)
+                            .clickable(enabled = !deleting, role = role, onClick = onConfirm)
+                            .padding(BoardDeleteConfirmationDimens.buttonPadding),
+                        style = typography.bodyStrong,
+                        color = colors.onAccent,
+                    )
+                },
+            )
+        },
+    )
 }
 
 @Composable
@@ -93,10 +105,12 @@ private fun BoardDeleteConfirmation_ColumnPreview() {
 private fun BoardDeleteConfirmation_ProjectErrorPreview() {
     AssisterPreview {
         BoardDeleteConfirmation(
-            "Удалить проект?",
-            "Проект «Первый прототип», его колонки и карточки будут удалены.",
-            "Не удалось удалить проект. Попробуйте ещё раз.",
-            false, {}, {},
+            title = "Удалить проект?",
+            description = "Проект «Первый прототип», его колонки и карточки будут удалены.",
+            error = "Не удалось удалить проект. Попробуйте ещё раз.",
+            deleting = false,
+            onCancel = {},
+            onConfirm = {},
         )
     }
 }

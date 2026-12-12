@@ -85,65 +85,97 @@ internal fun ColumnHeader(column: ColumnItem, onIntent: (BoardIntent) -> Unit, r
     }
     Column {
         Row(
-            Modifier.fillMaxWidth().height(if (editing) ColumnHeaderDimens.projectInputHeight else ColumnHeaderDimens.navItem)
-                .padding(horizontal = ColumnHeaderDimens.spacingColumnInset), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (editing) {
-                AssisterTextField(title, { title = it; submitted = false }, "Название колонки", {
-                    val trimmed = title.trim()
-                    when {
-                        trimmed.isEmpty() || renaming -> Unit
-                        trimmed == column.title -> { editing = false; submitted = false }
-                        else -> { submitted = true; onIntent(BoardIntent.RenameColumn(column.id, trimmed)) }
-                    }
-                }, Modifier.weight(1f).focusRequester(focusRequester).onPreviewKeyEvent { event ->
-                    if (!renaming && event.key == Key.Escape && event.type == KeyEventType.KeyDown) {
-                        editing = false; submitted = false; true
-                    } else false
-                })
-                LaunchedEffect(requestFocus) { if (requestFocus) { focusRequester.requestFocus(); requestFocus = false } }
-            } else {
-                Text(column.title.uppercase(), style = typography.columnTitle, color = colors.textSecondary,
-                    modifier = Modifier.weight(1f).onGloballyPositioned { titleCoordinates = it }
-                        .then(if (column.isCustom && !moving && !deleting && !renaming) Modifier.pointerInput(column.id) {
-                            detectDragGestures(onDragStart = { offset ->
-                                titleCoordinates?.let { coordinates -> dragPoint = coordinates.localToRoot(offset); currentDragStart(dragPoint) }
-                            }, onDrag = { change, _ ->
-                                change.consume()
-                                titleCoordinates?.let { coordinates -> dragPoint = coordinates.localToRoot(change.position); currentDragUpdate(dragPoint) }
-                            },
-                                onDragEnd = { currentDragEnd() }, onDragCancel = { currentDragCancel() })
-                        } else Modifier), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Text(column.counter, style = typography.meta, color = colors.textMuted, modifier = Modifier.padding(start = ColumnHeaderDimens.spacingXs))
-            Box {
-                Box(Modifier.width(ColumnHeaderDimens.navItem).height(ColumnHeaderDimens.navItem)
-                    .semantics { contentDescription = "Действия колонки ${column.title}" }
-                    .clickable(enabled = !editing && !renaming && !deleting && !moving) { menuExpanded = true }, contentAlignment = Alignment.Center) {
-                    Text("⋮", style = typography.body, color = colors.textMuted)
-                }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }, containerColor = colors.surfaceRaised) {
-                    ColumnActionsMenu(
-                        isCustom = column.isCustom,
-                        canMoveLeft = canMoveLeft,
-                        canMoveRight = canMoveRight,
-                        onRename = { menuExpanded = false; title = column.title; submitted = false; editing = true; requestFocus = true },
-                        onMove = { menuExpanded = false; onMove(it) },
-                        onDelete = { menuExpanded = false; attemptedDelete = false; confirmDelete = true },
+            modifier = Modifier.fillMaxWidth().height(if (editing) ColumnHeaderDimens.projectInputHeight else ColumnHeaderDimens.navItem)
+                .padding(horizontal = ColumnHeaderDimens.spacingColumnInset),
+            verticalAlignment = Alignment.CenterVertically,
+            content = {
+                if (editing) {
+                    AssisterTextField(
+                        value = title,
+                        onValueChange = { title = it; submitted = false },
+                        placeholder = "Название колонки",
+                        onSubmit = {
+                            val trimmed = title.trim()
+                            when {
+                                trimmed.isEmpty() || renaming -> Unit
+                                trimmed == column.title -> { editing = false; submitted = false }
+                                else -> { submitted = true; onIntent(BoardIntent.RenameColumn(column.id, trimmed)) }
+                            }
+                        },
+                        modifier = Modifier.weight(1f).focusRequester(focusRequester).onPreviewKeyEvent { event ->
+                            if (!renaming && event.key == Key.Escape && event.type == KeyEventType.KeyDown) {
+                                editing = false; submitted = false; true
+                            } else false
+                        },
+                    )
+                    LaunchedEffect(requestFocus) { if (requestFocus) { focusRequester.requestFocus(); requestFocus = false } }
+                } else {
+                    Text(
+                        text = column.title.uppercase(),
+                        style = typography.columnTitle,
+                        color = colors.textSecondary,
+                        modifier = Modifier.weight(1f).onGloballyPositioned { titleCoordinates = it }
+                            .then(if (column.isCustom && !moving && !deleting && !renaming) Modifier.pointerInput(column.id) {
+                                detectDragGestures(
+                                    onDragStart = { offset ->
+                                        titleCoordinates?.let { coordinates -> dragPoint = coordinates.localToRoot(offset); currentDragStart(dragPoint) }
+                                    },
+                                    onDrag = { change, _ ->
+                                        change.consume()
+                                        titleCoordinates?.let { coordinates -> dragPoint = coordinates.localToRoot(change.position); currentDragUpdate(dragPoint) }
+                                    },
+                                    onDragEnd = { currentDragEnd() },
+                                    onDragCancel = { currentDragCancel() },
+                                )
+                            } else Modifier),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
-        }
-        if (moveFailed && !moving) Text("Не удалось переместить колонку. Попробуйте ещё раз.", style = typography.caption, color = colors.danger,
-            modifier = Modifier.padding(horizontal = ColumnHeaderDimens.spacingColumnInset))
+                Text(column.counter, style = typography.meta, color = colors.textMuted, modifier = Modifier.padding(start = ColumnHeaderDimens.spacingXs))
+                Box {
+                    Box(
+                        modifier = Modifier.width(ColumnHeaderDimens.navItem).height(ColumnHeaderDimens.navItem)
+                            .semantics { contentDescription = "Действия колонки ${column.title}" }
+                            .clickable(enabled = !editing && !renaming && !deleting && !moving) { menuExpanded = true },
+                        contentAlignment = Alignment.Center,
+                        content = {
+                        Text("⋮", style = typography.body, color = colors.textMuted)
+                    },
+                    )
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }, containerColor = colors.surfaceRaised) {
+                        ColumnActionsMenu(
+                            isCustom = column.isCustom,
+                            canMoveLeft = canMoveLeft,
+                            canMoveRight = canMoveRight,
+                            onRename = { menuExpanded = false; title = column.title; submitted = false; editing = true; requestFocus = true },
+                            onMove = { menuExpanded = false; onMove(it) },
+                            onDelete = { menuExpanded = false; attemptedDelete = false; confirmDelete = true },
+                        )
+                    }
+                }
+            },
+        )
+        if (moveFailed && !moving) Text(
+            text = "Не удалось переместить колонку. Попробуйте ещё раз.",
+            style = typography.caption,
+            color = colors.danger,
+            modifier = Modifier.padding(horizontal = ColumnHeaderDimens.spacingColumnInset),
+        )
         if (editing && submitted && renameFailed && !renaming) {
-            Text("Не удалось переименовать. Попробуйте ещё раз.", style = typography.caption, color = colors.danger,
-                modifier = Modifier.padding(horizontal = ColumnHeaderDimens.spacingColumnInset))
+            Text(
+                text = "Не удалось переименовать. Попробуйте ещё раз.",
+                style = typography.caption,
+                color = colors.danger,
+                modifier = Modifier.padding(horizontal = ColumnHeaderDimens.spacingColumnInset),
+            )
         }
     }
     if (confirmDelete) {
-        Dialog(onDismissRequest = { if (!deleting) confirmDelete = false },
-            properties = DialogProperties(dismissOnBackPress = !deleting, dismissOnClickOutside = !deleting)) {
+        Dialog(
+            onDismissRequest = { if (!deleting) confirmDelete = false },
+            properties = DialogProperties(dismissOnBackPress = !deleting, dismissOnClickOutside = !deleting),
+            content = {
             BoardDeleteConfirmation(
                 title = "Удалить колонку?",
                 description = "Карточки из колонки «${column.title}» будут перенесены в «Позже».",
@@ -153,7 +185,8 @@ internal fun ColumnHeader(column: ColumnItem, onIntent: (BoardIntent) -> Unit, r
                 onCancel = { confirmDelete = false },
                 onConfirm = { attemptedDelete = true; onIntent(BoardIntent.DeleteColumn(column.id)) },
             )
-        }
+        },
+        )
     }
 }
 
@@ -162,9 +195,21 @@ internal fun ColumnHeader(column: ColumnItem, onIntent: (BoardIntent) -> Unit, r
 private fun ColumnHeader_CurrentPreview() {
     AssisterPreview {
         ColumnHeader(
-            column = previewBoardColumn, onIntent = {}, renaming = false, renameFailed = false, deleting = false,
-            deleteFailed = false, moving = false, moveFailed = false, canMoveLeft = true, canMoveRight = false,
-            onMove = {}, onDragStart = {}, onDragUpdate = {}, onDragEnd = {}, onDragCancel = {},
+            column = previewBoardColumn,
+            onIntent = {},
+            renaming = false,
+            renameFailed = false,
+            deleting = false,
+            deleteFailed = false,
+            moving = false,
+            moveFailed = false,
+            canMoveLeft = true,
+            canMoveRight = false,
+            onMove = {},
+            onDragStart = {},
+            onDragUpdate = {},
+            onDragEnd = {},
+            onDragCancel = {},
         )
     }
 }
@@ -174,9 +219,22 @@ private fun ColumnHeader_CurrentPreview() {
 private fun ColumnHeader_EditingPreview() {
     AssisterPreview {
         ColumnHeader(
-            column = previewCustomColumn, onIntent = {}, renaming = false, renameFailed = false, deleting = false,
-            deleteFailed = false, moving = false, moveFailed = false, canMoveLeft = true, canMoveRight = false,
-            onMove = {}, onDragStart = {}, onDragUpdate = {}, onDragEnd = {}, onDragCancel = {}, initialNameDraft = "На согласовании",
+            column = previewCustomColumn,
+            onIntent = {},
+            renaming = false,
+            renameFailed = false,
+            deleting = false,
+            deleteFailed = false,
+            moving = false,
+            moveFailed = false,
+            canMoveLeft = true,
+            canMoveRight = false,
+            onMove = {},
+            onDragStart = {},
+            onDragUpdate = {},
+            onDragEnd = {},
+            onDragCancel = {},
+            initialNameDraft = "На согласовании",
         )
     }
 }
@@ -186,9 +244,22 @@ private fun ColumnHeader_EditingPreview() {
 private fun ColumnHeader_FailedPreview() {
     AssisterPreview {
         ColumnHeader(
-            column = previewCustomColumn, onIntent = {}, renaming = false, renameFailed = true, deleting = false,
-            deleteFailed = false, moving = false, moveFailed = false, canMoveLeft = true, canMoveRight = false,
-            onMove = {}, onDragStart = {}, onDragUpdate = {}, onDragEnd = {}, onDragCancel = {}, initialNameDraft = "На согласовании",
+            column = previewCustomColumn,
+            onIntent = {},
+            renaming = false,
+            renameFailed = true,
+            deleting = false,
+            deleteFailed = false,
+            moving = false,
+            moveFailed = false,
+            canMoveLeft = true,
+            canMoveRight = false,
+            onMove = {},
+            onDragStart = {},
+            onDragUpdate = {},
+            onDragEnd = {},
+            onDragCancel = {},
+            initialNameDraft = "На согласовании",
         )
     }
 }
@@ -200,9 +271,21 @@ private fun ColumnHeaderStatePreview(
 ) {
     AssisterPreview {
         ColumnHeader(
-            column = column, onIntent = {}, renaming = renaming, renameFailed = false, deleting = deleting,
-            deleteFailed = deleteFailed, moving = moving, moveFailed = moveFailed, canMoveLeft = true, canMoveRight = true,
-            onMove = {}, onDragStart = {}, onDragUpdate = {}, onDragEnd = {}, onDragCancel = {},
+            column = column,
+            onIntent = {},
+            renaming = renaming,
+            renameFailed = false,
+            deleting = deleting,
+            deleteFailed = deleteFailed,
+            moving = moving,
+            moveFailed = moveFailed,
+            canMoveLeft = true,
+            canMoveRight = true,
+            onMove = {},
+            onDragStart = {},
+            onDragUpdate = {},
+            onDragEnd = {},
+            onDragCancel = {},
         )
     }
 }

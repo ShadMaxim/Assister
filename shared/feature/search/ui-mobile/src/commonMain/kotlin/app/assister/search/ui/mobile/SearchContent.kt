@@ -17,11 +17,16 @@ fun SearchContent(component: SearchComponent, modifier: Modifier = Modifier) {
     // Системное «назад» работает как Esc: закрывает редактор дедлайна, затем поиск.
     BackHandler { component.onIntent(SearchIntent.Dismiss) }
     val haptic = LocalHapticFeedback.current
-    SearchScreen(state, { intent ->
-        if (intent is SearchIntent.RunCommand && intent.command == SearchCommand.ToggleDone &&
-            state.items.any { it.id == intent.id && !it.isDone }) {
-            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-        }
-        component.onIntent(intent)
-    }, { component.onIntent(SearchIntent.Dismiss) }, modifier)
+    SearchScreen(
+        state = state,
+        onIntent = { intent ->
+            if (intent is SearchIntent.RunCommand && intent.command == SearchCommand.ToggleDone &&
+                state.items.any { it.id == intent.id && !it.isDone }) {
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            }
+            component.onIntent(intent)
+        },
+        onDismiss = { component.onIntent(SearchIntent.Dismiss) },
+        modifier = modifier,
+    )
 }

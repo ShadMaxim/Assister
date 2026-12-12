@@ -25,19 +25,32 @@ internal fun MicButton() {
     val colors = AssisterTheme.colors
     val iconColor = colors.textMuted
     Box(
-        Modifier.size(QuickAddScreenDimens.mic).border(QuickAddScreenDimens.hairline, colors.borderStrong, AssisterTheme.shapes.control)
+        modifier = Modifier.size(QuickAddScreenDimens.mic).border(QuickAddScreenDimens.hairline, colors.borderStrong, AssisterTheme.shapes.control)
             .semantics { contentDescription = "Надиктовать — скоро" },
         contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.size(QuickAddScreenDimens.micIcon)) {
-            val stroke = QuickAddScreenDimens.progressStroke.toPx()
-            drawRoundRect(iconColor, Offset(size.width * .35f, size.height * .1f), Size(size.width * .3f, size.height * .5f),
-                CornerRadius(size.width * .15f), style = Stroke(stroke))
-            drawArc(iconColor, 0f, 180f, false, Offset(size.width * .16f, size.height * .31f), Size(size.width * .68f, size.height * .5f),
-                style = Stroke(stroke, cap = StrokeCap.Round))
-            drawLine(iconColor, Offset(size.width * .5f, size.height * .81f), Offset(size.width * .5f, size.height * .98f), stroke, StrokeCap.Round)
-        }
-    }
+        content = {
+            Canvas(Modifier.size(QuickAddScreenDimens.micIcon)) {
+                val stroke = QuickAddScreenDimens.progressStroke.toPx()
+                drawRoundRect(
+                    color = iconColor,
+                    topLeft = Offset(size.width * .35f, size.height * .1f),
+                    size = Size(size.width * .3f, size.height * .5f),
+                    cornerRadius = CornerRadius(size.width * .15f),
+                    style = Stroke(stroke),
+                )
+                drawArc(
+                    color = iconColor,
+                    startAngle = 0f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(size.width * .16f, size.height * .31f),
+                    size = Size(size.width * .68f, size.height * .5f),
+                    style = Stroke(stroke, cap = StrokeCap.Round),
+                )
+                drawLine(iconColor, Offset(size.width * .5f, size.height * .81f), Offset(size.width * .5f, size.height * .98f), stroke, StrokeCap.Round)
+            }
+        },
+    )
 }
 
 @Composable

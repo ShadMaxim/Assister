@@ -50,8 +50,14 @@ abstract class ChecklistDao {
     protected abstract suspend fun markDeleted(id: String, now: Long)
 
     private fun operation(id: String, action: String, field: String?, value: String?, now: Long) = OperationEntity(
-        id = Uuid.random().toString(), entityType = EntityType.CHECKLIST_ITEM, entityId = id,
-        action = action, field = field, value = value, createdAt = now, syncedAt = null,
+        id = Uuid.random().toString(),
+        entityType = EntityType.CHECKLIST_ITEM,
+        entityId = id,
+        action = action,
+        field = field,
+        value = value,
+        createdAt = now,
+        syncedAt = null,
     )
 
     /** Создание полностью описывает принадлежность, порядок и начальный статус в журнале. */

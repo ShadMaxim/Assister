@@ -543,19 +543,31 @@ class BoardStoreFactory(
                 is Message.StatusStarted -> copy(savingStatuses = savingStatuses + msg.id, statusFailures = statusFailures - msg.id)
                 is Message.StatusFinished -> copy(savingStatuses = savingStatuses - msg.id, statusFailures = if (msg.success) statusFailures - msg.id else statusFailures + msg.id)
                 is Message.CommentStarted -> copy(addingComments = addingComments + msg.id, commentFailures = commentFailures - msg.id)
-                is Message.CommentFinished -> copy(addingComments = addingComments - msg.id, commentFailures = if (msg.success) commentFailures - msg.id else commentFailures + msg.id,
-                    commentVersions = if (msg.success) commentVersions + (msg.id to ((commentVersions[msg.id] ?: 0) + 1)) else commentVersions)
+                is Message.CommentFinished -> copy(
+                    addingComments = addingComments - msg.id,
+                    commentFailures = if (msg.success) commentFailures - msg.id else commentFailures + msg.id,
+                    commentVersions = if (msg.success) commentVersions + (msg.id to ((commentVersions[msg.id] ?: 0) + 1)) else commentVersions,
+                )
                 is Message.LinkAddStarted -> copy(addingLinks = addingLinks + msg.id, linkAddFailures = linkAddFailures - msg.id)
-                is Message.LinkAddFinished -> copy(addingLinks = addingLinks - msg.id, linkAddFailures = if (msg.success) linkAddFailures - msg.id else linkAddFailures + msg.id,
-                    linkAddVersions = if (msg.success) linkAddVersions + (msg.id to ((linkAddVersions[msg.id] ?: 0) + 1)) else linkAddVersions)
+                is Message.LinkAddFinished -> copy(
+                    addingLinks = addingLinks - msg.id,
+                    linkAddFailures = if (msg.success) linkAddFailures - msg.id else linkAddFailures + msg.id,
+                    linkAddVersions = if (msg.success) linkAddVersions + (msg.id to ((linkAddVersions[msg.id] ?: 0) + 1)) else linkAddVersions,
+                )
                 is Message.LinkStarted -> copy(updatingLinks = updatingLinks + msg.id, linkFailures = linkFailures - msg.id)
                 is Message.LinkFinished -> copy(updatingLinks = updatingLinks - msg.id, linkFailures = if (msg.success) linkFailures - msg.id else linkFailures + msg.id)
                 is Message.LabelStarted -> copy(savingLabels = savingLabels + msg.id, labelFailures = labelFailures - msg.id)
-                is Message.LabelFinished -> copy(savingLabels = savingLabels - msg.id, labelFailures = if (msg.success) labelFailures - msg.id else labelFailures + msg.id,
-                    labelVersions = if (msg.success) labelVersions + (msg.id to ((labelVersions[msg.id] ?: 0) + 1)) else labelVersions)
+                is Message.LabelFinished -> copy(
+                    savingLabels = savingLabels - msg.id,
+                    labelFailures = if (msg.success) labelFailures - msg.id else labelFailures + msg.id,
+                    labelVersions = if (msg.success) labelVersions + (msg.id to ((labelVersions[msg.id] ?: 0) + 1)) else labelVersions,
+                )
                 is Message.ChecklistAddStarted -> copy(addingChecklist = addingChecklist + msg.id, checklistAddFailures = checklistAddFailures - msg.id)
-                is Message.ChecklistAddFinished -> copy(addingChecklist = addingChecklist - msg.id, checklistAddFailures = if (msg.success) checklistAddFailures - msg.id else checklistAddFailures + msg.id,
-                    checklistAddVersions = if (msg.success) checklistAddVersions + (msg.id to ((checklistAddVersions[msg.id] ?: 0) + 1)) else checklistAddVersions)
+                is Message.ChecklistAddFinished -> copy(
+                    addingChecklist = addingChecklist - msg.id,
+                    checklistAddFailures = if (msg.success) checklistAddFailures - msg.id else checklistAddFailures + msg.id,
+                    checklistAddVersions = if (msg.success) checklistAddVersions + (msg.id to ((checklistAddVersions[msg.id] ?: 0) + 1)) else checklistAddVersions,
+                )
                 is Message.ChecklistStarted -> copy(updatingChecklist = updatingChecklist + msg.id, checklistFailures = checklistFailures - msg.id)
                 is Message.ChecklistFinished -> copy(updatingChecklist = updatingChecklist - msg.id, checklistFailures = if (msg.success) checklistFailures - msg.id else checklistFailures + msg.id)
                 is Message.TitleStarted -> copy(savingTitles = savingTitles + msg.id, titleFailures = titleFailures - msg.id)
@@ -601,8 +613,12 @@ class BoardStoreFactory(
                 Message.ProjectProgressStarted -> copy(observingProjectProgress = true)
                 is Message.ProjectBoardLoaded -> copy(projectBoards = if (msg.board == null) projectBoards - msg.id else projectBoards + (msg.id to msg.board))
                 is Message.ProjectSelected -> copy(selectedProjectId = msg.projectId, selectedCardId = null, board = null, boardLoading = msg.projectId != null, boardError = false)
-                is Message.BoardLoaded -> copy(board = msg.board, boardLoading = false, boardError = false,
-                    selectedCardId = selectedCardId?.takeIf { id -> msg.board?.columns?.any { column -> column.cards.any { it.id == id } } == true })
+                is Message.BoardLoaded -> copy(
+                    board = msg.board,
+                    boardLoading = false,
+                    boardError = false,
+                    selectedCardId = selectedCardId?.takeIf { id -> msg.board?.columns?.any { column -> column.cards.any { it.id == id } } == true },
+                )
                 is Message.ProjectDialogChanged -> copy(projectDialogOpen = msg.open, projectCreationError = false)
                 Message.ProjectCreationStarted -> copy(isCreatingProject = true, projectCreationError = false)
                 Message.ProjectCreationSucceeded -> copy(projectDialogOpen = false, isCreatingProject = false)

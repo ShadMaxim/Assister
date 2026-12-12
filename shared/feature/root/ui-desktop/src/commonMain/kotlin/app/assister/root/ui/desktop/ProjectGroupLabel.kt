@@ -18,7 +18,7 @@ private object ProjectGroupLabelDimens {
 @Composable
 internal fun ProjectGroupLabel(title: String) {
     Text(
-        title,
+        text = title,
         style = AssisterTheme.typography.label,
         color = AssisterTheme.colors.textMuted,
         modifier = Modifier.padding(start = ProjectGroupLabelDimens.spacingS, top = ProjectGroupLabelDimens.spacingXs, bottom = ProjectGroupLabelDimens.spacingXs),

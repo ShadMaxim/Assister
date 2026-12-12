@@ -49,28 +49,29 @@ internal fun InboxQuickField(state: InboxUiState, onIntent: (InboxIntent) -> Uni
         readOnly = state.adding,
         decoration = { field ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = InboxQuickFieldDimens.commandBar)
+                modifier = Modifier.fillMaxWidth().heightIn(min = InboxQuickFieldDimens.commandBar)
                     .background(colors.surfaceRaised, shapes.panel)
                     .border(InboxQuickFieldDimens.hairlineStroke, colors.borderStrong, shapes.panel)
                     .padding(start = InboxQuickFieldDimens.spacingL, end = InboxQuickFieldDimens.spacingS),
                 horizontalArrangement = Arrangement.spacedBy(InboxQuickFieldDimens.spacingM),
                 verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("+", Modifier.clearAndSetSemantics {}, style = typography.screenTitle, color = colors.textMuted)
-                Column(Modifier.weight(1f)) { field() }
-                if (state.adding) {
-                    Text("Сохранение…", style = typography.meta, color = colors.textMuted)
-                } else {
-                    Text(
-                        "↵",
-                        Modifier.clearAndSetSemantics {}
-                            .border(InboxQuickFieldDimens.hairlineStroke, colors.borderStrong, shapes.tag)
-                            .padding(horizontal = InboxQuickFieldDimens.spacingColumnInset, vertical = InboxQuickFieldDimens.hairlineStroke),
-                        style = typography.label,
-                        color = colors.textMuted,
-                    )
-                }
-            }
+                content = {
+                    Text("+", Modifier.clearAndSetSemantics {}, style = typography.screenTitle, color = colors.textMuted)
+                    Column(Modifier.weight(1f)) { field() }
+                    if (state.adding) {
+                        Text("Сохранение…", style = typography.meta, color = colors.textMuted)
+                    } else {
+                        Text(
+                            text = "↵",
+                            modifier = Modifier.clearAndSetSemantics {}
+                                .border(InboxQuickFieldDimens.hairlineStroke, colors.borderStrong, shapes.tag)
+                                .padding(horizontal = InboxQuickFieldDimens.spacingColumnInset, vertical = InboxQuickFieldDimens.hairlineStroke),
+                            style = typography.label,
+                            color = colors.textMuted,
+                        )
+                    }
+                },
+            )
         },
     )
 }

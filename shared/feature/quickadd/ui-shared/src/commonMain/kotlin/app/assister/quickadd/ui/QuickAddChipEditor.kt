@@ -35,13 +35,16 @@ fun QuickAddChipEditor(chip: QuickAddChip, onIntent: (QuickAddIntent) -> Unit, o
     val colors = AssisterTheme.colors
     Column(modifier, verticalArrangement = Arrangement.spacedBy(QuickAddChipsDimens.spacingXs)) {
         if (chip.kind == QuickAddChipKind.Deadline) {
-            DeadlinePickerButton(chip.draft.orEmpty(), { onIntent(QuickAddIntent.EditDeadline(it)) },
-                modifier = Modifier.onFocusChanged { onDeadlineFocus(it.isFocused) })
+            DeadlinePickerButton(
+                value = chip.draft.orEmpty(),
+                onValueChange = { onIntent(QuickAddIntent.EditDeadline(it)) },
+                modifier = Modifier.onFocusChanged { onDeadlineFocus(it.isFocused) },
+            )
         } else {
             chip.options.forEach { option ->
                 Text(
-                    (if (option.selected) "✓ " else "   ") + option.label,
-                    Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                    text = (if (option.selected) "✓ " else "   ") + option.label,
+                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) {
                         onIntent(
                             if (chip.kind == QuickAddChipKind.Project) QuickAddIntent.ChooseProject(option.id)
                             else QuickAddIntent.ChooseColumn(option.id.orEmpty()),
@@ -49,7 +52,8 @@ fun QuickAddChipEditor(chip: QuickAddChip, onIntent: (QuickAddIntent) -> Unit, o
                     }.padding(vertical = QuickAddChipsDimens.spacingXs),
                     style = AssisterTheme.typography.body,
                     color = if (option.selected) colors.accentText else colors.textPrimary,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

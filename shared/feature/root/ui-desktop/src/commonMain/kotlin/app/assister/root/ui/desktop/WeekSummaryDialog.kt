@@ -11,7 +11,8 @@ internal fun WeekSummaryDialog(summary: WeekSummaryItem, onOpenArchive: (() -> U
     Dialog(
         onDismissRequest = { if (!summary.dismissing) onDismiss() },
         properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false),
-    ) {
-        WeekSummaryContent(summary, onOpenArchive, onDismiss)
-    }
+        content = {
+            WeekSummaryContent(summary, onOpenArchive, onDismiss)
+        },
+    )
 }

@@ -51,45 +51,47 @@ internal fun InboxList(
         }
     }
     Column(
-        modifier.padding(horizontal = InboxListDimens.spacingXxl).padding(top = InboxListDimens.spacingL, bottom = InboxListDimens.spacingXl),
+        modifier = modifier.padding(horizontal = InboxListDimens.spacingXxl).padding(top = InboxListDimens.spacingL, bottom = InboxListDimens.spacingXl),
         verticalArrangement = Arrangement.spacedBy(InboxListDimens.spacingXl),
-    ) {
-        InboxQuickField(state, onIntent, quickFieldModifier)
-        if (state.addFailed) {
-            Text("Не удалось записать задачу. Нажмите Enter, чтобы повторить.", style = typography.body, color = colors.danger)
-        }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(InboxListDimens.spacingToast),
-            verticalArrangement = Arrangement.spacedBy(InboxListDimens.spacingXxs),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Входящие", style = typography.screenTitle, color = colors.textPrimary)
-            state.openCount?.let { openCount ->
-                val archive = if (state.doneCount > 0) {
-                    " · в архив входящих при закрытии недели"
-                } else {
-                    ""
+        content = {
+            InboxQuickField(state, onIntent, quickFieldModifier)
+            if (state.addFailed) {
+                Text("Не удалось записать задачу. Нажмите Enter, чтобы повторить.", style = typography.body, color = colors.danger)
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(InboxListDimens.spacingToast),
+                verticalArrangement = Arrangement.spacedBy(InboxListDimens.spacingXxs),
+                itemVerticalAlignment = Alignment.CenterVertically,
+                content = {
+                    Text("Входящие", style = typography.screenTitle, color = colors.textPrimary)
+                    state.openCount?.let { openCount ->
+                        val archive = if (state.doneCount > 0) {
+                            " · в архив входящих при закрытии недели"
+                        } else {
+                            ""
+                        }
+                        Text("$openCount открыто · ${state.doneCount} выполнено$archive", style = typography.meta, color = colors.textMuted)
+                    }
+                },
+            )
+            if (state.loading) AssisterStateMessage("Загрузка входящих…")
+            if (state.loadFailed) AssisterStateMessage("Не удалось загрузить входящие", onRetry = { onIntent(InboxIntent.Retry) })
+            if (state.openCount == 0 && state.doneCount == 0 && !state.loadFailed) {
+                AssisterStateMessage("Во входящих пока нет задач")
+            }
+            LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(InboxListDimens.spacingXxs)) {
+                items(state.cards, key = InboxCardItem::id) { card ->
+                    InboxCardRow(
+                        card = card,
+                        isSelected = card.id == state.selectedCardId,
+                        canOpen = state.triage?.saving != true,
+                        onOpen = { onIntent(InboxIntent.OpenTriage(card.id)) },
+                        onCheckedChange = { done -> onIntent(InboxIntent.SetDone(card.id, done)) },
+                    )
                 }
-                Text("$openCount открыто · ${state.doneCount} выполнено$archive", style = typography.meta, color = colors.textMuted)
             }
-        }
-        if (state.loading) AssisterStateMessage("Загрузка входящих…")
-        if (state.loadFailed) AssisterStateMessage("Не удалось загрузить входящие", onRetry = { onIntent(InboxIntent.Retry) })
-        if (state.openCount == 0 && state.doneCount == 0 && !state.loadFailed) {
-            AssisterStateMessage("Во входящих пока нет задач")
-        }
-        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(InboxListDimens.spacingXxs)) {
-            items(state.cards, key = InboxCardItem::id) { card ->
-                InboxCardRow(
-                    card = card,
-                    isSelected = card.id == state.selectedCardId,
-                    canOpen = state.triage?.saving != true,
-                    onOpen = { onIntent(InboxIntent.OpenTriage(card.id)) },
-                    onCheckedChange = { done -> onIntent(InboxIntent.SetDone(card.id, done)) },
-                )
-            }
-        }
-    }
+        },
+    )
 }
 
 @Composable

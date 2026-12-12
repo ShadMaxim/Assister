@@ -45,12 +45,16 @@ internal fun InboxTriageDeadline(
             Text("D — задать", Modifier.clearAndSetSemantics {}, style = typography.meta, color = colors.textMuted)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(InboxTriageDeadlineDimens.spacingS), verticalAlignment = Alignment.CenterVertically) {
-            DeadlinePickerButton(triage.deadline, { onIntent(InboxIntent.EditDeadline(it)) }, enabled = !triage.saving,
-                modifier = inputModifier.weight(1f))
+            DeadlinePickerButton(
+                value = triage.deadline,
+                onValueChange = { onIntent(InboxIntent.EditDeadline(it)) },
+                enabled = !triage.saving,
+                modifier = inputModifier.weight(1f),
+            )
             if (triage.deadline.isNotEmpty()) {
                 Text(
-                    "Снять",
-                    Modifier.clickable(enabled = !triage.saving, role = Role.Button) { onIntent(InboxIntent.EditDeadline("")) }
+                    text = "Снять",
+                    modifier = Modifier.clickable(enabled = !triage.saving, role = Role.Button) { onIntent(InboxIntent.EditDeadline("")) }
                         .padding(InboxTriageDeadlineDimens.spacingS),
                     style = typography.caption,
                     color = colors.textMuted,

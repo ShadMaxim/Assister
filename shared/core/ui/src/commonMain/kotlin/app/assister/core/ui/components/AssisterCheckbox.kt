@@ -44,31 +44,32 @@ fun AssisterCheckbox(
         modifier = modifier
             .size(size)
             .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onCheckedChange),
-    ) {
-        val cornerRadius = CornerRadius(AssisterCheckboxDimens.tag.toPx())
-        if (checked) {
-            drawRoundRect(color = colors.accent, cornerRadius = cornerRadius)
-            val check = Path().apply {
-                moveTo(this@Canvas.size.width * 0.24f, this@Canvas.size.height * 0.52f)
-                lineTo(this@Canvas.size.width * 0.43f, this@Canvas.size.height * 0.71f)
-                lineTo(this@Canvas.size.width * 0.77f, this@Canvas.size.height * 0.31f)
+        onDraw = {
+            val cornerRadius = CornerRadius(AssisterCheckboxDimens.tag.toPx())
+            if (checked) {
+                drawRoundRect(color = colors.accent, cornerRadius = cornerRadius)
+                val check = Path().apply {
+                    moveTo(this@Canvas.size.width * 0.24f, this@Canvas.size.height * 0.52f)
+                    lineTo(this@Canvas.size.width * 0.43f, this@Canvas.size.height * 0.71f)
+                    lineTo(this@Canvas.size.width * 0.77f, this@Canvas.size.height * 0.31f)
+                }
+                drawPath(
+                    path = check,
+                    color = colors.onAccent,
+                    style = Stroke(width = this.size.width * 0.14f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+            } else {
+                val stroke = AssisterCheckboxDimens.controlStroke.toPx()
+                drawRoundRect(
+                    color = colors.controlBorder,
+                    topLeft = Offset(stroke / 2, stroke / 2),
+                    size = Size(this.size.width - stroke, this.size.height - stroke),
+                    cornerRadius = cornerRadius,
+                    style = Stroke(width = stroke),
+                )
             }
-            drawPath(
-                path = check,
-                color = colors.onAccent,
-                style = Stroke(width = this.size.width * 0.14f, cap = StrokeCap.Round, join = StrokeJoin.Round),
-            )
-        } else {
-            val stroke = AssisterCheckboxDimens.controlStroke.toPx()
-            drawRoundRect(
-                color = colors.controlBorder,
-                topLeft = Offset(stroke / 2, stroke / 2),
-                size = Size(this.size.width - stroke, this.size.height - stroke),
-                cornerRadius = cornerRadius,
-                style = Stroke(width = stroke),
-            )
-        }
-    }
+        },
+    )
 }
 
 @Composable

@@ -279,8 +279,12 @@ class QuickAddStoreFactory(
                 is DeadlineResolution.Invalid -> { issues += "Не удалось разобрать дату «${deadline.expression}»"; deadline.expression }
             }
             return QuickAddStore.Preview(
-                projectLabel = projectLabel, projects = options, columnLabel = columnLabel, columns = columns,
-                deadlineLabel = deadlineLabel, deadlineDraft = effective.deadlineExpression.orEmpty(),
+                projectLabel = projectLabel,
+                projects = options,
+                columnLabel = columnLabel,
+                columns = columns,
+                deadlineLabel = deadlineLabel,
+                deadlineDraft = effective.deadlineExpression.orEmpty(),
                 issue = issues.firstOrNull(),
             )
         }

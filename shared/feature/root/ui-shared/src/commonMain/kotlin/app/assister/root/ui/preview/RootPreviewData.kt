@@ -31,20 +31,29 @@ val previewRootProject = ProjectItem("android", "Android", true, isPinned = true
 val previewRootBoard = BoardUiState.Content(
     weekLabel = "30 ноя — 6 дек",
     projects = persistentListOf(previewRootProject, ProjectItem("home", "Дом", false, ProjectColor.Blue)),
-    board = BoardItem("Android", "1/2", persistentListOf(
-        ColumnItem("current", "Текущая неделя", "1/2", .5f, persistentListOf(
-            CardItem("release", "Подготовить релиз Compose", false, deadline = "04.12"),
-            CardItem("tests", "Прогнать UI-тесты", true),
-        )),
-        ColumnItem("next", "Следующая неделя", "0", null, persistentListOf()),
-        ColumnItem("later", "Позже", "0", null, persistentListOf()),
-    ), projectId = previewRootProject.id),
+    board = BoardItem(
+        projectName = "Android",
+        progressLabel = "1/2",
+        columns = persistentListOf(
+            ColumnItem("current", "Текущая неделя", "1/2", .5f, persistentListOf(
+                CardItem("release", "Подготовить релиз Compose", false, deadline = "04.12"),
+                CardItem("tests", "Прогнать UI-тесты", true),
+            )),
+            ColumnItem("next", "Следующая неделя", "0", null, persistentListOf()),
+            ColumnItem("later", "Позже", "0", null, persistentListOf()),
+        ),
+        projectId = previewRootProject.id,
+    ),
     currentWeekDates = "30.11–06.12",
     nextWeekDates = "07.12–13.12",
 )
 
 val previewClosedWeek = WeekSummaryItem(
-    "2026-11-23", "23.11 — 29.11", archived = 3, carried = 2, raised = 1,
+    weekStart = "2026-11-23",
+    dates = "23.11 — 29.11",
+    archived = 3,
+    carried = 2,
+    raised = 1,
     projects = persistentListOf(WeekSummaryProjectItem("Android", ProjectColor.Green, 3, 2, 1)),
 )
 

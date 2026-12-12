@@ -23,15 +23,21 @@ val previewSettingsPendingZone = previewSettings.copy(pending = "Europe/Moscow",
 val previewSettingsBusy = previewSettings.copy(busy = true, exportBusy = true)
 
 val previewSettingsSpeechUnavailable = previewSettings.copy(
-    speechStatus = "ru-RU · недоступно", speechDetail = "Можно вводить команды текстом.", speechContextEnabled = null,
+    speechStatus = "ru-RU · недоступно",
+    speechDetail = "Можно вводить команды текстом.",
+    speechContextEnabled = null,
     speechError = "Не удалось сохранить настройку распознавания.",
 )
 
 val previewSettingsExported = previewSettings.copy(exportPath = "~/Documents/assister-profile.json")
 
 val previewSettingsErrors = previewSettings.copy(
-    error = "Не удалось сохранить настройки. Попробуйте ещё раз.", exportError = "Не удалось выгрузить профиль.",
-    backgroundMode = false, launchAtLogin = false, launchStatus = "Требуется разрешение", hotKeyStatus = "Сочетание занято другим приложением",
+    error = "Не удалось сохранить настройки. Попробуйте ещё раз.",
+    exportError = "Не удалось выгрузить профиль.",
+    backgroundMode = false,
+    launchAtLogin = false,
+    launchStatus = "Требуется разрешение",
+    hotKeyStatus = "Сочетание занято другим приложением",
 )
 
 fun previewSettingsComponent(state: SettingsState) = object : SettingsComponent {

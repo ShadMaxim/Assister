@@ -73,22 +73,32 @@ internal fun BoardCard(card: CardItem, column: ColumnItem, columns: List<ColumnI
                 }
             }
         }
-        Column(Modifier.weight(1f).onGloballyPositioned { coordinates = it }.clickable { onIntent(BoardIntent.OpenCard(card.id)) }
-            .then(if (!moving) Modifier.pointerInput(card.id) {
-                detectDragGesturesAfterLongPress(onDragStart = { offset -> coordinates?.let { currentStart(it.localToRoot(offset)) } },
-                    onDrag = { change, _ -> change.consume(); coordinates?.let { currentUpdate(it.localToRoot(change.position)) } },
-                    onDragEnd = { currentEnd() }, onDragCancel = { currentCancel() })
-            } else Modifier).padding(vertical = AssisterSpacing.s, horizontal = AssisterSpacing.xs)) {
+        Column(
+            modifier = Modifier.weight(1f).onGloballyPositioned { coordinates = it }.clickable { onIntent(BoardIntent.OpenCard(card.id)) }
+                .then(if (!moving) Modifier.pointerInput(card.id) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { offset -> coordinates?.let { currentStart(it.localToRoot(offset)) } },
+                        onDrag = { change, _ -> change.consume(); coordinates?.let { currentUpdate(it.localToRoot(change.position)) } },
+                        onDragEnd = { currentEnd() },
+                        onDragCancel = { currentCancel() },
+                    )
+                } else Modifier).padding(vertical = AssisterSpacing.s, horizontal = AssisterSpacing.xs),
+            content = {
             Text(card.title, style = AssisterTheme.typography.body, color = if (card.isDone) colors.textDone else colors.textPrimary, textDecoration = if (card.isDone) TextDecoration.LineThrough else TextDecoration.None)
             AssisterCardMeta(cardMetaParts(card.deadline?.let(::displayDeadline), card.isOverdue, card.isDone, card.checklistDone, card.checklistTotal, card.commentCount, card.carryCount), card.isDone)
             if (card.statusError) Text("Не удалось изменить статус. Попробуйте ещё раз.", style = AssisterTheme.typography.caption, color = colors.danger)
             if (moveFailed && !moving) Text("Не удалось переместить карточку. Попробуйте ещё раз.", style = AssisterTheme.typography.caption, color = colors.danger)
-        }
+        },
+        )
         Box {
-            Box(Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Переместить карточку ${card.title}" }
-                .clickable(enabled = !moving && (group.size > 1 || columns.any { it.id != column.id }), role = Role.Button) { menuOpen = true }, contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Переместить карточку ${card.title}" }
+                    .clickable(enabled = !moving && (group.size > 1 || columns.any { it.id != column.id }), role = Role.Button) { menuOpen = true },
+                contentAlignment = Alignment.Center,
+                content = {
                 Text("⋮", style = AssisterTheme.typography.body, color = colors.textSecondary)
-            }
+            },
+            )
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = colors.surfaceRaised) {
                 if (index > 0) DropdownMenuItem(text = { Text("Вверх") }, onClick = {
                     menuOpen = false; onIntent(BoardIntent.MoveCard(card.id, column.id, group[index - 1].id))
@@ -105,8 +115,21 @@ internal fun BoardCard(card: CardItem, column: ColumnItem, columns: List<ColumnI
 @Composable
 private fun BoardCardPreview(card: CardItem = previewBoardCard, moving: Boolean = false, moveFailed: Boolean = false, dragging: Boolean = false) {
     AssisterMobilePreview(padding = AssisterSpacing.m) {
-        BoardCard(card, previewBoardColumn, previewBoard.columns, previewBoardColumn.allCards.filter { it.isDone == card.isDone }, moving, moveFailed, dragging,
-            {}, {}, {}, {}, {}, {})
+        BoardCard(
+            card = card,
+            column = previewBoardColumn,
+            columns = previewBoard.columns,
+            group = previewBoardColumn.allCards.filter { it.isDone == card.isDone },
+            moving = moving,
+            moveFailed = moveFailed,
+            dragging = dragging,
+            onIntent = {},
+            onBounds = {},
+            onStart = {},
+            onUpdate = {},
+            onEnd = {},
+            onCancel = {},
+        )
     }
 }
 

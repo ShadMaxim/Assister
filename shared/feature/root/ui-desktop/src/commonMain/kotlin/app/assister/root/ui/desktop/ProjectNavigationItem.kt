@@ -76,23 +76,25 @@ internal fun ProjectNavigationItem(project: ProjectItem, onIntent: (BoardIntent)
                 .padding(start = ProjectNavigationItemDimens.spacingS),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(ProjectNavigationItemDimens.spacingS),
-        ) {
-            Box(Modifier.width(ProjectNavigationItemDimens.projectDot).height(ProjectNavigationItemDimens.projectDot).background(color, AssisterTheme.shapes.tag))
-            Text(
-                text = project.name,
-                style = if (project.isSelected) AssisterTheme.typography.bodyStrong else AssisterTheme.typography.body,
-                color = colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
-                Modifier.width(ProjectNavigationItemDimens.navItem).fillMaxHeight()
-                    .semantics { contentDescription = "Действия проекта ${project.name}" }
-                    .clickable { menuExpanded = true },
-                contentAlignment = Alignment.Center,
-            ) { Text("⋮", color = colors.textMuted, style = AssisterTheme.typography.body) }
-        }
+            content = {
+                Box(Modifier.width(ProjectNavigationItemDimens.projectDot).height(ProjectNavigationItemDimens.projectDot).background(color, AssisterTheme.shapes.tag))
+                Text(
+                    text = project.name,
+                    style = if (project.isSelected) AssisterTheme.typography.bodyStrong else AssisterTheme.typography.body,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier.width(ProjectNavigationItemDimens.navItem).fillMaxHeight()
+                        .semantics { contentDescription = "Действия проекта ${project.name}" }
+                        .clickable { menuExpanded = true },
+                    contentAlignment = Alignment.Center,
+                    content = { Text("⋮", color = colors.textMuted, style = AssisterTheme.typography.body) },
+                )
+            },
+        )
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }, containerColor = colors.surfaceRaised) {
             DropdownMenuItem(
                 text = { Text(if (project.isPinned) "Открепить" else "Закрепить", color = colors.textPrimary) },

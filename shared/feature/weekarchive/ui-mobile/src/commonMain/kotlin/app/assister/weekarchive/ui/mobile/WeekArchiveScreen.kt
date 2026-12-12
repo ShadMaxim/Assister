@@ -45,8 +45,12 @@ internal fun WeekArchiveScreen(state: WeekArchiveState, onSelectWeek: (String) -
             Text("⌕", Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Поиск в архиве" }, style = type.screenTitle, color = colors.textPrimary)
         }
         if (state.isInbox) {
-            ArchiveWeekPicker(state.weeks, state.selectedWeek, onSelectWeek,
-                Modifier.fillMaxWidth().padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.s))
+            ArchiveWeekPicker(
+                weeks = state.weeks,
+                selectedWeek = state.selectedWeek,
+                onSelectWeek = onSelectWeek,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.s),
+            )
         } else {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.s), horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
                 state.weeks.forEach { week ->

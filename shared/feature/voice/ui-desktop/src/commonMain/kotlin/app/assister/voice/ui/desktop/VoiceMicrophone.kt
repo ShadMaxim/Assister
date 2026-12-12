@@ -25,8 +25,13 @@ internal fun VoiceMicrophone() {
     Box(Modifier.size(AssisterSizes.Desktop.statusBar).background(colors.accent, CircleShape), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(AssisterSizes.Desktop.toastIcon)) {
             val stroke = AssisterSizes.Stroke.progress.toPx()
-            drawRoundRect(colors.onAccent, Offset(size.width * .35f, size.height * .1f), Size(size.width * .3f, size.height * .5f),
-                CornerRadius(size.width * .15f), style = Stroke(stroke))
+            drawRoundRect(
+                color = colors.onAccent,
+                topLeft = Offset(size.width * .35f, size.height * .1f),
+                size = Size(size.width * .3f, size.height * .5f),
+                cornerRadius = CornerRadius(size.width * .15f),
+                style = Stroke(stroke),
+            )
             drawArc(colors.onAccent, 0f, 180f, false, Offset(size.width * .16f, size.height * .31f), Size(size.width * .68f, size.height * .5f), style = Stroke(stroke, cap = StrokeCap.Round))
             drawLine(colors.onAccent, Offset(size.width * .5f, size.height * .81f), Offset(size.width * .5f, size.height * .98f), stroke, StrokeCap.Round)
         }

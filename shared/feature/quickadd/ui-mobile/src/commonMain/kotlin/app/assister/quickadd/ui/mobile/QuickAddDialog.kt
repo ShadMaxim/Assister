@@ -10,8 +10,11 @@ import app.assister.quickadd.api.*
 @Composable
 fun QuickAddDialog(component: QuickAddComponent) {
     val state by component.uiState.collectAsState()
-    Dialog(onDismissRequest = { component.onIntent(QuickAddIntent.Dismiss) },
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = !state.submitting && state.result?.busy != true, dismissOnClickOutside = false)) {
+    Dialog(
+        onDismissRequest = { component.onIntent(QuickAddIntent.Dismiss) },
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = !state.submitting && state.result?.busy != true, dismissOnClickOutside = false),
+        content = {
         QuickAddSheet(state, component::onIntent)
-    }
+    },
+    )
 }

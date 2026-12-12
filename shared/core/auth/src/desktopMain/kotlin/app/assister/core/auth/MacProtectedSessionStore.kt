@@ -104,9 +104,12 @@ internal class MacKeychain(private val testKeychain: Pointer? = null) {
         }
     }
 
-    private fun dictionary(): Pointer = requireNotNull(cf.CFDictionaryCreateMutable(null, 0,
-        cfLibrary.getGlobalVariableAddress("kCFTypeDictionaryKeyCallBacks"),
-        cfLibrary.getGlobalVariableAddress("kCFTypeDictionaryValueCallBacks")))
+    private fun dictionary(): Pointer = requireNotNull(cf.CFDictionaryCreateMutable(
+        allocator = null,
+        capacity = 0,
+        keys = cfLibrary.getGlobalVariableAddress("kCFTypeDictionaryKeyCallBacks"),
+        values = cfLibrary.getGlobalVariableAddress("kCFTypeDictionaryValueCallBacks"),
+    ))
 
     internal interface CoreFoundation : Library {
         fun CFDictionaryCreateMutable(allocator: Pointer?, capacity: Long, keys: Pointer, values: Pointer): Pointer?

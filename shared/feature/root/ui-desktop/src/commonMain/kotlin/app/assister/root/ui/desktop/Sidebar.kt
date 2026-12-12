@@ -60,69 +60,76 @@ internal fun Sidebar(
     val typography = AssisterTheme.typography
     Box(Modifier.width(SidebarDimens.sidebar).fillMaxHeight().background(colors.surfaceSidebar)) {
         Column(
-            Modifier.fillMaxSize().padding(horizontal = SidebarDimens.spacingM, vertical = SidebarDimens.spacingL),
+            modifier = Modifier.fillMaxSize().padding(horizontal = SidebarDimens.spacingM, vertical = SidebarDimens.spacingL),
             verticalArrangement = Arrangement.spacedBy(SidebarDimens.spacingXl),
-        ) {
-            Text("Ritm", style = typography.bodyStrong, modifier = Modifier.padding(horizontal = SidebarDimens.spacingS))
-            Column {
-                Box(
-                    Modifier.fillMaxWidth().height(SidebarDimens.navItem)
-                        .background(if (myWeekSelected) colors.surfaceSelected else colors.surfaceSidebar, AssisterTheme.shapes.item)
-                        .semantics { selected = myWeekSelected }.clickable(onClick = onShowMyWeek)
-                        .padding(horizontal = SidebarDimens.spacingS), contentAlignment = Alignment.CenterStart,
-                ) { Text("Моя неделя", style = if (myWeekSelected) typography.bodyStrong else typography.body, color = colors.textPrimary) }
-                Row(
-                    Modifier.fillMaxWidth().height(SidebarDimens.navItem)
-                        .background(if (inboxSelected) colors.surfaceSelected else colors.surfaceSidebar, AssisterTheme.shapes.item)
-                        .semantics { selected = inboxSelected }.clickable(onClick = onShowInbox)
-                        .padding(horizontal = SidebarDimens.spacingS),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "Входящие",
-                        Modifier.weight(1f),
-                        style = if (inboxSelected) typography.bodyStrong else typography.body,
-                        color = colors.textPrimary,
-                    )
-                    inboxOpenCount?.let { count ->
-                        Text(count.toString(), style = typography.label, color = colors.textMuted)
-                    }
-                }
-            }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                if (state == BoardUiState.Loading) AssisterStateMessage("Загрузка проектов…")
-                if (state == BoardUiState.ProjectsError || (state is BoardUiState.Content && state.projectsError)) {
-                    AssisterStateMessage("Не удалось загрузить проекты", onRetry = { onIntent(BoardIntent.RetryProjects) })
-                }
-                if (state is BoardUiState.Content) {
-                    val projectsActive = !archiveSelected && !myWeekSelected && !inboxSelected && !settingsSelected
-                    val pinned = state.projects.filter { it.isPinned }
-                    val other = state.projects.filterNot { it.isPinned }
-                    if (pinned.isNotEmpty()) {
-                        ProjectGroupLabel("ЗАКРЕПЛЁННЫЕ")
-                        pinned.forEach { project -> ProjectNavigationItem(project.copy(isSelected = project.isSelected && projectsActive), onIntent) }
-                    }
-                    ProjectGroupLabel("ПРОЕКТЫ")
-                    if (state.projects.isEmpty()) Text("Проектов пока нет", style = typography.caption, color = colors.textMuted, modifier = Modifier.padding(horizontal = SidebarDimens.spacingS))
-                    other.forEach { project -> ProjectNavigationItem(project.copy(isSelected = project.isSelected && projectsActive), onIntent) }
+            content = {
+                Text("Ritm", style = typography.bodyStrong, modifier = Modifier.padding(horizontal = SidebarDimens.spacingS))
+                Column {
                     Box(
-                        Modifier.fillMaxWidth().height(SidebarDimens.navItem)
-                            .clickable { onIntent(BoardIntent.OpenProjectDialog) }
+                        modifier = Modifier.fillMaxWidth().height(SidebarDimens.navItem)
+                            .background(if (myWeekSelected) colors.surfaceSelected else colors.surfaceSidebar, AssisterTheme.shapes.item)
+                            .semantics { selected = myWeekSelected }.clickable(onClick = onShowMyWeek)
                             .padding(horizontal = SidebarDimens.spacingS),
                         contentAlignment = Alignment.CenterStart,
-                    ) { Text("+ Новый проект", style = typography.body, color = colors.textMuted) }
+                        content = { Text("Моя неделя", style = if (myWeekSelected) typography.bodyStrong else typography.body, color = colors.textPrimary) },
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(SidebarDimens.navItem)
+                            .background(if (inboxSelected) colors.surfaceSelected else colors.surfaceSidebar, AssisterTheme.shapes.item)
+                            .semantics { selected = inboxSelected }.clickable(onClick = onShowInbox)
+                            .padding(horizontal = SidebarDimens.spacingS),
+                        verticalAlignment = Alignment.CenterVertically,
+                        content = {
+                            Text(
+                                text = "Входящие",
+                                modifier = Modifier.weight(1f),
+                                style = if (inboxSelected) typography.bodyStrong else typography.body,
+                                color = colors.textPrimary,
+                            )
+                            inboxOpenCount?.let { count ->
+                                Text(count.toString(), style = typography.label, color = colors.textMuted)
+                            }
+                        },
+                    )
                 }
-            }
-            Column {
-                Box(
-                    Modifier.fillMaxWidth().height(SidebarDimens.navItem)
-                        .background(if (archiveSelected) colors.surfaceSelected else colors.surfaceSidebar, AssisterTheme.shapes.item)
-                        .semantics { selected = archiveSelected }.clickable(onClick = onShowArchive)
-                        .padding(horizontal = SidebarDimens.spacingS), contentAlignment = Alignment.CenterStart,
-                ) { Text("Архив проектов", style = if (archiveSelected) typography.bodyStrong else typography.body, color = colors.textPrimary) }
-                Box(Modifier.fillMaxWidth().height(SidebarDimens.navItem).background(if (settingsSelected) colors.surfaceSelected else colors.surfaceSidebar, AssisterTheme.shapes.item).semantics { selected = settingsSelected }.clickable(onClick = onShowSettings).padding(horizontal = SidebarDimens.spacingS), contentAlignment = Alignment.CenterStart) { Text("Настройки", style = if (settingsSelected) typography.bodyStrong else typography.body, color = colors.textPrimary) }
-            }
-        }
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    if (state == BoardUiState.Loading) AssisterStateMessage("Загрузка проектов…")
+                    if (state == BoardUiState.ProjectsError || (state is BoardUiState.Content && state.projectsError)) {
+                        AssisterStateMessage("Не удалось загрузить проекты", onRetry = { onIntent(BoardIntent.RetryProjects) })
+                    }
+                    if (state is BoardUiState.Content) {
+                        val projectsActive = !archiveSelected && !myWeekSelected && !inboxSelected && !settingsSelected
+                        val pinned = state.projects.filter { it.isPinned }
+                        val other = state.projects.filterNot { it.isPinned }
+                        if (pinned.isNotEmpty()) {
+                            ProjectGroupLabel("ЗАКРЕПЛЁННЫЕ")
+                            pinned.forEach { project -> ProjectNavigationItem(project.copy(isSelected = project.isSelected && projectsActive), onIntent) }
+                        }
+                        ProjectGroupLabel("ПРОЕКТЫ")
+                        if (state.projects.isEmpty()) Text("Проектов пока нет", style = typography.caption, color = colors.textMuted, modifier = Modifier.padding(horizontal = SidebarDimens.spacingS))
+                        other.forEach { project -> ProjectNavigationItem(project.copy(isSelected = project.isSelected && projectsActive), onIntent) }
+                        Box(
+                            modifier = Modifier.fillMaxWidth().height(SidebarDimens.navItem)
+                                .clickable { onIntent(BoardIntent.OpenProjectDialog) }
+                                .padding(horizontal = SidebarDimens.spacingS),
+                            contentAlignment = Alignment.CenterStart,
+                            content = { Text("+ Новый проект", style = typography.body, color = colors.textMuted) },
+                        )
+                    }
+                }
+                Column {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(SidebarDimens.navItem)
+                            .background(if (archiveSelected) colors.surfaceSelected else colors.surfaceSidebar, AssisterTheme.shapes.item)
+                            .semantics { selected = archiveSelected }.clickable(onClick = onShowArchive)
+                            .padding(horizontal = SidebarDimens.spacingS),
+                        contentAlignment = Alignment.CenterStart,
+                        content = { Text("Архив проектов", style = if (archiveSelected) typography.bodyStrong else typography.body, color = colors.textPrimary) },
+                    )
+                    Box(Modifier.fillMaxWidth().height(SidebarDimens.navItem).background(if (settingsSelected) colors.surfaceSelected else colors.surfaceSidebar, AssisterTheme.shapes.item).semantics { selected = settingsSelected }.clickable(onClick = onShowSettings).padding(horizontal = SidebarDimens.spacingS), contentAlignment = Alignment.CenterStart) { Text("Настройки", style = if (settingsSelected) typography.bodyStrong else typography.body, color = colors.textPrimary) }
+                }
+            },
+        )
         Box(
             Modifier.align(Alignment.CenterEnd).width(SidebarDimens.hairlineStroke)
                 .fillMaxHeight().background(colors.borderDefault),

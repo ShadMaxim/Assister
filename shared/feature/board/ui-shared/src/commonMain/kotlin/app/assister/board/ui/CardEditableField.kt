@@ -81,14 +81,21 @@ fun CardEditableField(
     Column(verticalArrangement = Arrangement.spacedBy(CardEditableFieldDimens.spacingS)) {
         if (multiline) Text("описание", style = typography.caption, color = colors.textMuted)
         if (!editing) {
-            Text(value.ifEmpty { "Добавить описание" }, Modifier.fillMaxWidth()
-                .semantics { contentDescription = "Изменить $label" }
-                .clickable(role = Role.Button) { draft = value; submitted = null; invalid = false; editing = true },
+            Text(
+                text = value.ifEmpty { "Добавить описание" },
+                modifier = Modifier.fillMaxWidth()
+                    .semantics { contentDescription = "Изменить $label" }
+                    .clickable(role = Role.Button) { draft = value; submitted = null; invalid = false; editing = true },
                 style = if (multiline) typography.body else typography.panelTitle,
-                color = if (value.isEmpty()) colors.textMuted else colors.textPrimary)
+                color = if (value.isEmpty()) colors.textMuted else colors.textPrimary,
+            )
         } else {
-            BasicTextField(value = draft, onValueChange = { draft = it; invalid = false; submitted = null }, enabled = !saving,
-                singleLine = !multiline, textStyle = (if (multiline) typography.body else typography.panelTitle).copy(color = colors.textPrimary),
+            BasicTextField(
+                value = draft,
+                onValueChange = { draft = it; invalid = false; submitted = null },
+                enabled = !saving,
+                singleLine = !multiline,
+                textStyle = (if (multiline) typography.body else typography.panelTitle).copy(color = colors.textPrimary),
                 cursorBrush = SolidColor(colors.accent),
                 modifier = Modifier.fillMaxWidth().then(if (multiline) Modifier.heightIn(min = CardEditableFieldDimens.navItem * 3) else Modifier)
                     .focusRequester(fieldFocus).semantics { contentDescription = "Поле: $label" }
@@ -100,16 +107,25 @@ fun CardEditableField(
                         }
                     }.background(colors.surfaceRaised, AssisterTheme.shapes.control)
                     .border(CardEditableFieldDimens.hairlineStroke, colors.borderStrong, AssisterTheme.shapes.control)
-                    .padding(CardEditableFieldDimens.spacingM))
+                    .padding(CardEditableFieldDimens.spacingM),
+            )
             if (invalid) Text("Введите непустой заголовок.", style = typography.caption, color = colors.danger)
             if (error && submitted != null) Text("Не удалось сохранить $label. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
             Row(horizontalArrangement = Arrangement.spacedBy(CardEditableFieldDimens.spacingM)) {
-                Text("Сохранить", Modifier.semantics { contentDescription = "Сохранить $label" }
-                    .clickable(enabled = !saving, role = Role.Button, onClick = ::save).padding(CardEditableFieldDimens.spacingXs),
-                    style = typography.caption, color = colors.textPrimary)
-                Text("Отмена", Modifier.semantics { contentDescription = "Отменить $label" }
-                    .clickable(enabled = !saving, role = Role.Button, onClick = ::cancel).padding(CardEditableFieldDimens.spacingXs),
-                    style = typography.caption, color = colors.textMuted)
+                Text(
+                    text = "Сохранить",
+                    modifier = Modifier.semantics { contentDescription = "Сохранить $label" }
+                        .clickable(enabled = !saving, role = Role.Button, onClick = ::save).padding(CardEditableFieldDimens.spacingXs),
+                    style = typography.caption,
+                    color = colors.textPrimary,
+                )
+                Text(
+                    text = "Отмена",
+                    modifier = Modifier.semantics { contentDescription = "Отменить $label" }
+                        .clickable(enabled = !saving, role = Role.Button, onClick = ::cancel).padding(CardEditableFieldDimens.spacingXs),
+                    style = typography.caption,
+                    color = colors.textMuted,
+                )
             }
         }
     }
@@ -144,8 +160,15 @@ private fun CardEditableField_EmptyPreview() {
 private fun CardEditableField_EditingPreview() {
     AssisterPreview {
         CardEditableField(
-            cardId = "release", label = "описание", value = "Проверить сборку", multiline = true, saving = false,
-            error = false, onSave = {}, onReturnFocus = {}, initialDraft = "Проверить сборку и обновить документацию.",
+            cardId = "release",
+            label = "описание",
+            value = "Проверить сборку",
+            multiline = true,
+            saving = false,
+            error = false,
+            onSave = {},
+            onReturnFocus = {},
+            initialDraft = "Проверить сборку и обновить документацию.",
         )
     }
 }
@@ -155,8 +178,15 @@ private fun CardEditableField_EditingPreview() {
 private fun CardEditableField_ErrorPreview() {
     AssisterPreview {
         CardEditableField(
-            cardId = "release", label = "заголовок", value = "Подготовить релиз", multiline = false, saving = false,
-            error = true, onSave = {}, onReturnFocus = {}, initialDraft = "Подготовить релиз Compose",
+            cardId = "release",
+            label = "заголовок",
+            value = "Подготовить релиз",
+            multiline = false,
+            saving = false,
+            error = true,
+            onSave = {},
+            onReturnFocus = {},
+            initialDraft = "Подготовить релиз Compose",
         )
     }
 }
@@ -166,8 +196,15 @@ private fun CardEditableField_ErrorPreview() {
 private fun CardEditableField_SavingPreview() {
     AssisterPreview {
         CardEditableField(
-            cardId = "release", label = "заголовок", value = "Подготовить релиз", multiline = false, saving = true,
-            error = false, onSave = {}, onReturnFocus = {}, initialDraft = "Подготовить релиз Compose",
+            cardId = "release",
+            label = "заголовок",
+            value = "Подготовить релиз",
+            multiline = false,
+            saving = true,
+            error = false,
+            onSave = {},
+            onReturnFocus = {},
+            initialDraft = "Подготовить релиз Compose",
         )
     }
 }
@@ -177,8 +214,15 @@ private fun CardEditableField_SavingPreview() {
 private fun CardEditableField_DescriptionErrorPreview() {
     AssisterPreview {
         CardEditableField(
-            cardId = "release", label = "описание", value = "Проверить сборку.", multiline = true, saving = false,
-            error = true, onSave = {}, onReturnFocus = {}, initialDraft = "Проверить сборку и обновить документацию.",
+            cardId = "release",
+            label = "описание",
+            value = "Проверить сборку.",
+            multiline = true,
+            saving = false,
+            error = true,
+            onSave = {},
+            onReturnFocus = {},
+            initialDraft = "Проверить сборку и обновить документацию.",
         )
     }
 }

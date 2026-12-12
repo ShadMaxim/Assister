@@ -54,25 +54,34 @@ fun DeadlinePickerButton(value: String, onValueChange: (String) -> Unit, enabled
     var open by rememberSaveable { mutableStateOf(false) }
     val colors = AssisterTheme.colors
     Row(
-        modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.control)
+        modifier = modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.control)
             .border(AssisterSizes.Stroke.hairline, colors.borderStrong, AssisterTheme.shapes.control)
             .semantics { contentDescription = label }
             .clickable(enabled = enabled, role = Role.Button) { open = true }
             .padding(horizontal = AssisterSpacing.m, vertical = AssisterSpacing.s),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s),
-    ) {
-        Text(value.ifBlank { "ДД.ММ.ГГГГ" }, Modifier.weight(1f),
-            style = AssisterTheme.typography.body, color = if (value.isBlank()) colors.textMuted else colors.textPrimary)
-        Canvas(Modifier.size(AssisterSizes.Android.checkbox)) {
-            val stroke = size.minDimension * .09f
-            drawRoundRect(colors.accent, topLeft = Offset(stroke, size.height * .18f),
-                size = Size(size.width - 2 * stroke, size.height * .75f), style = Stroke(stroke))
-            drawLine(colors.accent, Offset(stroke, size.height * .4f), Offset(size.width - stroke, size.height * .4f), stroke)
-            drawLine(colors.accent, Offset(size.width * .3f, 0f), Offset(size.width * .3f, size.height * .28f), stroke)
-            drawLine(colors.accent, Offset(size.width * .7f, 0f), Offset(size.width * .7f, size.height * .28f), stroke)
-        }
-    }
+        content = {
+            Text(
+                text = value.ifBlank { "ДД.ММ.ГГГГ" },
+                modifier = Modifier.weight(1f),
+                style = AssisterTheme.typography.body,
+                color = if (value.isBlank()) colors.textMuted else colors.textPrimary,
+            )
+            Canvas(Modifier.size(AssisterSizes.Android.checkbox)) {
+                val stroke = size.minDimension * .09f
+                drawRoundRect(
+                    color = colors.accent,
+                    topLeft = Offset(stroke, size.height * .18f),
+                    size = Size(size.width - 2 * stroke, size.height * .75f),
+                    style = Stroke(stroke),
+                )
+                drawLine(colors.accent, Offset(stroke, size.height * .4f), Offset(size.width - stroke, size.height * .4f), stroke)
+                drawLine(colors.accent, Offset(size.width * .3f, 0f), Offset(size.width * .3f, size.height * .28f), stroke)
+                drawLine(colors.accent, Offset(size.width * .7f, 0f), Offset(size.width * .7f, size.height * .28f), stroke)
+            }
+        },
+    )
     if (!open) return
     val initial = remember { parseCardDeadlineInput(value) }
     val dateState = rememberDatePickerState(initialSelectedDateMillis = initial?.date?.atStartOfDayIn(TimeZone.UTC)?.toEpochMilliseconds())
@@ -91,23 +100,28 @@ fun DeadlinePickerButton(value: String, onValueChange: (String) -> Unit, enabled
         DatePickerDialog(
             onDismissRequest = { open = false },
             confirmButton = {
-                TextButton(enabled = dateState.selectedDateMillis != null, onClick = {
-                    val millis = dateState.selectedDateMillis ?: return@TextButton
-                    val date = Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.UTC).date
-                    onValueChange(formatCardDeadlineInput(CardDeadlineInput(date, chosenTime)))
-                    open = false
-                }) { Text("Выбрать") }
+                TextButton(
+                    enabled = dateState.selectedDateMillis != null,
+                    onClick = {
+                        val millis = dateState.selectedDateMillis ?: return@TextButton
+                        val date = Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.UTC).date
+                        onValueChange(formatCardDeadlineInput(CardDeadlineInput(date, chosenTime)))
+                        open = false
+                    },
+                    content = { Text("Выбрать") },
+                )
             },
             dismissButton = { TextButton(onClick = { open = false }) { Text("Отмена") } },
-        ) {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Row {
-                    TextButton(onClick = { choosingTime = true }) { Text(chosenTime?.let { "Время: ${it.toString().take(5)}" } ?: "Добавить время") }
-                    if (chosenTime != null) TextButton(onClick = { chosenTime = null }) { Text("Без времени") }
+            content = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Row {
+                        TextButton(onClick = { choosingTime = true }) { Text(chosenTime?.let { "Время: ${it.toString().take(5)}" } ?: "Добавить время") }
+                        if (chosenTime != null) TextButton(onClick = { chosenTime = null }) { Text("Без времени") }
+                    }
+                    Text("Время указано в часовом поясе аккаунта", Modifier.padding(horizontal = AssisterSpacing.l), style = AssisterTheme.typography.caption)
+                    DatePicker(state = dateState, showModeToggle = false, title = { Text("Дата дедлайна", Modifier.padding(horizontal = AssisterSpacing.l, vertical = AssisterSpacing.s), style = AssisterTheme.typography.screenTitle) })
                 }
-                Text("Время указано в часовом поясе аккаунта", Modifier.padding(horizontal = AssisterSpacing.l), style = AssisterTheme.typography.caption)
-                DatePicker(state = dateState, showModeToggle = false, title = { Text("Дата дедлайна", Modifier.padding(horizontal = AssisterSpacing.l, vertical = AssisterSpacing.s), style = AssisterTheme.typography.screenTitle) })
-            }
-        }
+            },
+        )
     }
 }

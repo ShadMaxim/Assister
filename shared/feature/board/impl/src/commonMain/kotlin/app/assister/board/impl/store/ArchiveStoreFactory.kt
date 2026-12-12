@@ -35,8 +35,11 @@ class ArchiveStoreFactory(
 ) {
     fun create(): ArchiveStore = object : ArchiveStore,
         Store<ArchiveStore.Intent, ArchiveStore.State, Nothing> by storeFactory.create(
-            name = "ArchiveStore", initialState = ArchiveStore.State(),
-            bootstrapper = SimpleBootstrapper(Unit), executorFactory = ::Executor, reducer = ReducerImpl,
+            name = "ArchiveStore",
+            initialState = ArchiveStore.State(),
+            bootstrapper = SimpleBootstrapper(Unit),
+            executorFactory = ::Executor,
+            reducer = ReducerImpl,
         ) {}
 
     private sealed interface Message {

@@ -42,7 +42,7 @@ internal fun MyWeekCardRow(card: MyWeekCardItem, selected: Boolean, onIntent: (M
     val colors = AssisterTheme.colors
     val shape = AssisterTheme.shapes.card
     Row(
-        Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth()
             .background(if (selected) colors.surfaceSelected else colors.surfaceRaised, shape)
             .border(MyWeekCardRowDimens.hairlineStroke, if (selected) colors.accent else colors.borderDefault, shape)
             .semantics { this.selected = selected }
@@ -50,20 +50,44 @@ internal fun MyWeekCardRow(card: MyWeekCardItem, selected: Boolean, onIntent: (M
             .padding(MyWeekCardRowDimens.spacingS),
         horizontalArrangement = Arrangement.spacedBy(MyWeekCardRowDimens.spacingS),
         verticalAlignment = Alignment.Top,
-    ) {
-        AssisterCheckbox(card.isDone, { onIntent(MyWeekIntent.SetCardDone(card.id, it)) },
-            Modifier.padding(top = MyWeekCardRowDimens.progressStroke), enabled = !card.statusSaving)
-        Column(Modifier.weight(1f)) {
-            Text(card.title, style = AssisterTheme.typography.listTitle, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                color = if (card.isDone) colors.textDone else colors.textPrimary,
-                textDecoration = if (card.isDone) TextDecoration.LineThrough else TextDecoration.None)
-            AssisterCardMeta(cardMetaParts(card.deadline, card.isOverdue, card.isDone, card.checklistDone, card.checklistTotal,
-                card.commentCount, card.carryCount), card.isDone)
-            if (card.statusError) Text("Не удалось изменить статус. Попробуйте ещё раз.", style = AssisterTheme.typography.caption, color = colors.danger)
-        }
-        if (selected) Text("↵ открыть в проекте", Modifier.semantics { contentDescription = "Открыть в проекте" },
-            style = AssisterTheme.typography.meta, color = colors.textMuted)
-    }
+        content = {
+            AssisterCheckbox(
+                checked = card.isDone,
+                onCheckedChange = { onIntent(MyWeekIntent.SetCardDone(card.id, it)) },
+                modifier = Modifier.padding(top = MyWeekCardRowDimens.progressStroke),
+                enabled = !card.statusSaving,
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = card.title,
+                    style = AssisterTheme.typography.listTitle,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (card.isDone) colors.textDone else colors.textPrimary,
+                    textDecoration = if (card.isDone) TextDecoration.LineThrough else TextDecoration.None,
+                )
+                AssisterCardMeta(
+                    parts = cardMetaParts(
+                        deadline = card.deadline,
+                        isOverdue = card.isOverdue,
+                        isDone = card.isDone,
+                        checklistDone = card.checklistDone,
+                        checklistTotal = card.checklistTotal,
+                        commentCount = card.commentCount,
+                        carryCount = card.carryCount,
+                    ),
+                    isDone = card.isDone,
+                )
+                if (card.statusError) Text("Не удалось изменить статус. Попробуйте ещё раз.", style = AssisterTheme.typography.caption, color = colors.danger)
+            }
+            if (selected) Text(
+                text = "↵ открыть в проекте",
+                modifier = Modifier.semantics { contentDescription = "Открыть в проекте" },
+                style = AssisterTheme.typography.meta,
+                color = colors.textMuted,
+            )
+        },
+    )
 }
 
 @Composable

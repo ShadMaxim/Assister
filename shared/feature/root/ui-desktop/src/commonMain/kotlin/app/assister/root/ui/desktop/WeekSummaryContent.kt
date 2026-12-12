@@ -50,88 +50,92 @@ internal fun WeekSummaryContent(summary: WeekSummaryItem, onOpenArchive: (() -> 
     val typography = AssisterTheme.typography
     val shapes = AssisterTheme.shapes
     Column(
-        Modifier.width(WeekSummaryContentDimens.projectDialogWidth)
+        modifier = Modifier.width(WeekSummaryContentDimens.projectDialogWidth)
             .background(colors.surfaceRaised, shapes.dialog)
             .border(WeekSummaryContentDimens.hairlineStroke, colors.borderStrong, shapes.dialog)
             .heightIn(max = WeekSummaryContentDimens.toastMaxWidth)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = WeekSummaryContentDimens.spacingXxl, vertical = WeekSummaryContentDimens.spacingXl),
         verticalArrangement = Arrangement.spacedBy(WeekSummaryContentDimens.spacingL),
-    ) {
-        Text("Неделя ${summary.dates} закрыта", style = typography.screenTitle, color = colors.textPrimary)
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(WeekSummaryContentDimens.spacingS),
-        ) {
-            val stats = listOf(
-                Triple("Закрыто в архив", summary.archived, colors.accentText),
-                Triple("Перенесено", summary.carried, colors.warning),
-                Triple("Поднято из плана", summary.raised, colors.textPrimary),
-            )
-            for ((label, count, color) in stats) {
-                Column(
-                    Modifier.weight(1f).background(colors.bgBase, shapes.control)
-                        .border(WeekSummaryContentDimens.hairlineStroke, colors.borderDefault, shapes.control)
-                        .padding(WeekSummaryContentDimens.spacingM),
-                ) {
-                    Text(count.toString(), style = typography.screenTitle, color = color)
-                    Text(label, style = typography.caption, color = colors.textMuted)
-                }
-            }
-        }
-        if (summary.projects.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(WeekSummaryContentDimens.spacingS)) {
-                Row(Modifier.fillMaxWidth()) {
-                    Text("ПРОЕКТ", Modifier.weight(1f), style = typography.label, color = colors.textMuted)
-                    Text("АРХИВ · ПЕРЕНОС · ИЗ ПЛАНА", style = typography.label, color = colors.textMuted)
-                }
-                summary.projects.forEach { project ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WeekSummaryContentDimens.spacingS)) {
-                        Box(Modifier.size(WeekSummaryContentDimens.projectDot)
-                            .background(colors.projects.all[project.color.ordinal], shapes.tag))
-                        Text(project.name, Modifier.weight(1f), style = typography.body, color = colors.textPrimary, maxLines = 1)
-                        Text("${project.archived} · ${project.carried} · ${project.raised}", style = typography.meta, color = colors.textSecondary)
+        content = {
+            Text("Неделя ${summary.dates} закрыта", style = typography.screenTitle, color = colors.textPrimary)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(WeekSummaryContentDimens.spacingS),
+                content = {
+                    val stats = listOf(
+                        Triple("Закрыто в архив", summary.archived, colors.accentText),
+                        Triple("Перенесено", summary.carried, colors.warning),
+                        Triple("Поднято из плана", summary.raised, colors.textPrimary),
+                    )
+                    for ((label, count, color) in stats) {
+                        Column(
+                            modifier = Modifier.weight(1f).background(colors.bgBase, shapes.control)
+                                .border(WeekSummaryContentDimens.hairlineStroke, colors.borderDefault, shapes.control)
+                                .padding(WeekSummaryContentDimens.spacingM),
+                            content = {
+                                Text(count.toString(), style = typography.screenTitle, color = color)
+                                Text(label, style = typography.caption, color = colors.textMuted)
+                            },
+                        )
                     }
-                }
-            }
-        }
-        if (summary.mostCarried.isNotEmpty()) {
-            Column(
-                Modifier.fillMaxWidth().border(WeekSummaryContentDimens.hairlineStroke, colors.borderDefault, shapes.control)
-                    .padding(WeekSummaryContentDimens.spacingToast),
-                verticalArrangement = Arrangement.spacedBy(WeekSummaryContentDimens.spacingXs),
-            ) {
-                Text("ДОЛЬШЕ ВСЕГО ТЯНУТСЯ", style = typography.label, color = colors.textMuted)
-                summary.mostCarried.forEach { card ->
+                },
+            )
+            if (summary.projects.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(WeekSummaryContentDimens.spacingS)) {
                     Row(Modifier.fillMaxWidth()) {
-                        Text(card.title, Modifier.weight(1f), style = typography.body, color = colors.textPrimary, maxLines = 1)
-                        Text("↻${card.carryCount} · ${card.projectName}", style = typography.meta, color = colors.warning)
+                        Text("ПРОЕКТ", Modifier.weight(1f), style = typography.label, color = colors.textMuted)
+                        Text("АРХИВ · ПЕРЕНОС · ИЗ ПЛАНА", style = typography.label, color = colors.textMuted)
+                    }
+                    summary.projects.forEach { project ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WeekSummaryContentDimens.spacingS)) {
+                            Box(Modifier.size(WeekSummaryContentDimens.projectDot)
+                                .background(colors.projects.all[project.color.ordinal], shapes.tag))
+                            Text(project.name, Modifier.weight(1f), style = typography.body, color = colors.textPrimary, maxLines = 1)
+                            Text("${project.archived} · ${project.carried} · ${project.raised}", style = typography.meta, color = colors.textSecondary)
+                        }
                     }
                 }
             }
-        }
-        if (summary.dismissFailed) {
-            Text("Не удалось закрыть сводку. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
-        }
-        if (onOpenArchive != null) {
+            if (summary.mostCarried.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().border(WeekSummaryContentDimens.hairlineStroke, colors.borderDefault, shapes.control)
+                        .padding(WeekSummaryContentDimens.spacingToast),
+                    verticalArrangement = Arrangement.spacedBy(WeekSummaryContentDimens.spacingXs),
+                    content = {
+                        Text("ДОЛЬШЕ ВСЕГО ТЯНУТСЯ", style = typography.label, color = colors.textMuted)
+                        summary.mostCarried.forEach { card ->
+                            Row(Modifier.fillMaxWidth()) {
+                                Text(card.title, Modifier.weight(1f), style = typography.body, color = colors.textPrimary, maxLines = 1)
+                                Text("↻${card.carryCount} · ${card.projectName}", style = typography.meta, color = colors.warning)
+                            }
+                        }
+                    },
+                )
+            }
+            if (summary.dismissFailed) {
+                Text("Не удалось закрыть сводку. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
+            }
+            if (onOpenArchive != null) {
+                Text(
+                    text = "Открыть архив",
+                    modifier = Modifier.clickable(enabled = !summary.dismissing, role = Role.Button, onClick = onOpenArchive)
+                        .padding(WeekSummaryContentDimens.spacingS),
+                    style = typography.bodyStrong,
+                    color = colors.textPrimary,
+                )
+            }
             Text(
-                "Открыть архив",
-                modifier = Modifier.clickable(enabled = !summary.dismissing, role = Role.Button, onClick = onOpenArchive)
-                    .padding(WeekSummaryContentDimens.spacingS),
+                text = "К неделе",
+                modifier = Modifier.align(Alignment.End)
+                    .background(if (summary.dismissing) colors.controlOff else colors.accent, shapes.control)
+                    .clickable(enabled = !summary.dismissing, role = Role.Button, onClick = onDismiss)
+                    .padding(horizontal = WeekSummaryContentDimens.spacingL, vertical = WeekSummaryContentDimens.spacingS),
                 style = typography.bodyStrong,
-                color = colors.textPrimary,
+                color = if (summary.dismissing) colors.textMuted else colors.onAccent,
             )
-        }
-        Text(
-            "К неделе",
-            modifier = Modifier.align(Alignment.End)
-                .background(if (summary.dismissing) colors.controlOff else colors.accent, shapes.control)
-                .clickable(enabled = !summary.dismissing, role = Role.Button, onClick = onDismiss)
-                .padding(horizontal = WeekSummaryContentDimens.spacingL, vertical = WeekSummaryContentDimens.spacingS),
-            style = typography.bodyStrong,
-            color = if (summary.dismissing) colors.textMuted else colors.onAccent,
-        )
-    }
+        },
+    )
 }
 
 @Composable

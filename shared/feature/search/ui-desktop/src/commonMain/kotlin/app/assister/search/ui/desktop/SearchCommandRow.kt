@@ -50,25 +50,31 @@ internal fun SearchCommandRow(
         SearchCommand.Open -> "↵"
     }
     Row(
-        modifier.fillMaxWidth().height(SearchCommandRowDimens.searchFooter)
+        modifier = modifier.fillMaxWidth().height(SearchCommandRowDimens.searchFooter)
             .clip(AssisterTheme.shapes.control)
             .background(if (focused) colors.surfaceSelected else colors.surfaceRaised)
             .semantics { if (saving) disabled() }
             .clickable(role = Role.Button) { if (!saving) onClick() }
             .padding(horizontal = SearchCommandRowDimens.spacingM),
         verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            item.label, Modifier.weight(1f), style = typography.body, color = if (saving) colors.textMuted else colors.textPrimary,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            shortcut,
-            Modifier.border(SearchCommandRowDimens.hairlineStroke, colors.borderDefault, AssisterTheme.shapes.tag)
-                .padding(horizontal = SearchCommandRowDimens.spacingColumnInset),
-            style = typography.meta, color = colors.textMuted,
-        )
-    }
+        content = {
+            Text(
+                text = item.label,
+                modifier = Modifier.weight(1f),
+                style = typography.body,
+                color = if (saving) colors.textMuted else colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = shortcut,
+                modifier = Modifier.border(SearchCommandRowDimens.hairlineStroke, colors.borderDefault, AssisterTheme.shapes.tag)
+                    .padding(horizontal = SearchCommandRowDimens.spacingColumnInset),
+                style = typography.meta,
+                color = colors.textMuted,
+            )
+        },
+    )
 }
 
 @Composable

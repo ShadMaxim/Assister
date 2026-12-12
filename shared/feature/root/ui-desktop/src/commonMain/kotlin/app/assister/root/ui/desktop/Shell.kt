@@ -67,49 +67,62 @@ internal fun Shell(
     val colors = AssisterTheme.colors
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    Column(modifier.background(colors.bgBase).onPreviewKeyEvent { event ->
-        val contentState = state as? BoardUiState.Content
-        if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && event.isMetaPressed && event.key == androidx.compose.ui.input.key.Key.Comma && !event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed) { onShowSettings(); true }
-        else if (contentState?.projectDialogOpen == true) false
-        else myWeekShortcut(event, onMyWeekIntent) || weekArchiveShortcut(event, onMoveWeek, onMoveArchiveCard, onReturnArchiveCard) || commandShortcut(event, onSearch, onVoice, onQuickAdd) || (contentState != null && projectShortcut(event, contentState, onIntent))
-    }.focusRequester(focusRequester).focusable()) {
-        Row(Modifier.weight(1f).fillMaxWidth()) {
-            Sidebar(
-                state, onIntent, archiveSelected, onShowArchive, myWeekSelected, onShowMyWeek,
-                inboxSelected, inboxOpenCount, onShowInbox, settingsSelected, onShowSettings,
-            )
-            Column(Modifier.weight(1f).fillMaxHeight()) {
-                if (!inboxSelected && !settingsSelected) {
-                    val projectName = (state as? BoardUiState.Content)?.projects?.firstOrNull { it.isSelected }?.name
-                    val hint = if (projectName != null && !archiveSelected) {
-                        "Найти или скомандовать: «добавь … в проект $projectName на следующую неделю»"
-                    } else "Найти или скомандовать…"
-                    CommandBar(hint, onSearch, onVoice, Modifier.fillMaxWidth().padding(start = ShellDimens.spacingXl, end = ShellDimens.spacingXl, top = ShellDimens.spacingL))
+    Column(
+        modifier = modifier.background(colors.bgBase).onPreviewKeyEvent { event ->
+            val contentState = state as? BoardUiState.Content
+            if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && event.isMetaPressed && event.key == androidx.compose.ui.input.key.Key.Comma && !event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed) { onShowSettings(); true }
+            else if (contentState?.projectDialogOpen == true) false
+            else myWeekShortcut(event, onMyWeekIntent) || weekArchiveShortcut(event, onMoveWeek, onMoveArchiveCard, onReturnArchiveCard) || commandShortcut(event, onSearch, onVoice, onQuickAdd) || (contentState != null && projectShortcut(event, contentState, onIntent))
+        }.focusRequester(focusRequester).focusable(),
+        content = {
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                Sidebar(
+                    state = state,
+                    onIntent = onIntent,
+                    archiveSelected = archiveSelected,
+                    onShowArchive = onShowArchive,
+                    myWeekSelected = myWeekSelected,
+                    onShowMyWeek = onShowMyWeek,
+                    inboxSelected = inboxSelected,
+                    inboxOpenCount = inboxOpenCount,
+                    onShowInbox = onShowInbox,
+                    settingsSelected = settingsSelected,
+                    onShowSettings = onShowSettings,
+                )
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    if (!inboxSelected && !settingsSelected) {
+                        val projectName = (state as? BoardUiState.Content)?.projects?.firstOrNull { it.isSelected }?.name
+                        val hint = if (projectName != null && !archiveSelected) {
+                            "Найти или скомандовать: «добавь … в проект $projectName на следующую неделю»"
+                        } else "Найти или скомандовать…"
+                        CommandBar(hint, onSearch, onVoice, Modifier.fillMaxWidth().padding(start = ShellDimens.spacingXl, end = ShellDimens.spacingXl, top = ShellDimens.spacingL))
+                    }
+                    Box(Modifier.weight(1f).fillMaxWidth()) { content() }
                 }
-                Box(Modifier.weight(1f).fillMaxWidth()) { content() }
             }
-        }
-        val hints = when {
-            inboxSelected -> "↓ — к списку · J/K — выбрать · M — разобрать · X — выполнить"
-            myWeekSelected -> "↑↓ — выбрать · ↵ — открыть в проекте"
-            else -> statusHints(state, archiveSelected)
-        }
-        Status(hints, Modifier.fillMaxWidth())
-    }
+            val hints = when {
+                inboxSelected -> "↓ — к списку · J/K — выбрать · M — разобрать · X — выполнить"
+                myWeekSelected -> "↑↓ — выбрать · ↵ — открыть в проекте"
+                else -> statusHints(state, archiveSelected)
+            }
+            Status(hints, Modifier.fillMaxWidth())
+        },
+    )
     if (state is BoardUiState.Content && state.projectDialogOpen) {
         NewProjectDialog(state, onIntent)
     } else if (state is BoardUiState.Content) {
         state.weekSummary?.let { summary ->
             WeekSummaryDialog(
-                summary,
+                summary = summary,
                 onOpenArchive = onShowWeekArchive?.let { open -> {
                     onIntent(BoardIntent.DismissWeekSummary(summary.weekStart))
                     open(summary.weekStart)
                 } },
-            ) {
-                onIntent(BoardIntent.DismissWeekSummary(summary.weekStart))
-                onShowBoard()
-            }
+                onDismiss = {
+                    onIntent(BoardIntent.DismissWeekSummary(summary.weekStart))
+                    onShowBoard()
+                },
+            )
         }
     }
 }

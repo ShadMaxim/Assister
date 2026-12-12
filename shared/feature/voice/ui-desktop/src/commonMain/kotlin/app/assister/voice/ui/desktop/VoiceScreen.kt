@@ -57,7 +57,7 @@ internal fun VoiceScreen(state: VoiceUiState, onIntent: (VoiceIntent) -> Unit) {
         if (state.stage == VoiceStage.Editing) inputFocus.requestFocus() else rootFocus.requestFocus()
     }
     Column(
-        Modifier.width(AssisterSizes.Desktop.voiceWidth).height(AssisterSizes.Desktop.voiceHeight)
+        modifier = Modifier.width(AssisterSizes.Desktop.voiceWidth).height(AssisterSizes.Desktop.voiceHeight)
             .clip(shape).background(colors.surfaceRaised).border(AssisterSizes.Stroke.hairline, colors.borderStrong, shape)
             .semantics { paneTitle = "Голосовая команда" }.focusRequester(rootFocus).focusable()
             .onPreviewKeyEvent { event ->
@@ -82,104 +82,109 @@ internal fun VoiceScreen(state: VoiceUiState, onIntent: (VoiceIntent) -> Unit) {
                     else -> false
                 }
             },
-    ) {
-        Row(Modifier.fillMaxWidth().height(AssisterSizes.Desktop.searchHeader).padding(horizontal = AssisterSpacing.xl), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.toast)) {
-            if (state.stage == VoiceStage.Listening) VoiceMicrophone()
-            Text(state.title, Modifier.weight(1f), style = AssisterTheme.typography.screenTitle, color = colors.textPrimary)
-            if (state.detail.isNotBlank() && state.stage == VoiceStage.Listening) Text(state.detail, style = AssisterTheme.typography.meta, color = colors.textMuted)
-        }
-        HorizontalDivider(thickness = AssisterSizes.Stroke.hairline, color = colors.borderStrong)
-        Column(Modifier.weight(1f).fillMaxWidth().padding(AssisterSpacing.xl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.m)) {
-            if (state.stage == VoiceStage.Listening) VoiceWave()
-            if (state.stage in listOf(VoiceStage.Listening, VoiceStage.Finishing, VoiceStage.Editing, VoiceStage.Candidates, VoiceStage.Submitting, VoiceStage.Result)) {
-                val project = SpanStyle(color = colors.accentText, background = colors.accentSoft)
-                val date = SpanStyle(color = colors.warning, background = colors.warningSoft)
-                val transformation = VisualTransformation { value ->
-                    val text = buildAnnotatedString {
-                        append(value.text)
-                        state.tokens.forEach { token -> if (token.start >= 0 && token.end <= value.length && token.start < token.end) addStyle(if (token.kind == VoiceTokenKind.Project) project else date, token.start, token.end) }
-                    }
-                    TransformedText(text, OffsetMapping.Identity)
-                }
-                BasicTextField(
-                    value = state.text,
-                    onValueChange = { onIntent(VoiceIntent.EditText(it)) },
-                    readOnly = state.stage != VoiceStage.Editing,
-                    modifier = Modifier.fillMaxWidth()
-                        .focusRequester(inputFocus)
-                        .semantics { contentDescription = "Текст голосовой команды" },
-                    textStyle = AssisterTheme.typography.searchInput.copy(color = colors.textPrimary),
-                    cursorBrush = SolidColor(colors.accent),
-                    visualTransformation = transformation,
-                    decorationBox = { field ->
-                        Box {
-                            if (state.text.isEmpty()) Text(
-                                "Скажите команду…",
-                                color = colors.textMuted,
-                                style = AssisterTheme.typography.searchInput
-                            );
-                            field()
+        content = {
+            Row(Modifier.fillMaxWidth().height(AssisterSizes.Desktop.searchHeader).padding(horizontal = AssisterSpacing.xl), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.toast)) {
+                if (state.stage == VoiceStage.Listening) VoiceMicrophone()
+                Text(state.title, Modifier.weight(1f), style = AssisterTheme.typography.screenTitle, color = colors.textPrimary)
+                if (state.detail.isNotBlank() && state.stage == VoiceStage.Listening) Text(state.detail, style = AssisterTheme.typography.meta, color = colors.textMuted)
+            }
+            HorizontalDivider(thickness = AssisterSizes.Stroke.hairline, color = colors.borderStrong)
+            Column(Modifier.weight(1f).fillMaxWidth().padding(AssisterSpacing.xl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.m)) {
+                if (state.stage == VoiceStage.Listening) VoiceWave()
+                if (state.stage in listOf(VoiceStage.Listening, VoiceStage.Finishing, VoiceStage.Editing, VoiceStage.Candidates, VoiceStage.Submitting, VoiceStage.Result)) {
+                    val project = SpanStyle(color = colors.accentText, background = colors.accentSoft)
+                    val date = SpanStyle(color = colors.warning, background = colors.warningSoft)
+                    val transformation = VisualTransformation { value ->
+                        val text = buildAnnotatedString {
+                            append(value.text)
+                            state.tokens.forEach { token -> if (token.start >= 0 && token.end <= value.length && token.start < token.end) addStyle(if (token.kind == VoiceTokenKind.Project) project else date, token.start, token.end) }
                         }
-                    },
-                )
-            }
-            if (state.batchRows.isNotEmpty() && state.stage == VoiceStage.Editing) {
-                Column(
-                    Modifier.fillMaxWidth().clip(AssisterTheme.shapes.tag).background(colors.bgBase)
-                        .border(AssisterSizes.Stroke.hairline, colors.borderDefault, AssisterTheme.shapes.tag)
-                        .padding(AssisterSpacing.toast),
-                    verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s),
-                ) {
-                    Text("Проверьте задачи (${state.batchRows.count { it.selected }} из ${state.batchRows.size})", style = AssisterTheme.typography.label, color = colors.textMuted)
-                    state.batchRows.forEach { row ->
-                        VoiceBatchRowEditor(row, onIntent, colors)
+                        TransformedText(text, OffsetMapping.Identity)
+                    }
+                    BasicTextField(
+                        value = state.text,
+                        onValueChange = { onIntent(VoiceIntent.EditText(it)) },
+                        readOnly = state.stage != VoiceStage.Editing,
+                        modifier = Modifier.fillMaxWidth()
+                            .focusRequester(inputFocus)
+                            .semantics { contentDescription = "Текст голосовой команды" },
+                        textStyle = AssisterTheme.typography.searchInput.copy(color = colors.textPrimary),
+                        cursorBrush = SolidColor(colors.accent),
+                        visualTransformation = transformation,
+                        decorationBox = { field ->
+                            Box {
+                                if (state.text.isEmpty()) Text(
+                                    text = "Скажите команду…",
+                                    color = colors.textMuted,
+                                    style = AssisterTheme.typography.searchInput,
+                                );
+                                field()
+                            }
+                        },
+                    )
+                }
+                if (state.batchRows.isNotEmpty() && state.stage == VoiceStage.Editing) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().clip(AssisterTheme.shapes.tag).background(colors.bgBase)
+                            .border(AssisterSizes.Stroke.hairline, colors.borderDefault, AssisterTheme.shapes.tag)
+                            .padding(AssisterSpacing.toast),
+                        verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s),
+                        content = {
+                            Text("Проверьте задачи (${state.batchRows.count { it.selected }} из ${state.batchRows.size})", style = AssisterTheme.typography.label, color = colors.textMuted)
+                            state.batchRows.forEach { row ->
+                                VoiceBatchRowEditor(row, onIntent, colors)
+                            }
+                        },
+                    )
+                }
+                if (state.fields.isNotEmpty() && state.batchRows.isEmpty() && state.stage != VoiceStage.Candidates && state.stage != VoiceStage.Result) {
+                    Column(Modifier.fillMaxWidth().clip(AssisterTheme.shapes.tag).background(colors.bgBase).border(AssisterSizes.Stroke.hairline, colors.borderDefault, AssisterTheme.shapes.tag).padding(AssisterSpacing.toast), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) {
+                        state.fields.forEach { field -> Row(Modifier.fillMaxWidth()) {
+                            Text(field.label, Modifier.width(AssisterSizes.Desktop.inboxRow + AssisterSizes.Desktop.searchHeader), style = AssisterTheme.typography.label, color = colors.textMuted)
+                            Text(field.value, Modifier.weight(1f), style = AssisterTheme.typography.body, color = colors.textPrimary, maxLines = 1)
+                        } }
                     }
                 }
+                if (state.stage == VoiceStage.Candidates) state.candidates.forEach { candidate ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth().clip(AssisterTheme.shapes.card).background(if (state.selectedCandidateId == candidate.id) colors.surfaceSelected else colors.surfaceRaised)
+                            .selectable(state.selectedCandidateId == candidate.id, role = Role.RadioButton) { onIntent(VoiceIntent.SelectCandidate(candidate.id)) }.padding(AssisterSpacing.s),
+                        content = {
+                        Text(candidate.title, style = AssisterTheme.typography.bodyStrong, color = colors.textPrimary)
+                        Text(candidate.place, style = AssisterTheme.typography.caption, color = colors.textSecondary)
+                    },
+                    )
+                }
+                if (state.detail.isNotBlank() && state.stage != VoiceStage.Listening) Text(state.detail, style = AssisterTheme.typography.caption, color = colors.textSecondary)
             }
-            if (state.fields.isNotEmpty() && state.batchRows.isEmpty() && state.stage != VoiceStage.Candidates && state.stage != VoiceStage.Result) {
-                Column(Modifier.fillMaxWidth().clip(AssisterTheme.shapes.tag).background(colors.bgBase).border(AssisterSizes.Stroke.hairline, colors.borderDefault, AssisterTheme.shapes.tag).padding(AssisterSpacing.toast), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) {
-                    state.fields.forEach { field -> Row(Modifier.fillMaxWidth()) {
-                        Text(field.label, Modifier.width(AssisterSizes.Desktop.inboxRow + AssisterSizes.Desktop.searchHeader), style = AssisterTheme.typography.label, color = colors.textMuted)
-                        Text(field.value, Modifier.weight(1f), style = AssisterTheme.typography.body, color = colors.textPrimary, maxLines = 1)
-                    } }
+            HorizontalDivider(thickness = AssisterSizes.Stroke.hairline, color = colors.borderStrong)
+            Row(Modifier.fillMaxWidth().height(AssisterSizes.Desktop.quickAddFooter).padding(horizontal = AssisterSpacing.xl), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.m)) {
+                if (state.stage == VoiceStage.Listening) {
+                    val adding = state.fields.any { it.label == "действие" && it.value == "Добавить карточку" }
+                    Text(if (adding) "Добавится после паузы · ⌘Z — отменить" else "Пауза завершит запись", style = AssisterTheme.typography.caption, color = colors.textMuted)
+                }
+                when (state.stage) {
+                    VoiceStage.Ready, VoiceStage.Unavailable -> VoiceButton("Ввести текстом", false) { onIntent(VoiceIntent.TextInput) }
+                    VoiceStage.Editing -> VoiceButton("Быстрый ввод", false) { onIntent(VoiceIntent.TextInput) }
+                    VoiceStage.Result -> if (state.canUndo) VoiceButton("Отменить ⌘Z", false) { onIntent(VoiceIntent.Undo) }
+                    else -> Unit
+                }
+                Spacer(Modifier.weight(1f))
+                if (interactive && state.stage != VoiceStage.Result) VoiceButton("Отмена", false) { onIntent(VoiceIntent.Dismiss) }
+                when (state.stage) {
+                    VoiceStage.Ready -> VoiceButton("Начать", true) { onIntent(VoiceIntent.Begin) }
+                    VoiceStage.Listening, VoiceStage.Finishing, VoiceStage.Candidates -> VoiceButton("Изменить ⇥", false) { onIntent(VoiceIntent.Edit) }
+                    VoiceStage.Result -> VoiceButton("Готово", true) { onIntent(VoiceIntent.Dismiss) }
+                    else -> Unit
+                }
+                when (state.stage) {
+                    VoiceStage.Listening, VoiceStage.Editing -> VoiceButton("Выполнить ↵", true) { onIntent(VoiceIntent.Submit) }
+                    VoiceStage.Candidates -> if (state.selectedCandidateId != null) VoiceButton("Подтвердить ↵", true) { onIntent(VoiceIntent.Confirm) }
+                    else -> Unit
                 }
             }
-            if (state.stage == VoiceStage.Candidates) state.candidates.forEach { candidate ->
-                Column(Modifier.fillMaxWidth().clip(AssisterTheme.shapes.card).background(if (state.selectedCandidateId == candidate.id) colors.surfaceSelected else colors.surfaceRaised)
-                    .selectable(state.selectedCandidateId == candidate.id, role = Role.RadioButton) { onIntent(VoiceIntent.SelectCandidate(candidate.id)) }.padding(AssisterSpacing.s)) {
-                    Text(candidate.title, style = AssisterTheme.typography.bodyStrong, color = colors.textPrimary)
-                    Text(candidate.place, style = AssisterTheme.typography.caption, color = colors.textSecondary)
-                }
-            }
-            if (state.detail.isNotBlank() && state.stage != VoiceStage.Listening) Text(state.detail, style = AssisterTheme.typography.caption, color = colors.textSecondary)
-        }
-        HorizontalDivider(thickness = AssisterSizes.Stroke.hairline, color = colors.borderStrong)
-        Row(Modifier.fillMaxWidth().height(AssisterSizes.Desktop.quickAddFooter).padding(horizontal = AssisterSpacing.xl), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.m)) {
-            if (state.stage == VoiceStage.Listening) {
-                val adding = state.fields.any { it.label == "действие" && it.value == "Добавить карточку" }
-                Text(if (adding) "Добавится после паузы · ⌘Z — отменить" else "Пауза завершит запись", style = AssisterTheme.typography.caption, color = colors.textMuted)
-            }
-            when (state.stage) {
-                VoiceStage.Ready, VoiceStage.Unavailable -> VoiceButton("Ввести текстом", false) { onIntent(VoiceIntent.TextInput) }
-                VoiceStage.Editing -> VoiceButton("Быстрый ввод", false) { onIntent(VoiceIntent.TextInput) }
-                VoiceStage.Result -> if (state.canUndo) VoiceButton("Отменить ⌘Z", false) { onIntent(VoiceIntent.Undo) }
-                else -> Unit
-            }
-            Spacer(Modifier.weight(1f))
-            if (interactive && state.stage != VoiceStage.Result) VoiceButton("Отмена", false) { onIntent(VoiceIntent.Dismiss) }
-            when (state.stage) {
-                VoiceStage.Ready -> VoiceButton("Начать", true) { onIntent(VoiceIntent.Begin) }
-                VoiceStage.Listening, VoiceStage.Finishing, VoiceStage.Candidates -> VoiceButton("Изменить ⇥", false) { onIntent(VoiceIntent.Edit) }
-                VoiceStage.Result -> VoiceButton("Готово", true) { onIntent(VoiceIntent.Dismiss) }
-                else -> Unit
-            }
-            when (state.stage) {
-                VoiceStage.Listening, VoiceStage.Editing -> VoiceButton("Выполнить ↵", true) { onIntent(VoiceIntent.Submit) }
-                VoiceStage.Candidates -> if (state.selectedCandidateId != null) VoiceButton("Подтвердить ↵", true) { onIntent(VoiceIntent.Confirm) }
-                else -> Unit
-            }
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -190,43 +195,44 @@ private fun VoiceBatchRowEditor(
 ) {
     val error = row.error
     Column(
-        Modifier.fillMaxWidth().clip(AssisterTheme.shapes.card)
+        modifier = Modifier.fillMaxWidth().clip(AssisterTheme.shapes.card)
             .background(if (row.selected) colors.surfaceRaised else colors.surfaceSelected)
             .clickable { onIntent(VoiceIntent.ToggleBatchRow(row.id)) }
             .padding(AssisterSpacing.s),
         verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (row.selected) "☑" else "☐", color = colors.accentText)
-            Spacer(Modifier.width(AssisterSpacing.s))
-            BasicTextField(
-                value = row.title,
-                onValueChange = { onIntent(VoiceIntent.EditBatchRow(row.id, it, row.project, row.column)) },
-                modifier = Modifier.weight(1f),
-                textStyle = AssisterTheme.typography.body.copy(color = colors.textPrimary),
-                singleLine = true,
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
-            BasicTextField(
-                value = row.project,
-                onValueChange = { onIntent(VoiceIntent.EditBatchRow(row.id, row.title, it, row.column)) },
-                modifier = Modifier.weight(1f),
-                textStyle = AssisterTheme.typography.caption.copy(color = colors.textSecondary),
-                singleLine = true,
-                decorationBox = { field -> if (row.project.isEmpty()) Text("Проект", style = AssisterTheme.typography.caption, color = colors.textMuted); field() },
-            )
-            BasicTextField(
-                value = row.column,
-                onValueChange = { onIntent(VoiceIntent.EditBatchRow(row.id, row.title, row.project, it)) },
-                modifier = Modifier.weight(1f),
-                textStyle = AssisterTheme.typography.caption.copy(color = colors.textSecondary),
-                singleLine = true,
-                decorationBox = { field -> if (row.column.isEmpty()) Text("Колонка", style = AssisterTheme.typography.caption, color = colors.textMuted); field() },
-            )
-        }
-        error?.let { Text(it, style = AssisterTheme.typography.caption, color = colors.warning) }
-    }
+        content = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (row.selected) "☑" else "☐", color = colors.accentText)
+                Spacer(Modifier.width(AssisterSpacing.s))
+                BasicTextField(
+                    value = row.title,
+                    onValueChange = { onIntent(VoiceIntent.EditBatchRow(row.id, it, row.project, row.column)) },
+                    modifier = Modifier.weight(1f),
+                    textStyle = AssisterTheme.typography.body.copy(color = colors.textPrimary),
+                    singleLine = true,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
+                BasicTextField(
+                    value = row.project,
+                    onValueChange = { onIntent(VoiceIntent.EditBatchRow(row.id, row.title, it, row.column)) },
+                    modifier = Modifier.weight(1f),
+                    textStyle = AssisterTheme.typography.caption.copy(color = colors.textSecondary),
+                    singleLine = true,
+                    decorationBox = { field -> if (row.project.isEmpty()) Text("Проект", style = AssisterTheme.typography.caption, color = colors.textMuted); field() },
+                )
+                BasicTextField(
+                    value = row.column,
+                    onValueChange = { onIntent(VoiceIntent.EditBatchRow(row.id, row.title, row.project, it)) },
+                    modifier = Modifier.weight(1f),
+                    textStyle = AssisterTheme.typography.caption.copy(color = colors.textSecondary),
+                    singleLine = true,
+                    decorationBox = { field -> if (row.column.isEmpty()) Text("Колонка", style = AssisterTheme.typography.caption, color = colors.textMuted); field() },
+                )
+            }
+            error?.let { Text(it, style = AssisterTheme.typography.caption, color = colors.warning) }
+        },
+    )
 }
 
 @Composable

@@ -22,7 +22,13 @@ fun ArchiveContent(
 ) {
     val state by component.uiState.collectAsState()
     ArchiveScreen(
-        state, component::restore, component::close, modifier, component::requestDelete, component::cancelDelete, component::confirmDelete,
+        state = state,
+        onRestore = component::restore,
+        onBack = component::close,
+        modifier = modifier,
+        onRequestDelete = component::requestDelete,
+        onCancelDelete = component::cancelDelete,
+        onConfirmDelete = component::confirmDelete,
         selectedProjectId = selectedProjectId,
     )
 }

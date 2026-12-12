@@ -43,20 +43,27 @@ private object MyWeekGroupDimens {
 internal fun MyWeekGroup(group: MyWeekGroupItem, selectedCardId: String?, onIntent: (MyWeekIntent) -> Unit, showReview: Boolean = false) {
     val colors = AssisterTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(MyWeekGroupDimens.spacingXs)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MyWeekGroupDimens.spacingS),
-            modifier = Modifier.fillMaxWidth().semantics { stateDescription = if (group.projectExpanded) "Развернут" else "Свернут" }.clickable(role = Role.Button) { onIntent(MyWeekIntent.ToggleProject(group.projectId)) }.padding(bottom = MyWeekGroupDimens.spacingXs)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MyWeekGroupDimens.spacingS),
+            modifier = Modifier.fillMaxWidth().semantics { stateDescription = if (group.projectExpanded) "Развернут" else "Свернут" }.clickable(role = Role.Button) { onIntent(MyWeekIntent.ToggleProject(group.projectId)) }.padding(bottom = MyWeekGroupDimens.spacingXs),
+            content = {
             Box(Modifier.size(MyWeekGroupDimens.projectDot).background(projectColor(group.color), CircleShape))
             Text(group.name, Modifier.weight(1f), style = AssisterTheme.typography.columnTitle, color = colors.textPrimary)
             Text(group.progress, style = AssisterTheme.typography.meta, color = colors.textMuted)
             Text(if (group.projectExpanded) "⌃" else "⌄", style = AssisterTheme.typography.body, color = colors.textSecondary)
-        }
+        },
+        )
         AnimatedVisibility(visible = group.projectExpanded, enter = expandVertically(), exit = shrinkVertically()) {
         Column(verticalArrangement = Arrangement.spacedBy(MyWeekGroupDimens.spacingXs)) {
         group.cards.forEach { card -> androidx.compose.runtime.key(card.id) { Column { MyWeekCardRow(card, card.id == selectedCardId, onIntent); if (showReview) FridayReviewActions(card, onIntent) } } }
         if (group.hiddenDone > 0) {
-            Text(if (group.expanded) "Свернуть выполненные" else "+ ${group.hiddenDone} выполнено",
-                Modifier.clickable(role = Role.Button) { onIntent(MyWeekIntent.ToggleDone(group.projectId)) }.padding(MyWeekGroupDimens.spacingS),
-                style = AssisterTheme.typography.caption, color = colors.textMuted)
+            Text(
+                text = if (group.expanded) "Свернуть выполненные" else "+ ${group.hiddenDone} выполнено",
+                modifier = Modifier.clickable(role = Role.Button) { onIntent(MyWeekIntent.ToggleDone(group.projectId)) }.padding(MyWeekGroupDimens.spacingS),
+                style = AssisterTheme.typography.caption,
+                color = colors.textMuted,
+            )
         }
         }
         }
@@ -76,10 +83,11 @@ private fun MyWeekGroup_CollapsedPreview() {
 private fun MyWeekGroup_ExpandedPreview() {
     AssisterPreview {
         MyWeekGroup(
-            previewWeekGroup.copy(expanded = true, cards = persistentListOf(previewWeekCard, previewWeekCard.copy(
+            group = previewWeekGroup.copy(expanded = true, cards = persistentListOf(previewWeekCard, previewWeekCard.copy(
                 id = "test", title = "Прогнать тесты", isDone = true,
             ))),
-            selectedCardId = null, onIntent = {},
+            selectedCardId = null,
+            onIntent = {},
         )
     }
 }

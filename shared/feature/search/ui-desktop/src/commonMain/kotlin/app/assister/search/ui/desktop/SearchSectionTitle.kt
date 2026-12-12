@@ -18,8 +18,10 @@ private object SearchSectionTitleDimens {
 @Composable
 internal fun SearchSectionTitle(text: String) {
     Text(
-        text, Modifier.padding(horizontal = SearchSectionTitleDimens.spacingS, vertical = SearchSectionTitleDimens.spacingXs),
-        style = AssisterTheme.typography.label, color = AssisterTheme.colors.textMuted,
+        text = text,
+        modifier = Modifier.padding(horizontal = SearchSectionTitleDimens.spacingS, vertical = SearchSectionTitleDimens.spacingXs),
+        style = AssisterTheme.typography.label,
+        color = AssisterTheme.colors.textMuted,
     )
 }
 

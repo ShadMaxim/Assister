@@ -25,12 +25,13 @@ private object UnavailableNavigationItemDimens {
 @Composable
 internal fun UnavailableNavigationItem(title: String) {
     Box(
-        Modifier.fillMaxWidth().height(UnavailableNavigationItemDimens.navItem)
+        modifier = Modifier.fillMaxWidth().height(UnavailableNavigationItemDimens.navItem)
             .semantics { disabled() }.padding(horizontal = UnavailableNavigationItemDimens.spacingS),
         contentAlignment = Alignment.CenterStart,
-    ) {
-        Text(title, style = AssisterTheme.typography.body, color = AssisterTheme.colors.textMuted)
-    }
+        content = {
+            Text(title, style = AssisterTheme.typography.body, color = AssisterTheme.colors.textMuted)
+        },
+    )
 }
 
 @Composable

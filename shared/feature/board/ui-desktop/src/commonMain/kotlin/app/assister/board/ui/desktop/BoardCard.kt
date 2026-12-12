@@ -84,50 +84,70 @@ internal fun BoardCard(card: CardItem, columns: List<ColumnItem>, currentColumnI
             .padding(BoardCardDimens.spacingS),
         horizontalArrangement = Arrangement.spacedBy(BoardCardDimens.spacingS),
         verticalAlignment = Alignment.Top,
-    ) {
-        AssisterCheckbox(
-            checked = card.isDone,
-            enabled = !card.statusSaving,
-            onCheckedChange = { onIntent(BoardIntent.SetCardDone(card.id, it)) },
-            modifier = Modifier.padding(top = BoardCardDimens.progressStroke),
-        )
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = card.title,
-                modifier = Modifier.fillMaxWidth().onGloballyPositioned { titleCoordinates = it }
-                    .clickable(role = Role.Button) { onIntent(BoardIntent.OpenCard(card.id)) }
-                    .then(if (!moving) Modifier.pointerInput(card.id) {
-                        detectDragGestures(onDragStart = { offset -> titleCoordinates?.let { currentStart(it.localToRoot(offset)) } },
-                            onDrag = { change, _ -> change.consume(); titleCoordinates?.let { currentUpdate(it.localToRoot(change.position)) } },
-                            onDragEnd = { currentEnd() }, onDragCancel = { currentCancel() })
-                    } else Modifier),
-                style = AssisterTheme.typography.listTitle,
-                maxLines = 3,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                color = if (card.isDone) colors.textDone else colors.textPrimary,
-                textDecoration = if (card.isDone) TextDecoration.LineThrough else TextDecoration.None,
+        content = {
+            AssisterCheckbox(
+                checked = card.isDone,
+                enabled = !card.statusSaving,
+                onCheckedChange = { onIntent(BoardIntent.SetCardDone(card.id, it)) },
+                modifier = Modifier.padding(top = BoardCardDimens.progressStroke),
             )
-            AssisterCardMeta(cardMetaParts(card.deadline?.let(::displayDeadline), card.isOverdue, card.isDone,
-                card.checklistDone, card.checklistTotal, card.commentCount, card.carryCount), card.isDone)
-            if (card.statusError) Text("Не удалось изменить статус. Попробуйте ещё раз.", style = AssisterTheme.typography.caption, color = colors.danger)
-            if (moveFailed && !moving) Text("Не удалось переместить карточку. Попробуйте ещё раз.",
-                style = AssisterTheme.typography.caption, color = colors.danger)
-        }
-        Box {
-            Box(Modifier.width(BoardCardDimens.navItem).height(BoardCardDimens.navItem)
-                .semantics { contentDescription = "Переместить карточку ${card.title}" }
-                .clickable(enabled = !moving && columns.any { it.id != currentColumnId }, role = Role.Button) { moveMenuOpen = true },
-                contentAlignment = Alignment.Center) {
-                Text("⋮", style = AssisterTheme.typography.body, color = colors.textMuted)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = card.title,
+                    modifier = Modifier.fillMaxWidth().onGloballyPositioned { titleCoordinates = it }
+                        .clickable(role = Role.Button) { onIntent(BoardIntent.OpenCard(card.id)) }
+                        .then(if (!moving) Modifier.pointerInput(card.id) {
+                            detectDragGestures(
+                                onDragStart = { offset -> titleCoordinates?.let { currentStart(it.localToRoot(offset)) } },
+                                onDrag = { change, _ -> change.consume(); titleCoordinates?.let { currentUpdate(it.localToRoot(change.position)) } },
+                                onDragEnd = { currentEnd() },
+                                onDragCancel = { currentCancel() },
+                            )
+                        } else Modifier),
+                    style = AssisterTheme.typography.listTitle,
+                    maxLines = 3,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    color = if (card.isDone) colors.textDone else colors.textPrimary,
+                    textDecoration = if (card.isDone) TextDecoration.LineThrough else TextDecoration.None,
+                )
+                AssisterCardMeta(
+                    parts = cardMetaParts(
+                        deadline = card.deadline?.let(::displayDeadline),
+                        isOverdue = card.isOverdue,
+                        isDone = card.isDone,
+                        checklistDone = card.checklistDone,
+                        checklistTotal = card.checklistTotal,
+                        commentCount = card.commentCount,
+                        carryCount = card.carryCount,
+                    ),
+                    isDone = card.isDone,
+                )
+                if (card.statusError) Text("Не удалось изменить статус. Попробуйте ещё раз.", style = AssisterTheme.typography.caption, color = colors.danger)
+                if (moveFailed && !moving) Text(
+                    text = "Не удалось переместить карточку. Попробуйте ещё раз.",
+                    style = AssisterTheme.typography.caption,
+                    color = colors.danger,
+                )
             }
-            DropdownMenu(expanded = moveMenuOpen, onDismissRequest = { moveMenuOpen = false }, containerColor = colors.surfaceRaised) {
-                BoardCardMoveMenu(columns, currentColumnId) { targetId ->
-                    moveMenuOpen = false
-                    onIntent(BoardIntent.MoveCard(card.id, targetId, null))
+            Box {
+                Box(
+                    modifier = Modifier.width(BoardCardDimens.navItem).height(BoardCardDimens.navItem)
+                        .semantics { contentDescription = "Переместить карточку ${card.title}" }
+                        .clickable(enabled = !moving && columns.any { it.id != currentColumnId }, role = Role.Button) { moveMenuOpen = true },
+                    contentAlignment = Alignment.Center,
+                    content = {
+                    Text("⋮", style = AssisterTheme.typography.body, color = colors.textMuted)
+                },
+                )
+                DropdownMenu(expanded = moveMenuOpen, onDismissRequest = { moveMenuOpen = false }, containerColor = colors.surfaceRaised) {
+                    BoardCardMoveMenu(columns, currentColumnId) { targetId ->
+                        moveMenuOpen = false
+                        onIntent(BoardIntent.MoveCard(card.id, targetId, null))
+                    }
                 }
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -135,9 +155,20 @@ internal fun BoardCard(card: CardItem, columns: List<ColumnItem>, currentColumnI
 private fun BoardCard_OpenPreview() {
     AssisterPreview {
         BoardCard(
-            card = previewBoardCard, columns = previewBoard.columns, currentColumnId = previewBoardColumn.id,
-            onIntent = {}, selected = false, dragging = false, moving = false, moveFailed = false,
-            onBounds = {}, onDispose = {}, onDragStart = {}, onDragUpdate = {}, onDragEnd = {}, onDragCancel = {},
+            card = previewBoardCard,
+            columns = previewBoard.columns,
+            currentColumnId = previewBoardColumn.id,
+            onIntent = {},
+            selected = false,
+            dragging = false,
+            moving = false,
+            moveFailed = false,
+            onBounds = {},
+            onDispose = {},
+            onDragStart = {},
+            onDragUpdate = {},
+            onDragEnd = {},
+            onDragCancel = {},
         )
     }
 }
@@ -147,9 +178,20 @@ private fun BoardCard_OpenPreview() {
 private fun BoardCard_SelectedPreview() {
     AssisterPreview {
         BoardCard(
-            card = previewBoardCard.copy(isOverdue = true), columns = previewBoard.columns, currentColumnId = previewBoardColumn.id,
-            onIntent = {}, selected = true, dragging = false, moving = false, moveFailed = false,
-            onBounds = {}, onDispose = {}, onDragStart = {}, onDragUpdate = {}, onDragEnd = {}, onDragCancel = {},
+            card = previewBoardCard.copy(isOverdue = true),
+            columns = previewBoard.columns,
+            currentColumnId = previewBoardColumn.id,
+            onIntent = {},
+            selected = true,
+            dragging = false,
+            moving = false,
+            moveFailed = false,
+            onBounds = {},
+            onDispose = {},
+            onDragStart = {},
+            onDragUpdate = {},
+            onDragEnd = {},
+            onDragCancel = {},
         )
     }
 }
@@ -159,9 +201,20 @@ private fun BoardCard_SelectedPreview() {
 private fun BoardCard_DonePreview() {
     AssisterPreview {
         BoardCard(
-            card = previewBoardCard.copy(isDone = true), columns = previewBoard.columns, currentColumnId = previewBoardColumn.id,
-            onIntent = {}, selected = false, dragging = false, moving = false, moveFailed = false,
-            onBounds = {}, onDispose = {}, onDragStart = {}, onDragUpdate = {}, onDragEnd = {}, onDragCancel = {},
+            card = previewBoardCard.copy(isDone = true),
+            columns = previewBoard.columns,
+            currentColumnId = previewBoardColumn.id,
+            onIntent = {},
+            selected = false,
+            dragging = false,
+            moving = false,
+            moveFailed = false,
+            onBounds = {},
+            onDispose = {},
+            onDragStart = {},
+            onDragUpdate = {},
+            onDragEnd = {},
+            onDragCancel = {},
         )
     }
 }
@@ -171,9 +224,20 @@ private fun BoardCard_DonePreview() {
 private fun BoardCard_MovingPreview() {
     AssisterPreview {
         BoardCard(
-            card = previewBoardCard, columns = previewBoard.columns, currentColumnId = previewBoardColumn.id,
-            onIntent = {}, selected = false, dragging = false, moving = true, moveFailed = false,
-            onBounds = {}, onDispose = {}, onDragStart = {}, onDragUpdate = {}, onDragEnd = {}, onDragCancel = {},
+            card = previewBoardCard,
+            columns = previewBoard.columns,
+            currentColumnId = previewBoardColumn.id,
+            onIntent = {},
+            selected = false,
+            dragging = false,
+            moving = true,
+            moveFailed = false,
+            onBounds = {},
+            onDispose = {},
+            onDragStart = {},
+            onDragUpdate = {},
+            onDragEnd = {},
+            onDragCancel = {},
         )
     }
 }
@@ -183,9 +247,20 @@ private fun BoardCard_MovingPreview() {
 private fun BoardCard_MoveFailedPreview() {
     AssisterPreview {
         BoardCard(
-            card = previewBoardCard, columns = previewBoard.columns, currentColumnId = previewBoardColumn.id,
-            onIntent = {}, selected = false, dragging = false, moving = false, moveFailed = true,
-            onBounds = {}, onDispose = {}, onDragStart = {}, onDragUpdate = {}, onDragEnd = {}, onDragCancel = {},
+            card = previewBoardCard,
+            columns = previewBoard.columns,
+            currentColumnId = previewBoardColumn.id,
+            onIntent = {},
+            selected = false,
+            dragging = false,
+            moving = false,
+            moveFailed = true,
+            onBounds = {},
+            onDispose = {},
+            onDragStart = {},
+            onDragUpdate = {},
+            onDragEnd = {},
+            onDragCancel = {},
         )
     }
 }
@@ -195,9 +270,20 @@ private fun BoardCard_MoveFailedPreview() {
 private fun BoardCard_StatusSavingPreview() {
     AssisterPreview {
         BoardCard(
-            card = previewBoardCard.copy(statusSaving = true), columns = previewBoard.columns, currentColumnId = previewBoardColumn.id,
-            onIntent = {}, selected = false, dragging = false, moving = false, moveFailed = false,
-            onBounds = {}, onDispose = {}, onDragStart = {}, onDragUpdate = {}, onDragEnd = {}, onDragCancel = {},
+            card = previewBoardCard.copy(statusSaving = true),
+            columns = previewBoard.columns,
+            currentColumnId = previewBoardColumn.id,
+            onIntent = {},
+            selected = false,
+            dragging = false,
+            moving = false,
+            moveFailed = false,
+            onBounds = {},
+            onDispose = {},
+            onDragStart = {},
+            onDragUpdate = {},
+            onDragEnd = {},
+            onDragCancel = {},
         )
     }
 }
@@ -207,9 +293,20 @@ private fun BoardCard_StatusSavingPreview() {
 private fun BoardCard_StatusErrorPreview() {
     AssisterPreview {
         BoardCard(
-            card = previewBoardCard.copy(statusError = true), columns = previewBoard.columns, currentColumnId = previewBoardColumn.id,
-            onIntent = {}, selected = false, dragging = false, moving = false, moveFailed = false,
-            onBounds = {}, onDispose = {}, onDragStart = {}, onDragUpdate = {}, onDragEnd = {}, onDragCancel = {},
+            card = previewBoardCard.copy(statusError = true),
+            columns = previewBoard.columns,
+            currentColumnId = previewBoardColumn.id,
+            onIntent = {},
+            selected = false,
+            dragging = false,
+            moving = false,
+            moveFailed = false,
+            onBounds = {},
+            onDispose = {},
+            onDragStart = {},
+            onDragUpdate = {},
+            onDragEnd = {},
+            onDragCancel = {},
         )
     }
 }
@@ -219,9 +316,20 @@ private fun BoardCard_StatusErrorPreview() {
 private fun BoardCard_DraggingPreview() {
     AssisterPreview {
         BoardCard(
-            card = previewBoardCard.copy(carryCount = 2), columns = previewBoard.columns, currentColumnId = previewBoardColumn.id,
-            onIntent = {}, selected = false, dragging = true, moving = false, moveFailed = false,
-            onBounds = {}, onDispose = {}, onDragStart = {}, onDragUpdate = {}, onDragEnd = {}, onDragCancel = {},
+            card = previewBoardCard.copy(carryCount = 2),
+            columns = previewBoard.columns,
+            currentColumnId = previewBoardColumn.id,
+            onIntent = {},
+            selected = false,
+            dragging = true,
+            moving = false,
+            moveFailed = false,
+            onBounds = {},
+            onDispose = {},
+            onDragStart = {},
+            onDragUpdate = {},
+            onDragEnd = {},
+            onDragCancel = {},
         )
     }
 }

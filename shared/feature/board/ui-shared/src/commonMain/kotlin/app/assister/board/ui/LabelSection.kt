@@ -62,27 +62,47 @@ fun LabelSection(card: CardDetailsItem, onIntent: (BoardIntent) -> Unit, returnF
     Column(verticalArrangement = Arrangement.spacedBy(LabelSectionDimens.spacingS)) {
         Text("метки", style = typography.caption, color = colors.textMuted)
         card.labels.filter { it.assigned }.forEach { label ->
-            Text("${label.name}  ×", Modifier.semantics { contentDescription = "Снять метку ${label.name}" }
-                .background(colors.surfaceMuted, AssisterTheme.shapes.item).border(LabelSectionDimens.hairlineStroke, colors.borderDefault, AssisterTheme.shapes.item)
-                .clickable(enabled = !card.labelsBusy, role = Role.Button) { submittedVersion = null; onIntent(BoardIntent.SetLabelAssigned(card.id, label.id, false)) }
-                .padding(horizontal = LabelSectionDimens.spacingS, vertical = LabelSectionDimens.spacingXs), style = typography.caption, color = colors.textPrimary)
+            Text(
+                text = "${label.name}  ×",
+                modifier = Modifier.semantics { contentDescription = "Снять метку ${label.name}" }
+                    .background(colors.surfaceMuted, AssisterTheme.shapes.item).border(LabelSectionDimens.hairlineStroke, colors.borderDefault, AssisterTheme.shapes.item)
+                    .clickable(enabled = !card.labelsBusy, role = Role.Button) { submittedVersion = null; onIntent(BoardIntent.SetLabelAssigned(card.id, label.id, false)) }
+                    .padding(horizontal = LabelSectionDimens.spacingS, vertical = LabelSectionDimens.spacingXs),
+                style = typography.caption,
+                color = colors.textPrimary,
+            )
         }
-        Text(if (expanded) "Скрыть метки" else "+ метка", Modifier.clickable(role = Role.Button) { expanded = !expanded }
-            .padding(LabelSectionDimens.spacingXs), style = typography.caption, color = colors.textMuted)
+        Text(
+            text = if (expanded) "Скрыть метки" else "+ метка",
+            modifier = Modifier.clickable(role = Role.Button) { expanded = !expanded }
+                .padding(LabelSectionDimens.spacingXs),
+            style = typography.caption,
+            color = colors.textMuted,
+        )
         if (expanded) {
             card.labels.filterNot { it.assigned }.forEach { label ->
-                Text("+ ${label.name}", Modifier.fillMaxWidth().semantics { contentDescription = "Назначить метку ${label.name}" }
-                    .clickable(enabled = !card.labelsBusy, role = Role.Button) { submittedVersion = null; onIntent(BoardIntent.SetLabelAssigned(card.id, label.id, true)) }
-                    .padding(LabelSectionDimens.spacingXs), style = typography.body, color = colors.textPrimary)
+                Text(
+                    text = "+ ${label.name}",
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Назначить метку ${label.name}" }
+                        .clickable(enabled = !card.labelsBusy, role = Role.Button) { submittedVersion = null; onIntent(BoardIntent.SetLabelAssigned(card.id, label.id, true)) }
+                        .padding(LabelSectionDimens.spacingXs),
+                    style = typography.body,
+                    color = colors.textPrimary,
+                )
             }
             if (creating) {
                 fun save() { if (!card.labelsBusy && draft.isNotBlank()) { submittedVersion = card.labelsVersion; onIntent(BoardIntent.CreateAndAssignLabel(card.id, draft.trim())) } }
-                AssisterTextField(draft, { if (!card.labelsBusy) { draft = it; submittedVersion = null } }, "Название метки", ::save,
-                    Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Название новой метки" }.onPreviewKeyEvent { event ->
+                AssisterTextField(
+                    value = draft,
+                    onValueChange = { if (!card.labelsBusy) { draft = it; submittedVersion = null } },
+                    placeholder = "Название метки",
+                    onSubmit = ::save,
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Название новой метки" }.onPreviewKeyEvent { event ->
                         if (event.key == Key.Escape && event.type == KeyEventType.KeyDown) {
                             if (!card.labelsBusy) { creating = false; draft = ""; submittedVersion = null; returnFocus() }; true
                         } else false
-                    })
+                    },
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(LabelSectionDimens.spacingM)) {
                     Text("Добавить", Modifier.semantics { contentDescription = "Сохранить новую метку" }.clickable(enabled = !card.labelsBusy, role = Role.Button, onClick = ::save).padding(LabelSectionDimens.spacingXs), style = typography.caption, color = colors.textPrimary)
                     Text("Отмена", Modifier.clickable(enabled = !card.labelsBusy, role = Role.Button) { creating = false; draft = ""; submittedVersion = null; returnFocus() }.padding(LabelSectionDimens.spacingXs), style = typography.caption, color = colors.textMuted)

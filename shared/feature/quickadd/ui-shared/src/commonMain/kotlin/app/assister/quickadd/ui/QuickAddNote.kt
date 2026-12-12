@@ -35,9 +35,11 @@ fun QuickAddNote(state: QuickAddUiState, onIntent: (QuickAddIntent) -> Unit) {
             val undoId = result.undoId
             if (undoId != null && !result.undone) {
                 Text(
-                    "Отменить", Modifier.clickable(enabled = !result.busy, role = Role.Button) { onIntent(QuickAddIntent.Undo(undoId)) }
+                    text = "Отменить",
+                    modifier = Modifier.clickable(enabled = !result.busy, role = Role.Button) { onIntent(QuickAddIntent.Undo(undoId)) }
                         .padding(QuickAddScreenDimens.spacingS),
-                    style = typography.bodyStrong, color = if (result.busy) colors.textMuted else colors.textPrimary,
+                    style = typography.bodyStrong,
+                    color = if (result.busy) colors.textMuted else colors.textPrimary,
                 )
             }
         }
@@ -45,17 +47,19 @@ fun QuickAddNote(state: QuickAddUiState, onIntent: (QuickAddIntent) -> Unit) {
             Text("Какую карточку отметить выполненной?", style = typography.caption, color = colors.textSecondary)
             state.candidates.forEach { card ->
                 Column(
-                    Modifier.fillMaxWidth().clickable(enabled = !state.submitting, role = Role.Button) { onIntent(QuickAddIntent.ConfirmCompletion(card.id)) }
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = !state.submitting, role = Role.Button) { onIntent(QuickAddIntent.ConfirmCompletion(card.id)) }
                         .padding(vertical = QuickAddScreenDimens.spacingXs),
-                ) {
-                    Text(card.title, style = typography.body, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(card.place, style = typography.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+                    content = {
+                        Text(card.title, style = typography.body, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(card.place, style = typography.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    },
+                )
             }
             state.message?.takeIf { state.isError }?.let { Text(it, style = typography.caption, color = colors.danger) }
         }
         state.message != null -> Text(
-            state.message!!, style = typography.caption,
+            text = state.message!!,
+            style = typography.caption,
             color = if (state.isError) colors.danger else colors.textSecondary,
         )
     }

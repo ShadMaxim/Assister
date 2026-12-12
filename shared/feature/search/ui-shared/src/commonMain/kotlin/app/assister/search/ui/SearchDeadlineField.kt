@@ -37,32 +37,43 @@ fun SearchDeadlineField(editor: SearchDeadlineEditor, saving: Boolean, onIntent:
     val typography = AssisterTheme.typography
     val focus = remember { FocusRequester() }
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = SearchDeadlineFieldDimens.spacingS),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = SearchDeadlineFieldDimens.spacingS),
         verticalArrangement = Arrangement.spacedBy(SearchDeadlineFieldDimens.spacingS),
-    ) {
-        Text(
-            "Дедлайн · ${editor.cardTitle}", style = typography.bodyStrong, color = colors.textPrimary,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
-        DeadlinePickerButton(editor.draft, { onIntent(SearchIntent.EditDeadline(it)) }, enabled = !saving,
-            modifier = Modifier.focusRequester(focus), label = "Дата дедлайна")
-        if (editor.invalid) {
-            Text("Выберите дату в календаре.", style = typography.caption, color = colors.danger)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(SearchDeadlineFieldDimens.spacingS)) {
-            val actions = buildList {
-                add("Сохранить" to SearchIntent.SaveDeadline())
-                if (editor.hasDeadline) add("Снять дату" to SearchIntent.SaveDeadline(clear = true))
-                add("Отмена" to SearchIntent.CancelDeadline)
+        content = {
+            Text(
+                text = "Дедлайн · ${editor.cardTitle}",
+                style = typography.bodyStrong,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            DeadlinePickerButton(
+                value = editor.draft,
+                onValueChange = { onIntent(SearchIntent.EditDeadline(it)) },
+                enabled = !saving,
+                modifier = Modifier.focusRequester(focus),
+                label = "Дата дедлайна",
+            )
+            if (editor.invalid) {
+                Text("Выберите дату в календаре.", style = typography.caption, color = colors.danger)
             }
-            actions.forEach { (text, intent) ->
-                Text(
-                    text, Modifier.clickable(enabled = !saving, role = Role.Button) { onIntent(intent) }.padding(SearchDeadlineFieldDimens.spacingS),
-                    style = typography.body, color = if (saving) colors.textMuted else colors.textPrimary,
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(SearchDeadlineFieldDimens.spacingS)) {
+                val actions = buildList {
+                    add("Сохранить" to SearchIntent.SaveDeadline())
+                    if (editor.hasDeadline) add("Снять дату" to SearchIntent.SaveDeadline(clear = true))
+                    add("Отмена" to SearchIntent.CancelDeadline)
+                }
+                actions.forEach { (text, intent) ->
+                    Text(
+                        text = text,
+                        modifier = Modifier.clickable(enabled = !saving, role = Role.Button) { onIntent(intent) }.padding(SearchDeadlineFieldDimens.spacingS),
+                        style = typography.body,
+                        color = if (saving) colors.textMuted else colors.textPrimary,
+                    )
+                }
             }
-        }
-    }
+        },
+    )
     LaunchedEffect(Unit) { focus.requestFocus() }
 }
 

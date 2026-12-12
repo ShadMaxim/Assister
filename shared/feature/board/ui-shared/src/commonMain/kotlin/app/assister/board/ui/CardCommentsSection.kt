@@ -64,17 +64,31 @@ fun CardCommentsSection(card: CardDetailsItem, onIntent: (BoardIntent) -> Unit, 
     Column(verticalArrangement = Arrangement.spacedBy(CardCommentsSectionDimens.spacingS)) {
         CardTimelineSection(card)
         Text("Комментарии сохраняются в журнале карточки", style = typography.caption, color = colors.textMuted)
-        AssisterTextField(draft, { if (!card.commentAdding) { draft = it; submittedVersion = null } }, "Комментарий к карточке… (C)", ::send,
-            Modifier.fillMaxWidth().bringIntoViewRequester(bring).focusRequester(focus).semantics { contentDescription = "Новый комментарий" }.onPreviewKeyEvent { event ->
+        AssisterTextField(
+            value = draft,
+            onValueChange = { if (!card.commentAdding) { draft = it; submittedVersion = null } },
+            placeholder = "Комментарий к карточке… (C)",
+            onSubmit = ::send,
+            modifier = Modifier.fillMaxWidth().bringIntoViewRequester(bring).focusRequester(focus).semantics { contentDescription = "Новый комментарий" }.onPreviewKeyEvent { event ->
                 if (event.key == Key.Escape && event.type == KeyEventType.KeyDown) { if (!card.commentAdding) returnFocus(); true } else false
-            })
-        if (onVoice != null) Text("🎙 Диктовать", Modifier.semantics { contentDescription = "Диктовать комментарий" }.clickable(role = Role.Button) {
-            onVoice(draft) { text -> if (text.isNotBlank()) draft = listOf(draft.trimEnd(), text.trim()).filter(String::isNotBlank).joinToString("\n") }
-        }.padding(CardCommentsSectionDimens.spacingXs), style = typography.caption, color = colors.textPrimary)
+            },
+        )
+        if (onVoice != null) Text(
+            text = "🎙 Диктовать",
+            modifier = Modifier.semantics { contentDescription = "Диктовать комментарий" }.clickable(role = Role.Button) {
+                onVoice(draft) { text -> if (text.isNotBlank()) draft = listOf(draft.trimEnd(), text.trim()).filter(String::isNotBlank).joinToString("\n") }
+            }.padding(CardCommentsSectionDimens.spacingXs),
+            style = typography.caption,
+            color = colors.textPrimary,
+        )
         if (card.commentError && submittedVersion != null) Text("Не удалось отправить комментарий. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
-        Text("Отправить", Modifier.semantics { contentDescription = "Отправить комментарий" }
-            .clickable(enabled = !card.commentAdding, role = Role.Button, onClick = ::send).padding(CardCommentsSectionDimens.spacingXs),
-            style = typography.caption, color = colors.textPrimary)
+        Text(
+            text = "Отправить",
+            modifier = Modifier.semantics { contentDescription = "Отправить комментарий" }
+                .clickable(enabled = !card.commentAdding, role = Role.Button, onClick = ::send).padding(CardCommentsSectionDimens.spacingXs),
+            style = typography.caption,
+            color = colors.textPrimary,
+        )
     }
 }
 

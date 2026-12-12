@@ -34,8 +34,15 @@ internal fun Status(hints: String, modifier: Modifier = Modifier) {
         Box(Modifier.fillMaxWidth().height(StatusDimens.hairlineStroke).background(colors.borderDefault))
         Row(Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = StatusDimens.spacingL), verticalAlignment = Alignment.CenterVertically) {
             Text("Локальный режим", style = AssisterTheme.typography.meta, color = colors.textMuted, maxLines = 1)
-            Text(hints, Modifier.weight(1f).padding(start = StatusDimens.spacingL), style = AssisterTheme.typography.meta,
-                color = colors.textMuted, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = hints,
+                modifier = Modifier.weight(1f).padding(start = StatusDimens.spacingL),
+                style = AssisterTheme.typography.meta,
+                color = colors.textMuted,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

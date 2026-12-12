@@ -163,10 +163,21 @@ abstract class BoardDao {
     protected abstract suspend fun restoreDeletedCard(cardId: String, now: Long): Int
 
     private fun undoSnapshot(kind: String, before: CardEntity, after: CardEntity, now: Long) = UndoActionEntity(
-        cardId = before.id, kind = kind, previousColumnId = before.columnId, previousSortKey = before.sortKey,
-        previousDone = before.isDone, previousDoneAt = before.doneAt, expectedColumnId = after.columnId,
-        expectedSortKey = after.sortKey, expectedDone = after.isDone, expectedDoneAt = after.doneAt,
-        expectedDeletedAt = after.deletedAt, createdAt = now, consumedAt = null, invalidatedAt = null)
+        cardId = before.id,
+        kind = kind,
+        previousColumnId = before.columnId,
+        previousSortKey = before.sortKey,
+        previousDone = before.isDone,
+        previousDoneAt = before.doneAt,
+        expectedColumnId = after.columnId,
+        expectedSortKey = after.sortKey,
+        expectedDone = after.isDone,
+        expectedDoneAt = after.doneAt,
+        expectedDeletedAt = after.deletedAt,
+        createdAt = now,
+        consumedAt = null,
+        invalidatedAt = null,
+    )
 
     private fun cardOperation(cardId: String, field: String?, value: String?, now: Long, action: String = OperationAction.SET) =
         OperationEntity(Uuid.random().toString(), EntityType.CARD, cardId, action, field, value, now, null)
@@ -516,8 +527,15 @@ abstract class BoardDao {
             val id = Uuid.random().toString()
             val key = lastActiveCard(template.columnId!!)?.sortKey?.let { "$it~$id" } ?: id
             listOf(template.copy(
-                id = id, sortKey = key, isDone = false, doneAt = null, carryCount = 0,
-                archivedWeekStart = null, archivedSortKey = null, createdAt = now, updatedAt = now,
+                id = id,
+                sortKey = key,
+                isDone = false,
+                doneAt = null,
+                carryCount = 0,
+                archivedWeekStart = null,
+                archivedSortKey = null,
+                createdAt = now,
+                updatedAt = now,
                 recurrenceWeekStart = weekStart,
             ))
         }
@@ -593,13 +611,30 @@ abstract class BoardDao {
     @Transaction
     open suspend fun addVoiceCard(id: String, columnId: String, title: String, now: Long, nextKey: (String?) -> String): Boolean {
         if (title.isBlank() || activeColumn(columnId) == null) return false
-        val card = CardEntity(id, columnId, title, "", nextKey(lastCardSortKey(columnId)), false, null, null, 0, null, now, now, null,
-            source = CardSourceValue.VOICE)
+        val card = CardEntity(
+            id = id,
+            columnId = columnId,
+            title = title,
+            description = "",
+            sortKey = nextKey(lastCardSortKey(columnId)),
+            isDone = false,
+            doneAt = null,
+            deadline = null,
+            carryCount = 0,
+            archivedWeekStart = null,
+            createdAt = now,
+            updatedAt = now,
+            deletedAt = null,
+            source = CardSourceValue.VOICE,
+        )
         insertCards(listOf(card))
         indexCards(listOf(card))
-        insertOperations(listOf(cardOperation(id, null, title, now, OperationAction.CREATE),
-            cardOperation(id, "column_id", columnId, now), cardOperation(id, "sort_key", card.sortKey, now),
-            cardOperation(id, "source", CardSourceValue.VOICE, now)))
+        insertOperations(listOf(
+            cardOperation(id, null, title, now, OperationAction.CREATE),
+            cardOperation(id, "column_id", columnId, now),
+            cardOperation(id, "sort_key", card.sortKey, now),
+            cardOperation(id, "source", CardSourceValue.VOICE, now),
+        ))
         insertUndo(undoSnapshot("voice_create", card, card, now))
         return true
     }
@@ -705,8 +740,11 @@ abstract class BoardDao {
         val card = CardEntity(id, null, title, "", nextKey(lastInboxSortKey()), false, null, null, 0, null, now, now, null, source = source)
         insertCards(listOf(card))
         indexCards(listOf(card))
-        insertOperations(listOf(cardOperation(id, null, title, now, OperationAction.CREATE),
-            cardOperation(id, "sort_key", card.sortKey, now), cardOperation(id, "source", source, now)))
+        insertOperations(listOf(
+            cardOperation(id, null, title, now, OperationAction.CREATE),
+            cardOperation(id, "sort_key", card.sortKey, now),
+            cardOperation(id, "source", source, now),
+        ))
         return card
     }
 

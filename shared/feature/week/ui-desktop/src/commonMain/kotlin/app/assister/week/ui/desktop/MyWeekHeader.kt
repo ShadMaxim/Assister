@@ -33,11 +33,14 @@ internal fun MyWeekHeader(state: MyWeekUiState.Content, onIntent: (MyWeekIntent)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MyWeekHeaderDimens.spacingM)) {
         Text("Моя неделя", style = AssisterTheme.typography.screenTitle, color = colors.textPrimary)
         Text(state.header, Modifier.weight(1f), style = AssisterTheme.typography.meta, color = colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(if (state.hideCompleted) "Показать выполненные" else "Скрыть выполненные",
-            Modifier.border(MyWeekHeaderDimens.hairlineStroke, colors.borderDefault, AssisterTheme.shapes.item)
+        Text(
+            text = if (state.hideCompleted) "Показать выполненные" else "Скрыть выполненные",
+            modifier = Modifier.border(MyWeekHeaderDimens.hairlineStroke, colors.borderDefault, AssisterTheme.shapes.item)
                 .clickable(enabled = !state.filterBusy, role = Role.Button) { onIntent(MyWeekIntent.SetHideCompleted(!state.hideCompleted)) }
                 .padding(horizontal = MyWeekHeaderDimens.spacingM, vertical = MyWeekHeaderDimens.spacingXs),
-            style = AssisterTheme.typography.caption, color = colors.textPrimary)
+            style = AssisterTheme.typography.caption,
+            color = colors.textPrimary,
+        )
     }
 }
 

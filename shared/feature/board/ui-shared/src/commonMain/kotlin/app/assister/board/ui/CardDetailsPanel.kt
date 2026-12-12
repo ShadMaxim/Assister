@@ -98,85 +98,143 @@ fun CardDetailsPanel(card: CardDetailsItem, onClose: () -> Unit, onDeadline: (St
         } else if (!autoComment) focus.requestFocus()
     }
     LaunchedEffect(editing) { if (editing) deadlineFocus.requestFocus() }
-    Box(modifier.fillMaxHeight().background(colors.surfaceSidebar).onKeyEvent { event ->
-        if (panelFocused && undoShortcut(event, undoNotice, onChecklistIntent)) true
-        else if (panelFocused && event.type == KeyEventType.KeyDown && !event.isShiftPressed && !event.isAltPressed && !event.isCtrlPressed && !event.isMetaPressed) {
-            when (event.key) {
-                Key.C -> { commentFocusRequest++; true }
-                Key.X -> { if (!card.statusSaving) onChecklistIntent(BoardIntent.SetCardDone(card.id, !card.isDone)); true }
-                else -> false
-            }
-        } else false
-    }.focusRequester(focus).onFocusChanged { panelFocused = it.isFocused }.focusable()) {
-        Box(Modifier.width(CardDetailsPanelDimens.hairlineStroke).fillMaxHeight().background(colors.borderDefault))
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(CardDetailsPanelDimens.spacingXl), verticalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingXl)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingS)) {
-                Text("${card.projectName} / ${card.columnName}".uppercase(), Modifier.weight(1f),
-                    style = typography.meta, color = colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Esc", style = typography.meta, color = colors.textMuted)
-                Box(Modifier.width(CardDetailsPanelDimens.navItem).height(CardDetailsPanelDimens.navItem)
-                    .background(colors.surfaceMuted, AssisterTheme.shapes.item)
-                    .semantics { contentDescription = "Закрыть карточку" }
-                    .clickable(enabled = !card.titleSaving && !card.descriptionSaving, role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
-                    Text("×", style = typography.bodyStrong, color = colors.textPrimary)
+    Box(
+        modifier = modifier.fillMaxHeight().background(colors.surfaceSidebar).onKeyEvent { event ->
+            if (panelFocused && undoShortcut(event, undoNotice, onChecklistIntent)) true
+            else if (panelFocused && event.type == KeyEventType.KeyDown && !event.isShiftPressed && !event.isAltPressed && !event.isCtrlPressed && !event.isMetaPressed) {
+                when (event.key) {
+                    Key.C -> { commentFocusRequest++; true }
+                    Key.X -> { if (!card.statusSaving) onChecklistIntent(BoardIntent.SetCardDone(card.id, !card.isDone)); true }
+                    else -> false
                 }
-            }
-            CardEditableField(card.id, "заголовок", card.title, multiline = false, saving = card.titleSaving,
-                error = card.titleError, onSave = onTitle, onReturnFocus = { focus.requestFocus() })
-            Column(verticalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingXs)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingM), verticalAlignment = Alignment.CenterVertically) {
-                    Text("статус", style = typography.caption, color = colors.textMuted)
-                    AssisterCheckbox(card.isDone, { onChecklistIntent(BoardIntent.SetCardDone(card.id, it)); focus.requestFocus() }, enabled = !card.statusSaving)
-                    Text(if (card.isDone) "выполнена" else "открыта", Modifier.semantics { contentDescription = "Изменить статус карточки" }
-                        .toggleable(value = card.isDone, enabled = !card.statusSaving, role = Role.Checkbox) { onChecklistIntent(BoardIntent.SetCardDone(card.id, it)); focus.requestFocus() }
-                        .padding(CardDetailsPanelDimens.spacingXs), style = typography.caption, color = colors.textPrimary)
+            } else false
+        }.focusRequester(focus).onFocusChanged { panelFocused = it.isFocused }.focusable(),
+        content = {
+            Box(Modifier.width(CardDetailsPanelDimens.hairlineStroke).fillMaxHeight().background(colors.borderDefault))
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(CardDetailsPanelDimens.spacingXl), verticalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingXl)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingS)) {
+                    Text(
+                        text = "${card.projectName} / ${card.columnName}".uppercase(),
+                        modifier = Modifier.weight(1f),
+                        style = typography.meta,
+                        color = colors.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text("Esc", style = typography.meta, color = colors.textMuted)
+                    Box(
+                        modifier = Modifier.width(CardDetailsPanelDimens.navItem).height(CardDetailsPanelDimens.navItem)
+                            .background(colors.surfaceMuted, AssisterTheme.shapes.item)
+                            .semantics { contentDescription = "Закрыть карточку" }
+                            .clickable(enabled = !card.titleSaving && !card.descriptionSaving, role = Role.Button, onClick = onClose),
+                        contentAlignment = Alignment.Center,
+                        content = {
+                        Text("×", style = typography.bodyStrong, color = colors.textPrimary)
+                    },
+                    )
                 }
-                if (card.statusError) Text("Не удалось изменить статус. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
-            }
-            CardEditableField(card.id, "описание", card.description, multiline = true, saving = card.descriptionSaving,
-                error = card.descriptionError, onSave = onDescription, onReturnFocus = { focus.requestFocus() })
-            LabelSection(card, onChecklistIntent, returnFocus = { focus.requestFocus() })
-            ChecklistSection(card, onChecklistIntent, returnFocus = { focus.requestFocus() })
-            CardLinksSection(card, onChecklistIntent, returnFocus = { focus.requestFocus() })
-            CardCommentsSection(card, onChecklistIntent, returnFocus = { focus.requestFocus() }, autoFocus = autoComment, focusRequest = commentFocusRequest, onVoice = onCommentVoice)
-            Text("Удалить карточку", Modifier.clickable(enabled = !card.deleting, role = Role.Button) { attemptedDelete = false; confirmDelete = true }
-                .padding(CardDetailsPanelDimens.spacingXs), style = typography.caption, color = colors.danger)
-            Column(verticalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingS)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingXl), verticalAlignment = Alignment.CenterVertically) {
-                    Text("дедлайн", style = typography.caption, color = colors.textMuted)
-                    Text(card.deadline?.let(::displayDeadline) ?: "не задан", style = typography.caption,
-                        color = if (card.isOverdue) colors.danger else colors.textPrimary)
-                    if (card.isOverdue) Text("просрочено", style = typography.caption, color = colors.danger)
-                }
-                if (!editing) {
-                    Text("Изменить дату", Modifier.clickable { draft = card.deadline?.let(::displayDeadline) ?: ""; invalid = false; pending = false; editing = true }
-                        .padding(CardDetailsPanelDimens.spacingXs), style = typography.caption, color = colors.textPrimary)
-                } else {
-                    fun save() {
-                        val parsed = parseDeadline(draft)
-                        if (parsed == null) { invalid = true; return }
-                        invalid = false; submitted = parsed; pending = true; onDeadline(parsed)
+                CardEditableField(
+                    cardId = card.id,
+                    label = "заголовок",
+                    value = card.title,
+                    multiline = false,
+                    saving = card.titleSaving,
+                    error = card.titleError,
+                    onSave = onTitle,
+                    onReturnFocus = { focus.requestFocus() },
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingXs)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingM), verticalAlignment = Alignment.CenterVertically) {
+                        Text("статус", style = typography.caption, color = colors.textMuted)
+                        AssisterCheckbox(card.isDone, { onChecklistIntent(BoardIntent.SetCardDone(card.id, it)); focus.requestFocus() }, enabled = !card.statusSaving)
+                        Text(
+                            text = if (card.isDone) "выполнена" else "открыта",
+                            modifier = Modifier.semantics { contentDescription = "Изменить статус карточки" }
+                                .toggleable(value = card.isDone, enabled = !card.statusSaving, role = Role.Checkbox) { onChecklistIntent(BoardIntent.SetCardDone(card.id, it)); focus.requestFocus() }
+                                .padding(CardDetailsPanelDimens.spacingXs),
+                            style = typography.caption,
+                            color = colors.textPrimary,
+                        )
                     }
-                    DeadlinePickerButton(draft, { draft = it; invalid = false; pending = false }, enabled = !card.deadlineSaving,
-                        modifier = Modifier.focusRequester(deadlineFocus).onPreviewKeyEvent { event ->
-                            if (event.key == Key.Escape && event.type == KeyEventType.KeyDown && !card.deadlineSaving) { editing = false; focus.requestFocus(); true } else false
-                        })
-                    if (invalid) Text("Выберите дату в календаре.", style = typography.caption, color = colors.danger)
-                    if (card.deadlineError && pending) Text("Не удалось сохранить дату. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
-                    Row(horizontalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingM)) {
-                        Text("Сохранить", Modifier.clickable(enabled = !card.deadlineSaving, onClick = ::save).padding(CardDetailsPanelDimens.spacingXs), style = typography.caption, color = colors.textPrimary)
-                        if (card.deadline != null) Text("Снять дату", Modifier.clickable(enabled = !card.deadlineSaving) {
-                            invalid = false; submitted = null; pending = true; onDeadline(null)
-                        }.padding(CardDetailsPanelDimens.spacingXs), style = typography.caption, color = colors.textPrimary)
-                        Text("Отмена", Modifier.clickable(enabled = !card.deadlineSaving) { editing = false; pending = false }.padding(CardDetailsPanelDimens.spacingXs), style = typography.caption, color = colors.textMuted)
+                    if (card.statusError) Text("Не удалось изменить статус. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
+                }
+                CardEditableField(
+                    cardId = card.id,
+                    label = "описание",
+                    value = card.description,
+                    multiline = true,
+                    saving = card.descriptionSaving,
+                    error = card.descriptionError,
+                    onSave = onDescription,
+                    onReturnFocus = { focus.requestFocus() },
+                )
+                LabelSection(card, onChecklistIntent, returnFocus = { focus.requestFocus() })
+                ChecklistSection(card, onChecklistIntent, returnFocus = { focus.requestFocus() })
+                CardLinksSection(card, onChecklistIntent, returnFocus = { focus.requestFocus() })
+                CardCommentsSection(card, onChecklistIntent, returnFocus = { focus.requestFocus() }, autoFocus = autoComment, focusRequest = commentFocusRequest, onVoice = onCommentVoice)
+                Text(
+                    text = "Удалить карточку",
+                    modifier = Modifier.clickable(enabled = !card.deleting, role = Role.Button) { attemptedDelete = false; confirmDelete = true }
+                        .padding(CardDetailsPanelDimens.spacingXs),
+                    style = typography.caption,
+                    color = colors.danger,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingS)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingXl), verticalAlignment = Alignment.CenterVertically) {
+                        Text("дедлайн", style = typography.caption, color = colors.textMuted)
+                        Text(
+                            text = card.deadline?.let(::displayDeadline) ?: "не задан",
+                            style = typography.caption,
+                            color = if (card.isOverdue) colors.danger else colors.textPrimary,
+                        )
+                        if (card.isOverdue) Text("просрочено", style = typography.caption, color = colors.danger)
+                    }
+                    if (!editing) {
+                        Text(
+                            text = "Изменить дату",
+                            modifier = Modifier.clickable { draft = card.deadline?.let(::displayDeadline) ?: ""; invalid = false; pending = false; editing = true }
+                                .padding(CardDetailsPanelDimens.spacingXs),
+                            style = typography.caption,
+                            color = colors.textPrimary,
+                        )
+                    } else {
+                        fun save() {
+                            val parsed = parseDeadline(draft)
+                            if (parsed == null) { invalid = true; return }
+                            invalid = false; submitted = parsed; pending = true; onDeadline(parsed)
+                        }
+                        DeadlinePickerButton(
+                            value = draft,
+                            onValueChange = { draft = it; invalid = false; pending = false },
+                            enabled = !card.deadlineSaving,
+                            modifier = Modifier.focusRequester(deadlineFocus).onPreviewKeyEvent { event ->
+                                if (event.key == Key.Escape && event.type == KeyEventType.KeyDown && !card.deadlineSaving) { editing = false; focus.requestFocus(); true } else false
+                            },
+                        )
+                        if (invalid) Text("Выберите дату в календаре.", style = typography.caption, color = colors.danger)
+                        if (card.deadlineError && pending) Text("Не удалось сохранить дату. Попробуйте ещё раз.", style = typography.caption, color = colors.danger)
+                        Row(horizontalArrangement = Arrangement.spacedBy(CardDetailsPanelDimens.spacingM)) {
+                            Text("Сохранить", Modifier.clickable(enabled = !card.deadlineSaving, onClick = ::save).padding(CardDetailsPanelDimens.spacingXs), style = typography.caption, color = colors.textPrimary)
+                            if (card.deadline != null) Text(
+                                text = "Снять дату",
+                                modifier = Modifier.clickable(enabled = !card.deadlineSaving) {
+                                    invalid = false; submitted = null; pending = true; onDeadline(null)
+                                }.padding(CardDetailsPanelDimens.spacingXs),
+                                style = typography.caption,
+                                color = colors.textPrimary,
+                            )
+                            Text("Отмена", Modifier.clickable(enabled = !card.deadlineSaving) { editing = false; pending = false }.padding(CardDetailsPanelDimens.spacingXs), style = typography.caption, color = colors.textMuted)
+                        }
                     }
                 }
             }
-        }
-    }
+        },
+    )
     if (confirmDelete) {
-        Dialog(onDismissRequest = { if (!card.deleting) { confirmDelete = false; focus.requestFocus() } },
-            properties = DialogProperties(dismissOnBackPress = !card.deleting, dismissOnClickOutside = !card.deleting)) {
+        Dialog(
+            onDismissRequest = { if (!card.deleting) { confirmDelete = false; focus.requestFocus() } },
+            properties = DialogProperties(dismissOnBackPress = !card.deleting, dismissOnClickOutside = !card.deleting),
+            content = {
             BoardDeleteConfirmation(
                 title = "Удалить карточку?",
                 description = "Карточка «${card.title}» исчезнет с доски.",
@@ -186,7 +244,8 @@ fun CardDetailsPanel(card: CardDetailsItem, onClose: () -> Unit, onDeadline: (St
                 onConfirm = { attemptedDelete = true; onChecklistIntent(BoardIntent.DeleteCard(card.id)) },
                 confirmDescription = "Подтвердить удаление карточки",
             )
-        }
+        },
+        )
     }
 }
 

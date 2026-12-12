@@ -27,41 +27,47 @@ internal fun ReviewCard(card: MyWeekCardItem, onIntent: (MyWeekIntent) -> Unit, 
     val colors = AssisterTheme.colors
     val type = AssisterTheme.typography
     Column(
-        Modifier.fillMaxWidth().background(colors.bgBase, AssisterTheme.shapes.control)
+        modifier = Modifier.fillMaxWidth().background(colors.bgBase, AssisterTheme.shapes.control)
             .padding(FridayReviewDimens.spacingM),
         verticalArrangement = Arrangement.spacedBy(FridayReviewDimens.spacingS),
-    ) {
-        if (showHeader) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FridayReviewDimens.spacingS)) {
-            Text(if (card.isDone) "✓" else "○", style = type.bodyStrong, color = if (card.isDone) colors.accentText else colors.textMuted)
-            Text(text = card.title, modifier = Modifier.weight(1f).then(if (card.isDone) Modifier else Modifier.clickable(role = Role.Button) {
-                onIntent(MyWeekIntent.OpenCard(card.id))
-            }),
-                style = type.body, color = colors.textPrimary)
-            if (!card.isDone && card.carryCount > 0) {
-                Text("↻${card.carryCount}", style = type.meta, color = colors.warning)
-            }
-        }
-        if (!card.isDone && card.carryCount >= 2) {
-            Text("Переносили ${card.carryCount} ${carryPlural(card.carryCount)} — стоит пересмотреть план.", style = type.caption, color = colors.warning)
-            if (card.reviewError) Text("Не удалось изменить план. Попробуй ещё раз.", style = type.caption, color = colors.danger)
-            val enabled = !card.reviewBusy && !card.reviewKeptInPlan
-            val actions: @Composable (Modifier) -> Unit = { actionModifier ->
-                ReviewAction("Разделить", enabled = enabled, compact = compact, modifier = actionModifier) { onSplit(card) }
-                ReviewAction("Отложить", enabled = enabled, compact = compact, modifier = actionModifier) {
-                    onIntent(MyWeekIntent.DeferReviewCard(card.id))
+        content = {
+            if (showHeader) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FridayReviewDimens.spacingS)) {
+                Text(if (card.isDone) "✓" else "○", style = type.bodyStrong, color = if (card.isDone) colors.accentText else colors.textMuted)
+                Text(
+                    text = card.title,
+                    modifier = Modifier.weight(1f).then(if (card.isDone) Modifier else Modifier.clickable(role = Role.Button) {
+                        onIntent(MyWeekIntent.OpenCard(card.id))
+                    }),
+                    style = type.body,
+                    color = colors.textPrimary,
+                )
+                if (!card.isDone && card.carryCount > 0) {
+                    Text("↻${card.carryCount}", style = type.meta, color = colors.warning)
                 }
-                ReviewAction(
-                    label = if (card.reviewKeptInPlan) "Оставлено" else "Оставить в плане",
-                    enabled = enabled,
-                    compact = compact,
-                    modifier = actionModifier,
-                ) { onIntent(MyWeekIntent.KeepReviewCard(card.id)) }
             }
-            if (compact) Column(verticalArrangement = Arrangement.spacedBy(FridayReviewDimens.spacingS)) { actions(Modifier.fillMaxWidth()) }
-            else Row(horizontalArrangement = Arrangement.spacedBy(FridayReviewDimens.spacingS)) { actions(Modifier.weight(1f)) }
-            if (card.reviewBusy) Text("Сохраняю…", style = type.caption, color = colors.textMuted)
-        }
-    }
+            if (!card.isDone && card.carryCount >= 2) {
+                Text("Переносили ${card.carryCount} ${carryPlural(card.carryCount)} — стоит пересмотреть план.", style = type.caption, color = colors.warning)
+                if (card.reviewError) Text("Не удалось изменить план. Попробуй ещё раз.", style = type.caption, color = colors.danger)
+                val enabled = !card.reviewBusy && !card.reviewKeptInPlan
+                val actions: @Composable (Modifier) -> Unit = { actionModifier ->
+                    ReviewAction("Разделить", enabled = enabled, compact = compact, modifier = actionModifier) { onSplit(card) }
+                    ReviewAction("Отложить", enabled = enabled, compact = compact, modifier = actionModifier) {
+                        onIntent(MyWeekIntent.DeferReviewCard(card.id))
+                    }
+                    ReviewAction(
+                        label = if (card.reviewKeptInPlan) "Оставлено" else "Оставить в плане",
+                        enabled = enabled,
+                        compact = compact,
+                        modifier = actionModifier,
+                        onClick = { onIntent(MyWeekIntent.KeepReviewCard(card.id)) },
+                    )
+                }
+                if (compact) Column(verticalArrangement = Arrangement.spacedBy(FridayReviewDimens.spacingS)) { actions(Modifier.fillMaxWidth()) }
+                else Row(horizontalArrangement = Arrangement.spacedBy(FridayReviewDimens.spacingS)) { actions(Modifier.weight(1f)) }
+                if (card.reviewBusy) Text("Сохраняю…", style = type.caption, color = colors.textMuted)
+            }
+        },
+    )
 }
 
 private fun carryPlural(count: Int): String = when {

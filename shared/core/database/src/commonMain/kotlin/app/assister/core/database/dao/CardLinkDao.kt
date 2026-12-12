@@ -36,8 +36,12 @@ abstract class CardLinkDao {
         if (title.isBlank() || url.isBlank() || activeCardCount(cardId) == 0) return false
         val key = nextKey(lastKey(cardId))
         insertLink(CardLinkEntity(id, cardId, title, url, key, now, now, null))
-        insertOperations(listOf(op(id, OperationAction.CREATE, null, title, now), op(id, OperationAction.SET, "card_id", cardId, now),
-            op(id, OperationAction.SET, "url", url, now), op(id, OperationAction.SET, "sort_key", key, now)))
+        insertOperations(listOf(
+            op(id, OperationAction.CREATE, null, title, now),
+            op(id, OperationAction.SET, "card_id", cardId, now),
+            op(id, OperationAction.SET, "url", url, now),
+            op(id, OperationAction.SET, "sort_key", key, now),
+        ))
         return true
     }
     @Transaction

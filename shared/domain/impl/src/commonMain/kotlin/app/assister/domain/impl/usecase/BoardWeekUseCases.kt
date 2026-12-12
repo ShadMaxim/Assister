@@ -29,15 +29,19 @@ class DefaultObserveCurrentWeekUseCase(
     private val timeZone: AccountTimeZoneProvider,
     private val clock: Clock,
 ) : ObserveCurrentWeekUseCase {
-    override fun invoke() = combine(repository.observeActiveWeekStart(), flow {
-        while (currentCoroutineContext().isActive) {
-            emit(clock.now())
-            delay(1_000)
-        }
-    }) { start, now ->
-        val period = start?.let { AccountWeekCalendar.periodOf(timeZone.settings(), it) } ?: currentWeek()
-        CurrentWeekState(period, (period.closesAt - now).coerceAtLeast(Duration.ZERO))
-    }.distinctUntilChanged()
+    override fun invoke() = combine(
+        flow = repository.observeActiveWeekStart(),
+        flow2 = flow {
+            while (currentCoroutineContext().isActive) {
+                emit(clock.now())
+                delay(1_000)
+            }
+        },
+        transform = { start, now ->
+            val period = start?.let { AccountWeekCalendar.periodOf(timeZone.settings(), it) } ?: currentWeek()
+            CurrentWeekState(period, (period.closesAt - now).coerceAtLeast(Duration.ZERO))
+        },
+    ).distinctUntilChanged()
 }
 
 @ContributesBinding(AppScope::class)

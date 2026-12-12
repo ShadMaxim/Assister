@@ -24,11 +24,23 @@ abstract class CommentDao {
     @Transaction
     open suspend fun add(comment: CardCommentEntity): Boolean {
         if (comment.text.isBlank() || comment.authorId.isBlank() || comment.deletedAt != null || activeCardCount(comment.cardId) == 0) return false
-        fun op(action: String, field: String?, value: String?) = OperationEntity(Uuid.random().toString(), EntityType.CARD_COMMENT,
-            comment.id, action, field, value, comment.createdAt, null)
+        fun op(action: String, field: String?, value: String?) = OperationEntity(
+            id = Uuid.random().toString(),
+            entityType = EntityType.CARD_COMMENT,
+            entityId = comment.id,
+            action = action,
+            field = field,
+            value = value,
+            createdAt = comment.createdAt,
+            syncedAt = null,
+        )
         insertComment(comment)
-        insertOperations(listOf(op(OperationAction.CREATE, null, comment.text), op(OperationAction.SET, "card_id", comment.cardId),
-            op(OperationAction.SET, "author_id", comment.authorId), op(OperationAction.SET, "created_at", comment.createdAt.toString())))
+        insertOperations(listOf(
+            op(OperationAction.CREATE, null, comment.text),
+            op(OperationAction.SET, "card_id", comment.cardId),
+            op(OperationAction.SET, "author_id", comment.authorId),
+            op(OperationAction.SET, "created_at", comment.createdAt.toString()),
+        ))
         return true
     }
 }

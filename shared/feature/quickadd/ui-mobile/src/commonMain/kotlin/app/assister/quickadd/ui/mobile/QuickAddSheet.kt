@@ -66,27 +66,39 @@ internal fun QuickAddSheet(state: QuickAddUiState, onIntent: (QuickAddIntent) ->
     BoxWithConstraints(modifier.fillMaxSize().imePadding()) {
         Box(Modifier.fillMaxSize().semantics { contentDescription = "Закрыть быстрый ввод" }
             .clickable(enabled = canClose, role = Role.Button) { onIntent(QuickAddIntent.Dismiss) })
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = maxHeight)
-            .clip(AssisterTheme.shapes.sheet).background(colors.surfaceRaised)
-            .border(AssisterSizes.Stroke.hairline, colors.borderStrong, AssisterTheme.shapes.sheet)
-            .navigationBarsPadding().padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.s)
-            .semantics { paneTitle = "Быстро добавить" }, verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
+        Column(
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = maxHeight)
+                .clip(AssisterTheme.shapes.sheet).background(colors.surfaceRaised)
+                .border(AssisterSizes.Stroke.hairline, colors.borderStrong, AssisterTheme.shapes.sheet)
+                .navigationBarsPadding().padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.s)
+                .semantics { paneTitle = "Быстро добавить" },
+            verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s),
+            content = {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Быстро добавить", Modifier.weight(1f), style = typography.bodyStrong, color = colors.textPrimary)
-                Box(Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Закрыть быстрый ввод" }
-                    .clickable(enabled = canClose, role = Role.Button) { onIntent(QuickAddIntent.Dismiss) }, contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Закрыть быстрый ввод" }
+                        .clickable(enabled = canClose, role = Role.Button) { onIntent(QuickAddIntent.Dismiss) },
+                    contentAlignment = Alignment.Center,
+                    content = {
                     Text("×", style = typography.screenTitle, color = colors.textSecondary)
-                }
+                },
+                )
             }
-            QuickAddInput(field, tokens, { next ->
-                val textChanged = next.text != field.text
-                field = next
-                if (textChanged) { pendingText = next.text; onIntent(QuickAddIntent.EditText(next.text)) }
-            }, readOnly = locked,
+            QuickAddInput(
+                value = field,
+                tokens = tokens,
+                onValueChange = { next ->
+                    val textChanged = next.text != field.text
+                    field = next
+                    if (textChanged) { pendingText = next.text; onIntent(QuickAddIntent.EditText(next.text)) }
+                },
+                readOnly = locked,
                 modifier = Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget)
                     .background(colors.bgBase, AssisterTheme.shapes.popover).border(AssisterSizes.Stroke.hairline, colors.accent, AssisterTheme.shapes.popover)
                     .padding(AssisterSpacing.m).focusRequester(focus),
-                onSubmit = { if (!locked && field.text.isNotBlank()) onIntent(QuickAddIntent.Submit) })
+                onSubmit = { if (!locked && field.text.isNotBlank()) onIntent(QuickAddIntent.Submit) },
+            )
             Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.columnInset)) {
                     state.chips.forEach { chip -> QuickAddChip(chip, !locked) {
@@ -98,26 +110,40 @@ internal fun QuickAddSheet(state: QuickAddUiState, onIntent: (QuickAddIntent) ->
                 QuickAddNote(state, onIntent)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(AssisterSizes.Android.button).border(AssisterSizes.Stroke.hairline, colors.borderStrong, AssisterTheme.shapes.dialog)
-                    .semantics { contentDescription = "Надиктовать — скоро"; disabled() }, contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.size(AssisterSizes.Android.button).border(AssisterSizes.Stroke.hairline, colors.borderStrong, AssisterTheme.shapes.dialog)
+                        .semantics { contentDescription = "Надиктовать — скоро"; disabled() },
+                    contentAlignment = Alignment.Center,
+                    content = {
                     val iconColor = colors.textMuted
                     val strokeWidth = AssisterSizes.Stroke.progress
                     Canvas(Modifier.size(AssisterSizes.Desktop.quickAddBadge)) {
                         val stroke = strokeWidth.toPx()
-                        drawRoundRect(iconColor, Offset(size.width * .35f, size.height * .1f), Size(size.width * .3f, size.height * .5f),
-                            CornerRadius(size.width * .15f), style = Stroke(stroke))
+                        drawRoundRect(
+                            color = iconColor,
+                            topLeft = Offset(size.width * .35f, size.height * .1f),
+                            size = Size(size.width * .3f, size.height * .5f),
+                            cornerRadius = CornerRadius(size.width * .15f),
+                            style = Stroke(stroke),
+                        )
                         drawArc(iconColor, 0f, 180f, false, Offset(size.width * .16f, size.height * .31f), Size(size.width * .68f, size.height * .5f), style = Stroke(stroke, cap = StrokeCap.Round))
                         drawLine(iconColor, Offset(size.width * .5f, size.height * .81f), Offset(size.width * .5f, size.height * .98f), stroke, StrokeCap.Round)
                     }
-                }
+                },
+                )
                 val canSubmit = !locked && field.text.isNotBlank()
-                Box(Modifier.weight(1f).heightIn(min = AssisterSizes.Android.touchTarget)
-                    .background(if (canSubmit) colors.accent else colors.controlOff, AssisterTheme.shapes.dialog)
-                    .semantics { contentDescription = "Добавить" }.clickable(enabled = canSubmit, role = Role.Button) { onIntent(QuickAddIntent.Submit) }, contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.weight(1f).heightIn(min = AssisterSizes.Android.touchTarget)
+                        .background(if (canSubmit) colors.accent else colors.controlOff, AssisterTheme.shapes.dialog)
+                        .semantics { contentDescription = "Добавить" }.clickable(enabled = canSubmit, role = Role.Button) { onIntent(QuickAddIntent.Submit) },
+                    contentAlignment = Alignment.Center,
+                    content = {
                     Text(if (state.submitting) "Сохранение…" else "Добавить", style = typography.bodyStrong, color = if (canSubmit) colors.onAccent else colors.textMuted)
-                }
+                },
+                )
             }
-        }
+        },
+        )
     }
 }
 

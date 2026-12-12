@@ -58,9 +58,9 @@ object WeekClosing {
             column.copy(cards = active + column.cards.filter { it.isDeleted })
         }
         return ProjectClosing(
-            ClosedProject(project.id, columns, archive),
-            carried,
-            ProjectClosingSummary(project.id, archive.size, carried.size, raised.size),
+            project = ClosedProject(project.id, columns, archive),
+            carried = carried,
+            summary = ProjectClosingSummary(project.id, archive.size, carried.size, raised.size),
         )
     }
 }

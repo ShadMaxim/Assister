@@ -26,7 +26,7 @@ internal fun QuickAddChipButton(chip: QuickAddChip, enabled: Boolean, onClick: (
     val colors = AssisterTheme.colors
     val active = chip.expanded
     Row(
-        Modifier.height(QuickAddChipsDimens.chip)
+        modifier = Modifier.height(QuickAddChipsDimens.chip)
             .background(colors.bgBase, AssisterTheme.shapes.card)
             .border(QuickAddChipsDimens.hairline, if (active) colors.accent else colors.borderStrong, AssisterTheme.shapes.card)
             .semantics { contentDescription = "${chip.key}: ${chip.value}" }
@@ -34,13 +34,17 @@ internal fun QuickAddChipButton(chip: QuickAddChip, enabled: Boolean, onClick: (
             .padding(horizontal = QuickAddChipsDimens.spacingM),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(QuickAddChipsDimens.spacingS),
-    ) {
-        Text(chip.key, style = AssisterTheme.typography.meta, color = colors.textSecondary, maxLines = 1)
-        Text(
-            chip.value, style = AssisterTheme.typography.caption,
-            color = if (chip.enabled) colors.textPrimary else colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
-    }
+        content = {
+            Text(chip.key, style = AssisterTheme.typography.meta, color = colors.textSecondary, maxLines = 1)
+            Text(
+                text = chip.value,
+                style = AssisterTheme.typography.caption,
+                color = if (chip.enabled) colors.textPrimary else colors.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+    )
 }
 
 @Composable

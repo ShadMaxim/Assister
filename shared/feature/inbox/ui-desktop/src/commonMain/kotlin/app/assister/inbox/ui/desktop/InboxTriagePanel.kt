@@ -52,44 +52,47 @@ internal fun InboxTriagePanel(
     Box(modifier.background(colors.surfaceSidebar)) {
         Spacer(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(InboxTriagePanelDimens.hairlineStroke).background(colors.borderDefault))
         Column(
-            Modifier.fillMaxHeight().padding(InboxTriagePanelDimens.spacingXl),
+            modifier = Modifier.fillMaxHeight().padding(InboxTriagePanelDimens.spacingXl),
             verticalArrangement = Arrangement.spacedBy(InboxTriagePanelDimens.spacingXl),
-        ) {
-            Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(InboxTriagePanelDimens.spacingXl),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(InboxTriagePanelDimens.spacingXs)) {
-                    Text("РАЗОБРАТЬ", style = typography.label, color = colors.textMuted)
-                    Text(triage.cardTitle, Modifier.semantics { heading() }, style = typography.screenTitle, color = colors.textPrimary)
+            content = {
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(InboxTriagePanelDimens.spacingXl),
+                    content = {
+                        Column(verticalArrangement = Arrangement.spacedBy(InboxTriagePanelDimens.spacingXs)) {
+                            Text("РАЗОБРАТЬ", style = typography.label, color = colors.textMuted)
+                            Text(triage.cardTitle, Modifier.semantics { heading() }, style = typography.screenTitle, color = colors.textPrimary)
+                        }
+                        InboxProjectChoices(triage, onIntent)
+                        if (triage.projectSelected) InboxColumnChoices(triage, onIntent)
+                        if (triage.destinationsFailed) {
+                            AssisterStateMessage("Не удалось загрузить проект или колонки", onRetry = { onIntent(InboxIntent.RetryDestinations) })
+                        }
+                        InboxTriageDeadline(triage, onIntent, deadlineModifier, onDeadlineDone)
+                        Row(horizontalArrangement = Arrangement.spacedBy(InboxTriagePanelDimens.spacingS)) {
+                            Text("источник", style = typography.caption, color = colors.textMuted)
+                            Text(triage.source, style = typography.meta, color = colors.textPrimary)
+                        }
+                    },
+                )
+                triage.error?.let { Text(it, style = typography.caption, color = colors.danger) }
+                if (triage.saving) Text("Сохранение…", style = typography.caption, color = colors.textMuted)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(InboxTriagePanelDimens.spacingS)) {
+                    InboxTriageAction("Оставить", !triage.saving, primary = false, modifier = Modifier.weight(1f)) {
+                        onIntent(InboxIntent.KeepInInbox)
+                    }
+                    InboxTriageAction(
+                        text = "Переместить ↵",
+                        enabled = triage.canMove,
+                        primary = true,
+                        modifier = Modifier.weight(1.4f),
+                        onClick = {
+                            onIntent(InboxIntent.MoveToProject)
+                        },
+                    )
                 }
-                InboxProjectChoices(triage, onIntent)
-                if (triage.projectSelected) InboxColumnChoices(triage, onIntent)
-                if (triage.destinationsFailed) {
-                    AssisterStateMessage("Не удалось загрузить проект или колонки", onRetry = { onIntent(InboxIntent.RetryDestinations) })
-                }
-                InboxTriageDeadline(triage, onIntent, deadlineModifier, onDeadlineDone)
-                Row(horizontalArrangement = Arrangement.spacedBy(InboxTriagePanelDimens.spacingS)) {
-                    Text("источник", style = typography.caption, color = colors.textMuted)
-                    Text(triage.source, style = typography.meta, color = colors.textPrimary)
-                }
-            }
-            triage.error?.let { Text(it, style = typography.caption, color = colors.danger) }
-            if (triage.saving) Text("Сохранение…", style = typography.caption, color = colors.textMuted)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(InboxTriagePanelDimens.spacingS)) {
-                InboxTriageAction("Оставить", !triage.saving, primary = false, modifier = Modifier.weight(1f)) {
-                    onIntent(InboxIntent.KeepInInbox)
-                }
-                InboxTriageAction(
-                    text = "Переместить ↵",
-                    enabled = triage.canMove,
-                    primary = true,
-                    modifier = Modifier.weight(1.4f),
-                ) {
-                    onIntent(InboxIntent.MoveToProject)
-                }
-            }
-        }
+            },
+        )
     }
 }
 

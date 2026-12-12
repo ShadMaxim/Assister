@@ -38,17 +38,18 @@ fun MyWeekScreen(state: MyWeekUiState, onIntent: (MyWeekIntent) -> Unit, modifie
         MyWeekUiState.Error -> AssisterStateMessage("Не удалось загрузить неделю", screenModifier, onRetry = { onIntent(MyWeekIntent.Retry) })
         is MyWeekUiState.Content -> Row(screenModifier) {
             Column(
-                Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
+                modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
                     .padding(horizontal = MyWeekScreenDimens.spacingXl, vertical = MyWeekScreenDimens.spacingL),
                 verticalArrangement = Arrangement.spacedBy(MyWeekScreenDimens.spacingL),
-            ) {
-                MyWeekHeader(state, onIntent)
-                state.fridayReview?.let { FridayReviewSection(it, onIntent) }
-                if (state.groups.isEmpty()) {
-                    Text("На этой неделе пока нет карточек", style = AssisterTheme.typography.body, color = AssisterTheme.colors.textMuted)
-                }
-                state.groups.forEach { group -> androidx.compose.runtime.key(group.projectId) { MyWeekGroup(group, state.selectedCardId, onIntent, showReview = state.fridayReview != null) } }
-            }
+                content = {
+                    MyWeekHeader(state, onIntent)
+                    state.fridayReview?.let { FridayReviewSection(it, onIntent) }
+                    if (state.groups.isEmpty()) {
+                        Text("На этой неделе пока нет карточек", style = AssisterTheme.typography.body, color = AssisterTheme.colors.textMuted)
+                    }
+                    state.groups.forEach { group -> androidx.compose.runtime.key(group.projectId) { MyWeekGroup(group, state.selectedCardId, onIntent, showReview = state.fridayReview != null) } }
+                },
+            )
             MyWeekSummary(state.summary)
         }
     }

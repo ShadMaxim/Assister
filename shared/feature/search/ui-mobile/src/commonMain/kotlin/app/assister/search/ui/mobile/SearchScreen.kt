@@ -70,24 +70,38 @@ internal fun SearchScreen(state: SearchUiState, onIntent: (SearchIntent) -> Unit
     Box(modifier.fillMaxSize().imePadding().background(colors.bgBase)) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(top = AssisterSpacing.s, end = AssisterSpacing.xl), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Назад из поиска" }
-                .clickable(enabled = !state.saving, role = Role.Button) {
-                    if (sheetId != null) dismissSheet() else if (editing) onIntent(SearchIntent.CancelDeadline) else onDismiss()
-                }, contentAlignment = Alignment.Center) { Text("‹", style = AssisterTheme.typography.screenTitle, color = colors.textPrimary) }
+            Box(
+                modifier = Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Назад из поиска" }
+                    .clickable(enabled = !state.saving, role = Role.Button) {
+                        if (sheetId != null) dismissSheet() else if (editing) onIntent(SearchIntent.CancelDeadline) else onDismiss()
+                    },
+                contentAlignment = Alignment.Center,
+                content = { Text("‹", style = AssisterTheme.typography.screenTitle, color = colors.textPrimary) },
+            )
             Column(Modifier.weight(1f)) {
                 Text("Поиск", style = AssisterTheme.typography.screenTitle, color = colors.textPrimary)
-                Text(if (state.projectScoped) state.projectName ?: "Текущий проект" else "Все проекты",
-                    style = AssisterTheme.typography.caption, color = colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    text = if (state.projectScoped) state.projectName ?: "Текущий проект" else "Все проекты",
+                    style = AssisterTheme.typography.caption,
+                    color = colors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
-        BasicTextField(state.query, { onIntent(SearchIntent.EditQuery(it)) },
-            Modifier.fillMaxWidth().padding(start = AssisterSpacing.xl, end = AssisterSpacing.xl, top = AssisterSpacing.l)
+        BasicTextField(
+            value = state.query,
+            onValueChange = { onIntent(SearchIntent.EditQuery(it)) },
+            modifier = Modifier.fillMaxWidth().padding(start = AssisterSpacing.xl, end = AssisterSpacing.xl, top = AssisterSpacing.l)
                 .heightIn(min = AssisterSizes.Android.touchTarget).background(colors.surfaceRaised, AssisterTheme.shapes.control)
                 .border(AssisterSizes.Stroke.hairline, if (queryFocused) colors.accent else colors.controlBorder, AssisterTheme.shapes.control)
                 .padding(horizontal = AssisterSpacing.l).wrapContentHeight(Alignment.CenterVertically).focusRequester(focus).onFocusChanged { queryFocused = it.isFocused }
                 .semantics { contentDescription = if (state.projectScoped) "Поиск в проекте" else "Поиск проектов и карточек" },
-            singleLine = true, readOnly = state.saving || editing, textStyle = AssisterTheme.typography.body.copy(color = colors.textPrimary),
-            cursorBrush = SolidColor(colors.accent), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            singleLine = true,
+            readOnly = state.saving || editing,
+            textStyle = AssisterTheme.typography.body.copy(color = colors.textPrimary),
+            cursorBrush = SolidColor(colors.accent),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onIntent(if (state.textCommand != null) SearchIntent.EditTextCommand else SearchIntent.OpenSelection) }),
             decorationBox = { field -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
                 Text("⌕", style = AssisterTheme.typography.screenTitle, color = colors.textMuted)
@@ -95,16 +109,21 @@ internal fun SearchScreen(state: SearchUiState, onIntent: (SearchIntent) -> Unit
                     if (state.query.isEmpty()) Text(if (state.projectScoped) "Найти карточку" else "Поиск проектов и карточек", style = AssisterTheme.typography.body, color = colors.textMuted)
                     field()
                 }
-            } })
+            } },
+        )
         Row(Modifier.fillMaxWidth().padding(start = AssisterSpacing.xl, end = AssisterSpacing.xl, top = AssisterSpacing.s), horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
             listOf(false to "Активные", true to "Архив").forEach { (archive, label) ->
                 val selected = if (archive) state.includeArchive else state.includeActive
-                Box(Modifier.heightIn(min = AssisterSizes.Android.touchTarget).background(if (selected) colors.chipSelected else colors.bgBase, CircleShape)
-                    .border(AssisterSizes.Stroke.hairline, if (selected) colors.chipSelectedBorder else colors.borderStrong, CircleShape)
-                    .toggleable(selected, enabled = !state.saving && !editing, role = Role.Checkbox) { onIntent(if (archive) SearchIntent.ToggleArchive else SearchIntent.ToggleActive) }
-                    .padding(horizontal = AssisterSpacing.l), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.heightIn(min = AssisterSizes.Android.touchTarget).background(if (selected) colors.chipSelected else colors.bgBase, CircleShape)
+                        .border(AssisterSizes.Stroke.hairline, if (selected) colors.chipSelectedBorder else colors.borderStrong, CircleShape)
+                        .toggleable(selected, enabled = !state.saving && !editing, role = Role.Checkbox) { onIntent(if (archive) SearchIntent.ToggleArchive else SearchIntent.ToggleActive) }
+                        .padding(horizontal = AssisterSpacing.l),
+                    contentAlignment = Alignment.Center,
+                    content = {
                     Text(if (selected) "$label  ✓" else label, style = AssisterTheme.typography.body, color = colors.textPrimary)
-                }
+                },
+                )
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -116,12 +135,22 @@ internal fun SearchScreen(state: SearchUiState, onIntent: (SearchIntent) -> Unit
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(vertical = AssisterSpacing.s)) {
             when {
                 state.textCommand != null -> item(key = "text-command") {
-                    Text("${state.textCommand} · Редактировать и продолжить", Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget)
-                        .clickable(role = Role.Button) { onIntent(SearchIntent.EditTextCommand) }.padding(AssisterSpacing.xl), style = AssisterTheme.typography.body, color = colors.textPrimary)
+                    Text(
+                        text = "${state.textCommand} · Редактировать и продолжить",
+                        modifier = Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget)
+                            .clickable(role = Role.Button) { onIntent(SearchIntent.EditTextCommand) }.padding(AssisterSpacing.xl),
+                        style = AssisterTheme.typography.body,
+                        color = colors.textPrimary,
+                    )
                 }
                 state.failed -> item(key = "error") {
-                    Text("Не удалось выполнить поиск. Повторить", Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget)
-                        .clickable(role = Role.Button) { onIntent(SearchIntent.Retry) }.padding(AssisterSpacing.xl), style = AssisterTheme.typography.body, color = colors.danger)
+                    Text(
+                        text = "Не удалось выполнить поиск. Повторить",
+                        modifier = Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget)
+                            .clickable(role = Role.Button) { onIntent(SearchIntent.Retry) }.padding(AssisterSpacing.xl),
+                        style = AssisterTheme.typography.body,
+                        color = colors.danger,
+                    )
                 }
                 state.loading -> item(key = "loading") { Text("Поиск…", Modifier.padding(AssisterSpacing.xl), style = AssisterTheme.typography.body, color = colors.textSecondary) }
                 state.items.isEmpty() && state.query.isNotBlank() -> item(key = "empty") {
@@ -149,8 +178,11 @@ internal fun SearchScreen(state: SearchUiState, onIntent: (SearchIntent) -> Unit
         }
     }
     val selectedItem = state.items.firstOrNull { it.id == sheetId }
-    AnimatedVisibility(visible = sheetId != null && selectedItem != null,
-        enter = fadeIn(), exit = fadeOut()) {
+    AnimatedVisibility(
+        visible = sheetId != null && selectedItem != null,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        content = {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().background(colors.scrim)
                 .semantics { contentDescription = "Закрыть команды" }
@@ -160,36 +192,50 @@ internal fun SearchScreen(state: SearchUiState, onIntent: (SearchIntent) -> Unit
                 modifier = Modifier.align(Alignment.BottomCenter),
                 enter = slideInVertically { it } + fadeIn(),
                 exit = slideOutVertically { it } + fadeOut(),
-            ) {
-                Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).clip(AssisterTheme.shapes.sheet)
-                    .background(colors.surfaceRaised).border(AssisterSizes.Stroke.hairline, colors.borderStrong, AssisterTheme.shapes.sheet)
-                    .navigationBarsPadding().verticalScroll(rememberScrollState()).padding(AssisterSpacing.xl)
-                    .semantics { paneTitle = "Команды результата" }, verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Действия", style = AssisterTheme.typography.bodyStrong, color = colors.textPrimary)
-                            Text(selectedItem?.title.orEmpty(), style = AssisterTheme.typography.caption, color = colors.textSecondary)
+                content = {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight).clip(AssisterTheme.shapes.sheet)
+                            .background(colors.surfaceRaised).border(AssisterSizes.Stroke.hairline, colors.borderStrong, AssisterTheme.shapes.sheet)
+                            .navigationBarsPadding().verticalScroll(rememberScrollState()).padding(AssisterSpacing.xl)
+                            .semantics { paneTitle = "Команды результата" },
+                        verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s),
+                        content = {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Действия", style = AssisterTheme.typography.bodyStrong, color = colors.textPrimary)
+                                Text(selectedItem?.title.orEmpty(), style = AssisterTheme.typography.caption, color = colors.textSecondary)
+                            }
+                            Box(
+                                modifier = Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Закрыть команды" }
+                                    .clickable(enabled = !state.saving, role = Role.Button) { dismissSheet() },
+                                contentAlignment = Alignment.Center,
+                                content = {
+                                Text("×", style = AssisterTheme.typography.screenTitle, color = colors.textSecondary)
+                            },
+                            )
                         }
-                        Box(Modifier.size(AssisterSizes.Android.touchTarget).semantics { contentDescription = "Закрыть команды" }
-                            .clickable(enabled = !state.saving, role = Role.Button) { dismissSheet() }, contentAlignment = Alignment.Center) {
-                            Text("×", style = AssisterTheme.typography.screenTitle, color = colors.textSecondary)
+                        val editor = state.deadlineEditor
+                        if (editor != null) SearchDeadlineField(editor, state.saving, onIntent)
+                        else if (state.selectedId == sheetId) state.commands.forEach { command ->
+                            Text(
+                                text = command.label,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget)
+                                    .clickable(enabled = !state.saving, role = Role.Button) {
+                                        val id = sheetId ?: return@clickable
+                                        onIntent(SearchIntent.RunCommand(id, command.command))
+                                        if (command.command != SearchCommand.EditDeadline) sheetId = null
+                                    }.wrapContentHeight(Alignment.CenterVertically).padding(horizontal = AssisterSpacing.s),
+                                style = AssisterTheme.typography.body,
+                                color = colors.textPrimary,
+                            )
                         }
-                    }
-                    val editor = state.deadlineEditor
-                    if (editor != null) SearchDeadlineField(editor, state.saving, onIntent)
-                    else if (state.selectedId == sheetId) state.commands.forEach { command ->
-                        Text(command.label, Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget)
-                            .clickable(enabled = !state.saving, role = Role.Button) {
-                                val id = sheetId ?: return@clickable
-                                onIntent(SearchIntent.RunCommand(id, command.command))
-                                if (command.command != SearchCommand.EditDeadline) sheetId = null
-                            }.wrapContentHeight(Alignment.CenterVertically).padding(horizontal = AssisterSpacing.s),
-                            style = AssisterTheme.typography.body, color = colors.textPrimary)
-                    }
-                }
-            }
+                    },
+                    )
+                },
+            )
         }
-    }
+    },
+    )
 }
 }
 

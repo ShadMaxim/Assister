@@ -15,12 +15,13 @@ import app.assister.quickadd.ui.preview.previewQuickAddChips
 @Composable
 fun QuickAddChips(chips: List<QuickAddChip>, enabled: Boolean, onIntent: (QuickAddIntent) -> Unit, modifier: Modifier = Modifier) {
     FlowRow(
-        modifier,
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(QuickAddChipsDimens.spacingS),
         verticalArrangement = Arrangement.spacedBy(QuickAddChipsDimens.spacingS),
-    ) {
-        chips.forEach { chip -> QuickAddChipButton(chip, enabled) { onIntent(QuickAddIntent.ToggleChip(chip.kind)) } }
-    }
+        content = {
+            chips.forEach { chip -> QuickAddChipButton(chip, enabled) { onIntent(QuickAddIntent.ToggleChip(chip.kind)) } }
+        },
+    )
 }
 
 @Composable

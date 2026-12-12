@@ -60,76 +60,85 @@ internal fun WeekArchiveScreen(
     }
     Row(modifier.background(colors.bgBase)) {
         Column(
-            Modifier.width(WeekArchiveScreenDimens.sidebar).fillMaxHeight()
+            modifier = Modifier.width(WeekArchiveScreenDimens.sidebar).fillMaxHeight()
                 .background(colors.surfaceSidebar).verticalScroll(rememberScrollState()).padding(WeekArchiveScreenDimens.spacingM),
             verticalArrangement = Arrangement.spacedBy(WeekArchiveScreenDimens.spacingS),
-        ) {
-            Text("Архив · ${state.projectName}", style = type.bodyStrong, color = colors.textPrimary)
-            Text(if (state.isInbox) "← Входящие" else "← Доска", Modifier.clickable(onClick = onBack).padding(WeekArchiveScreenDimens.spacingS), style = type.body, color = colors.textSecondary)
-            if (state.isInbox) {
-                ArchiveWeekPicker(state.weeks, state.selectedWeek, onSelect, Modifier.fillMaxWidth())
-            } else {
-                state.weeks.forEach { week ->
-                    Column(
-                        modifier = Modifier.fillMaxWidth()
-                            .background(if (week.start == state.selectedWeek) colors.surfaceSelected else colors.surfaceSidebar, AssisterTheme.shapes.item)
-                            .clickable { onSelect(week.start) }.padding(WeekArchiveScreenDimens.spacingS),
-                    ) {
-                        Text(week.dates, style = type.bodyStrong, color = colors.textPrimary)
-                        Text(if (state.isInbox) "✓${week.archived}" else "✓${week.archived} · ↻${week.carried} · ↑${week.raised}", style = type.meta, color = colors.textMuted)
+            content = {
+                Text("Архив · ${state.projectName}", style = type.bodyStrong, color = colors.textPrimary)
+                Text(if (state.isInbox) "← Входящие" else "← Доска", Modifier.clickable(onClick = onBack).padding(WeekArchiveScreenDimens.spacingS), style = type.body, color = colors.textSecondary)
+                if (state.isInbox) {
+                    ArchiveWeekPicker(state.weeks, state.selectedWeek, onSelect, Modifier.fillMaxWidth())
+                } else {
+                    state.weeks.forEach { week ->
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                                .background(if (week.start == state.selectedWeek) colors.surfaceSelected else colors.surfaceSidebar, AssisterTheme.shapes.item)
+                                .clickable { onSelect(week.start) }.padding(WeekArchiveScreenDimens.spacingS),
+                            content = {
+                                Text(week.dates, style = type.bodyStrong, color = colors.textPrimary)
+                                Text(if (state.isInbox) "✓${week.archived}" else "✓${week.archived} · ↻${week.carried} · ↑${week.raised}", style = type.meta, color = colors.textMuted)
+                            },
+                        )
                     }
                 }
-            }
-        }
+            },
+        )
         Column(
-            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(WeekArchiveScreenDimens.spacingXl),
+            modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(WeekArchiveScreenDimens.spacingXl),
             verticalArrangement = Arrangement.spacedBy(WeekArchiveScreenDimens.spacingM),
-        ) {
-            when {
-                state.loading -> Text("Загрузка…", style = type.body, color = colors.textMuted)
-                state.error -> Text("Не удалось загрузить архив.", style = type.body, color = colors.danger)
-                state.weeks.isEmpty() -> Text(if (state.isInbox) "В архиве входящих пока нет закрытых карточек" else "В архиве проекта пока нет закрытых карточек", style = type.body, color = colors.textMuted)
-                else -> {
-                    val week = state.weeks.firstOrNull { it.start == state.selectedWeek }
-                    if (week == null) {
-                        Text("За выбранную неделю нет архивных карточек", style = type.body, color = colors.textMuted)
-                    } else {
-                        Text(week.dates, style = type.screenTitle, color = colors.textPrimary)
-                        Text(if (state.isInbox) "Закрыто ${week.archived}" else "Закрыто ${week.archived} · Перенесено ${week.carried} · Из плана ${week.raised}", style = type.body, color = colors.textSecondary)
-                        state.cards.forEach { card ->
-                            val selected = card.id == state.selectedCard
-                            Row(modifier = Modifier.fillMaxWidth()
-                                .then(if (selected) Modifier.bringIntoViewRequester(selectedCardRequester) else Modifier)
-                                .semantics { this.selected = selected }
-                                .background(if (selected) colors.surfaceSelected else colors.surfaceRaised, AssisterTheme.shapes.card)
-                                .border(WeekArchiveScreenDimens.hairlineStroke, if (selected) colors.borderStrong else colors.borderDefault, AssisterTheme.shapes.card)
-                                .clickable { onSelectCard(card.id) }
-                                .padding(WeekArchiveScreenDimens.spacingM)) {
-                                Text(card.title, Modifier.weight(1f), style = type.body, color = colors.textPrimary)
-                                val details = listOfNotNull(card.doneAt?.let { "выполнено $it" }, card.carryCount.takeIf { it > 0 }?.let { "↻$it" }).joinToString(" · ")
-                                Text(details, style = type.meta, color = colors.textMuted)
+            content = {
+                when {
+                    state.loading -> Text("Загрузка…", style = type.body, color = colors.textMuted)
+                    state.error -> Text("Не удалось загрузить архив.", style = type.body, color = colors.danger)
+                    state.weeks.isEmpty() -> Text(if (state.isInbox) "В архиве входящих пока нет закрытых карточек" else "В архиве проекта пока нет закрытых карточек", style = type.body, color = colors.textMuted)
+                    else -> {
+                        val week = state.weeks.firstOrNull { it.start == state.selectedWeek }
+                        if (week == null) {
+                            Text("За выбранную неделю нет архивных карточек", style = type.body, color = colors.textMuted)
+                        } else {
+                            Text(week.dates, style = type.screenTitle, color = colors.textPrimary)
+                            Text(if (state.isInbox) "Закрыто ${week.archived}" else "Закрыто ${week.archived} · Перенесено ${week.carried} · Из плана ${week.raised}", style = type.body, color = colors.textSecondary)
+                            state.cards.forEach { card ->
+                                val selected = card.id == state.selectedCard
+                                Row(
+                                    modifier = Modifier.fillMaxWidth()
+                                        .then(if (selected) Modifier.bringIntoViewRequester(selectedCardRequester) else Modifier)
+                                        .semantics { this.selected = selected }
+                                        .background(if (selected) colors.surfaceSelected else colors.surfaceRaised, AssisterTheme.shapes.card)
+                                        .border(WeekArchiveScreenDimens.hairlineStroke, if (selected) colors.borderStrong else colors.borderDefault, AssisterTheme.shapes.card)
+                                        .clickable { onSelectCard(card.id) }
+                                        .padding(WeekArchiveScreenDimens.spacingM),
+                                    content = {
+                                    Text(card.title, Modifier.weight(1f), style = type.body, color = colors.textPrimary)
+                                    val details = listOfNotNull(card.doneAt?.let { "выполнено $it" }, card.carryCount.takeIf { it > 0 }?.let { "↻$it" }).joinToString(" · ")
+                                    Text(details, style = type.meta, color = colors.textMuted)
+                                },
+                                )
                             }
-                        }
-                        if (state.selectedCard != null) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(WeekArchiveScreenDimens.spacingS), verticalAlignment = Alignment.CenterVertically) {
-                                Text(text = if (state.returning) "Возвращаем…" else "Вернуть в работу",
-                                    modifier = Modifier.semantics { contentDescription = "Вернуть в работу" }
-                                        .background(if (state.returnEnabled) colors.surfaceSelected else colors.surfaceRaised, AssisterTheme.shapes.item)
-                                        .clickable(enabled = state.returnEnabled, role = Role.Button, onClick = onReturnCard)
-                                        .padding(WeekArchiveScreenDimens.spacingS),
-                                    style = type.bodyStrong, color = if (state.returnEnabled) colors.textPrimary else colors.textMuted)
-                                Text("⇧R", style = type.meta, color = colors.textMuted)
-                            }
-                            state.returnMessage?.let { Text(it, style = type.caption, color = colors.danger) }
-                            state.returnHint?.let {
-                                Text("ЧТО СДЕЛАЕТ «ВЕРНУТЬ В РАБОТУ»", style = type.meta, color = colors.textMuted)
-                                Text(it, style = type.caption, color = colors.textSecondary)
+                            if (state.selectedCard != null) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(WeekArchiveScreenDimens.spacingS), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = if (state.returning) "Возвращаем…" else "Вернуть в работу",
+                                        modifier = Modifier.semantics { contentDescription = "Вернуть в работу" }
+                                            .background(if (state.returnEnabled) colors.surfaceSelected else colors.surfaceRaised, AssisterTheme.shapes.item)
+                                            .clickable(enabled = state.returnEnabled, role = Role.Button, onClick = onReturnCard)
+                                            .padding(WeekArchiveScreenDimens.spacingS),
+                                        style = type.bodyStrong,
+                                        color = if (state.returnEnabled) colors.textPrimary else colors.textMuted,
+                                    )
+                                    Text("⇧R", style = type.meta, color = colors.textMuted)
+                                }
+                                state.returnMessage?.let { Text(it, style = type.caption, color = colors.danger) }
+                                state.returnHint?.let {
+                                    Text("ЧТО СДЕЛАЕТ «ВЕРНУТЬ В РАБОТУ»", style = type.meta, color = colors.textMuted)
+                                    Text(it, style = type.caption, color = colors.textSecondary)
+                                }
                             }
                         }
                     }
                 }
-            }
-        }
+            },
+        )
     }
 }
 

@@ -58,81 +58,84 @@ internal fun InboxScreen(state: InboxUiState, onIntent: (InboxIntent) -> Unit, m
     var panelFocused by remember { mutableStateOf(false) }
     var initialFocusSet by remember { mutableStateOf(false) }
     val triage = state.triage
-    BoxWithConstraints(modifier.onPreviewKeyEvent { event ->
-        when {
-            event.type != KeyEventType.KeyDown -> false
-            event.isMetaPressed && event.key == Key.Z && !event.isShiftPressed && !event.isAltPressed &&
-                !event.isCtrlPressed && !quickFocused && !deadlineFocused -> {
-                val notice = state.undoNotice ?: return@onPreviewKeyEvent false
-                onIntent(InboxIntent.UndoMove(notice.id))
-                true
-            }
-            event.isMetaPressed || event.isAltPressed || event.isCtrlPressed || event.isShiftPressed -> false
-            triage != null && event.key == Key.Escape -> {
-                onIntent(InboxIntent.CancelTriage)
-                true
-            }
-            quickFocused && (event.key == Key.Escape || event.key == Key.DirectionDown) -> {
-                if (triage == null) {
-                    listFocus.requestFocus()
-                    if (state.selectedCardId == null) onIntent(InboxIntent.MoveSelection(1))
-                } else {
-                    panelFocus.requestFocus()
-                }
-                true
-            }
-            quickFocused || deadlineFocused -> false
-            triage != null && event.key == Key.D -> {
-                if (!triage.saving) deadlineFocus.requestFocus()
-                true
-            }
-            else -> {
-                val intent = inboxKeyboardIntent(event, state, panelFocused) ?: return@onPreviewKeyEvent false
-                onIntent(intent)
-                true
-            }
-        }
-    }) {
-        val showList = triage == null || maxWidth >= InboxScreenDimens.cardPanel + InboxScreenDimens.column
-        Row(Modifier.fillMaxSize()) {
-            if (showList) {
-                InboxList(
-                    state = state,
-                    onIntent = onIntent,
-                    quickFieldModifier = Modifier.focusRequester(quickFocus).onFocusChanged { quickFocused = it.isFocused },
-                    modifier = Modifier.weight(1f).fillMaxHeight().focusRequester(listFocus).focusable(),
-                )
-            }
-            if (triage != null) {
-                InboxTriagePanel(
-                    triage = triage,
-                    onIntent = onIntent,
-                    deadlineModifier = Modifier.focusRequester(deadlineFocus).onFocusChanged { deadlineFocused = it.isFocused },
-                    onDeadlineDone = { panelFocus.requestFocus() },
-                    modifier = (if (showList) Modifier.width(InboxScreenDimens.cardPanel) else Modifier.weight(1f))
-                        .fillMaxHeight().focusRequester(panelFocus).onFocusChanged { panelFocused = it.isFocused }.focusable(),
-                )
-            }
-        }
-        LaunchedEffect(triage?.cardId) {
+    BoxWithConstraints(
+        modifier = modifier.onPreviewKeyEvent { event ->
             when {
-                triage != null -> panelFocus.requestFocus()
-                initialFocusSet -> listFocus.requestFocus()
-                else -> quickFocus.requestFocus()
+                event.type != KeyEventType.KeyDown -> false
+                event.isMetaPressed && event.key == Key.Z && !event.isShiftPressed && !event.isAltPressed &&
+                    !event.isCtrlPressed && !quickFocused && !deadlineFocused -> {
+                    val notice = state.undoNotice ?: return@onPreviewKeyEvent false
+                    onIntent(InboxIntent.UndoMove(notice.id))
+                    true
+                }
+                event.isMetaPressed || event.isAltPressed || event.isCtrlPressed || event.isShiftPressed -> false
+                triage != null && event.key == Key.Escape -> {
+                    onIntent(InboxIntent.CancelTriage)
+                    true
+                }
+                quickFocused && (event.key == Key.Escape || event.key == Key.DirectionDown) -> {
+                    if (triage == null) {
+                        listFocus.requestFocus()
+                        if (state.selectedCardId == null) onIntent(InboxIntent.MoveSelection(1))
+                    } else {
+                        panelFocus.requestFocus()
+                    }
+                    true
+                }
+                quickFocused || deadlineFocused -> false
+                triage != null && event.key == Key.D -> {
+                    if (!triage.saving) deadlineFocus.requestFocus()
+                    true
+                }
+                else -> {
+                    val intent = inboxKeyboardIntent(event, state, panelFocused) ?: return@onPreviewKeyEvent false
+                    onIntent(intent)
+                    true
+                }
             }
-            initialFocusSet = true
-        }
-        state.undoNotice?.let { notice ->
-            AssisterUndoNotice(
-                message = notice.message,
-                destination = notice.destination,
-                busy = notice.busy,
-                error = notice.error,
-                onUndo = { onIntent(InboxIntent.UndoMove(notice.id)) },
-                modifier = Modifier.align(Alignment.BottomCenter).padding(InboxScreenDimens.spacingXl),
-            )
-        }
-    }
+        },
+        content = {
+            val showList = triage == null || maxWidth >= InboxScreenDimens.cardPanel + InboxScreenDimens.column
+            Row(Modifier.fillMaxSize()) {
+                if (showList) {
+                    InboxList(
+                        state = state,
+                        onIntent = onIntent,
+                        quickFieldModifier = Modifier.focusRequester(quickFocus).onFocusChanged { quickFocused = it.isFocused },
+                        modifier = Modifier.weight(1f).fillMaxHeight().focusRequester(listFocus).focusable(),
+                    )
+                }
+                if (triage != null) {
+                    InboxTriagePanel(
+                        triage = triage,
+                        onIntent = onIntent,
+                        deadlineModifier = Modifier.focusRequester(deadlineFocus).onFocusChanged { deadlineFocused = it.isFocused },
+                        onDeadlineDone = { panelFocus.requestFocus() },
+                        modifier = (if (showList) Modifier.width(InboxScreenDimens.cardPanel) else Modifier.weight(1f))
+                            .fillMaxHeight().focusRequester(panelFocus).onFocusChanged { panelFocused = it.isFocused }.focusable(),
+                    )
+                }
+            }
+            LaunchedEffect(triage?.cardId) {
+                when {
+                    triage != null -> panelFocus.requestFocus()
+                    initialFocusSet -> listFocus.requestFocus()
+                    else -> quickFocus.requestFocus()
+                }
+                initialFocusSet = true
+            }
+            state.undoNotice?.let { notice ->
+                AssisterUndoNotice(
+                    message = notice.message,
+                    destination = notice.destination,
+                    busy = notice.busy,
+                    error = notice.error,
+                    onUndo = { onIntent(InboxIntent.UndoMove(notice.id)) },
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(InboxScreenDimens.spacingXl),
+                )
+            }
+        },
+    )
 }
 
 private fun inboxKeyboardIntent(event: KeyEvent, state: InboxUiState, panelFocused: Boolean): InboxIntent? {

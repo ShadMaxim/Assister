@@ -13,8 +13,33 @@ internal data class KotlinCallStyleViolation(
     val message: String,
 )
 
-/** PSI-based inspection so commas in nested expressions, strings and lambdas are handled structurally. */
+/**
+ * PSI-based inspection so commas in nested expressions, strings and lambdas are handled structurally.
+ *
+ * Аргументы, попадающие в `vararg`-параметр, нельзя передать по имени, а PSI без резолва не знает, какой параметр
+ * vararg. Поэтому функции с vararg перечислены явно в [varargFunctions]: у них неименованные аргументы в скобках
+ * разрешены, но каждый аргумент по-прежнему начинается с новой строки, а остальные аргументы (например, завершающая
+ * лямбда `content` у `CompositionLocalProvider`) должны быть именованными.
+ */
 internal object KotlinCallStyleAnalyzer {
+    /** Функции, чьи позиционные аргументы в скобках попадают в vararg-параметр. */
+    val varargFunctions: Set<String> = setOf(
+        "listOf",
+        "listOfNotNull",
+        "mutableListOf",
+        "arrayListOf",
+        "persistentListOf",
+        "setOf",
+        "mutableSetOf",
+        "persistentSetOf",
+        "mapOf",
+        "mutableMapOf",
+        "persistentMapOf",
+        "arrayOf",
+        "ProcessBuilder",
+        "CompositionLocalProvider",
+    )
+
     @OptIn(org.jetbrains.kotlin.CoreEnvironmentDeprecation::class, CompilerConfiguration.Internals::class)
     fun inspect(source: String): List<KotlinCallStyleViolation> {
         val disposable = Disposer.newDisposable()
@@ -38,7 +63,11 @@ internal object KotlinCallStyleAnalyzer {
                             file.text.substring(0, argument.textRange.startOffset).count { it == '\n' }
                         }
                         if (lineByArgument.first() == lineByArgument.last()) return
-                        val hasUnnamed = arguments.any { it.getArgumentName() == null }
+                        val isVararg = expression.calleeExpression?.text in varargFunctions
+                        val hasUnnamed = arguments.any { argument ->
+                            argument.getArgumentName() == null &&
+                                !(isVararg && argument !is org.jetbrains.kotlin.psi.KtLambdaArgument)
+                        }
                         val hasSameLine = lineByArgument.zipWithNext().any { (a, b) -> a == b }
                         if (hasUnnamed || hasSameLine) {
                             add(KotlinCallStyleViolation(lineByArgument.first() + 1, buildString {

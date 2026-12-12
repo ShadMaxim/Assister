@@ -77,39 +77,57 @@ internal fun BoardColumn(column: ColumnItem, columns: List<ColumnItem>, onIntent
             .then(if (isDragTarget) Modifier.border(BoardColumnDimens.hairlineStroke, colors.accent, AssisterTheme.shapes.item) else Modifier)
             .verticalScroll(verticalScroll),
         verticalArrangement = Arrangement.spacedBy(BoardColumnDimens.spacingXs),
-    ) {
-        ColumnHeader(column, onIntent, renaming, renameFailed, deleting, deleteFailed, moving, moveFailed, canMoveLeft, canMoveRight, onMove, onDragStart, onDragUpdate, onDragEnd, onDragCancel)
-        column.progress?.let { progress ->
-            Box(Modifier.fillMaxWidth().padding(horizontal = BoardColumnDimens.spacingColumnInset).padding(bottom = BoardColumnDimens.spacingXs)) {
-                Box(Modifier.fillMaxWidth().height(BoardColumnDimens.progressStroke).background(colors.track)
-                    .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) }) {
-                    Box(Modifier.fillMaxWidth(progress).height(BoardColumnDimens.progressStroke).background(colors.accent))
+        content = {
+            ColumnHeader(column, onIntent, renaming, renameFailed, deleting, deleteFailed, moving, moveFailed, canMoveLeft, canMoveRight, onMove, onDragStart, onDragUpdate, onDragEnd, onDragCancel)
+            column.progress?.let { progress ->
+                Box(Modifier.fillMaxWidth().padding(horizontal = BoardColumnDimens.spacingColumnInset).padding(bottom = BoardColumnDimens.spacingXs)) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(BoardColumnDimens.progressStroke).background(colors.track)
+                            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) },
+                        content = {
+                        Box(Modifier.fillMaxWidth(progress).height(BoardColumnDimens.progressStroke).background(colors.accent))
+                    },
+                    )
                 }
             }
-        }
-        @Composable fun renderCard(card: app.assister.board.api.CardItem) {
-            key(card.id) {
-                if (cardDrag?.targetColumnId == column.id && cardDrag.beforeCardId == card.id) CardInsertionMarker()
-                BoardCard(card = card, columns = columns, currentColumnId = column.id, onIntent = onIntent, selected = card.id == selectedCardId, dragging = cardDrag?.id == card.id,
-                    moving = card.id in movingCards, moveFailed = card.id in cardMoveFailures,
-                    onBounds = { onCardBounds(card.id, it) }, onDispose = { onCardDispose(card.id) },
-                    onDragStart = { onCardDragStart(card.id, it) }, onDragUpdate = { onCardDragUpdate(card.id, it) },
-                    onDragEnd = { onCardDragEnd(card.id) }, onDragCancel = onCardDragCancel)
+            @Composable fun renderCard(card: app.assister.board.api.CardItem) {
+                key(card.id) {
+                    if (cardDrag?.targetColumnId == column.id && cardDrag.beforeCardId == card.id) CardInsertionMarker()
+                    BoardCard(
+                        card = card,
+                        columns = columns,
+                        currentColumnId = column.id,
+                        onIntent = onIntent,
+                        selected = card.id == selectedCardId,
+                        dragging = cardDrag?.id == card.id,
+                        moving = card.id in movingCards,
+                        moveFailed = card.id in cardMoveFailures,
+                        onBounds = { onCardBounds(card.id, it) },
+                        onDispose = { onCardDispose(card.id) },
+                        onDragStart = { onCardDragStart(card.id, it) },
+                        onDragUpdate = { onCardDragUpdate(card.id, it) },
+                        onDragEnd = { onCardDragEnd(card.id) },
+                        onDragCancel = onCardDragCancel,
+                    )
+                }
             }
-        }
-        column.cards.filterNot { it.isDone }.forEach { renderCard(it) }
-        val doneCount = column.allCards.count { it.isDone }
-        if (doneCount > 0) {
-            Row(Modifier.fillMaxWidth().semantics { stateDescription = if (doneExpanded) "Развернуто" else "Свернуто" }
-                .clickable(role = Role.Button, onClick = onToggleDone).padding(BoardColumnDimens.spacingColumnInset)) {
-                Text("Выполнено · $doneCount", Modifier.weight(1f), style = typography.caption, color = colors.textSecondary)
-                Text(if (doneExpanded) "скрыть" else "показать", style = typography.meta, color = colors.textSecondary)
+            column.cards.filterNot { it.isDone }.forEach { renderCard(it) }
+            val doneCount = column.allCards.count { it.isDone }
+            if (doneCount > 0) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().semantics { stateDescription = if (doneExpanded) "Развернуто" else "Свернуто" }
+                        .clickable(role = Role.Button, onClick = onToggleDone).padding(BoardColumnDimens.spacingColumnInset),
+                    content = {
+                    Text("Выполнено · $doneCount", Modifier.weight(1f), style = typography.caption, color = colors.textSecondary)
+                    Text(if (doneExpanded) "скрыть" else "показать", style = typography.meta, color = colors.textSecondary)
+                },
+                )
+                if (doneExpanded) column.cards.filter { it.isDone }.forEach { renderCard(it) }
             }
-            if (doneExpanded) column.cards.filter { it.isDone }.forEach { renderCard(it) }
-        }
-        if (cardDrag?.targetColumnId == column.id && cardDrag.beforeCardId == null) CardInsertionMarker()
-        AddCardControl(column.title, addRequest, onDismiss = { boardFocus.requestFocus() }) { onIntent(BoardIntent.AddCard(column.id, it)) }
-    }
+            if (cardDrag?.targetColumnId == column.id && cardDrag.beforeCardId == null) CardInsertionMarker()
+            AddCardControl(column.title, addRequest, onDismiss = { boardFocus.requestFocus() }) { onIntent(BoardIntent.AddCard(column.id, it)) }
+        },
+    )
 }
 
 @Composable
@@ -118,13 +136,38 @@ private fun BoardColumn_CurrentPreview() {
     AssisterPreview {
         val focus = remember { FocusRequester() }
         BoardColumn(
-            column = previewBoardColumn, columns = previewBoard.columns, onIntent = {}, renaming = false, renameFailed = false,
-            deleting = false, deleteFailed = false, moving = false, moveFailed = false, canMoveLeft = false,
-            canMoveRight = false, isDragTarget = false, onMove = {}, onDragStart = {}, onDragUpdate = {}, onDragEnd = {},
-            onDragCancel = {}, cardDrag = null, movingCards = emptySet(), cardMoveFailures = emptySet(),
-            selectedCardId = null, addRequest = 0, boardFocus = focus, onColumnBounds = {}, onColumnDispose = {},
-            onScrollState = {}, onCardBounds = { _, _ -> }, onCardDispose = {}, onCardDragStart = { _, _ -> },
-            onCardDragUpdate = { _, _ -> }, onCardDragEnd = {}, onCardDragCancel = {},
+            column = previewBoardColumn,
+            columns = previewBoard.columns,
+            onIntent = {},
+            renaming = false,
+            renameFailed = false,
+            deleting = false,
+            deleteFailed = false,
+            moving = false,
+            moveFailed = false,
+            canMoveLeft = false,
+            canMoveRight = false,
+            isDragTarget = false,
+            onMove = {},
+            onDragStart = {},
+            onDragUpdate = {},
+            onDragEnd = {},
+            onDragCancel = {},
+            cardDrag = null,
+            movingCards = emptySet(),
+            cardMoveFailures = emptySet(),
+            selectedCardId = null,
+            addRequest = 0,
+            boardFocus = focus,
+            onColumnBounds = {},
+            onColumnDispose = {},
+            onScrollState = {},
+            onCardBounds = { _, _ -> },
+            onCardDispose = {},
+            onCardDragStart = { _, _ -> },
+            onCardDragUpdate = { _, _ -> },
+            onCardDragEnd = {},
+            onCardDragCancel = {},
         )
     }
 }
@@ -135,13 +178,38 @@ private fun BoardColumn_EmptyCustomPreview() {
     AssisterPreview {
         val focus = remember { FocusRequester() }
         BoardColumn(
-            column = previewCustomColumn, columns = previewBoard.columns, onIntent = {}, renaming = false, renameFailed = false,
-            deleting = false, deleteFailed = false, moving = false, moveFailed = false, canMoveLeft = false,
-            canMoveRight = false, isDragTarget = false, onMove = {}, onDragStart = {}, onDragUpdate = {}, onDragEnd = {},
-            onDragCancel = {}, cardDrag = null, movingCards = emptySet(), cardMoveFailures = emptySet(),
-            selectedCardId = null, addRequest = 0, boardFocus = focus, onColumnBounds = {}, onColumnDispose = {},
-            onScrollState = {}, onCardBounds = { _, _ -> }, onCardDispose = {}, onCardDragStart = { _, _ -> },
-            onCardDragUpdate = { _, _ -> }, onCardDragEnd = {}, onCardDragCancel = {},
+            column = previewCustomColumn,
+            columns = previewBoard.columns,
+            onIntent = {},
+            renaming = false,
+            renameFailed = false,
+            deleting = false,
+            deleteFailed = false,
+            moving = false,
+            moveFailed = false,
+            canMoveLeft = false,
+            canMoveRight = false,
+            isDragTarget = false,
+            onMove = {},
+            onDragStart = {},
+            onDragUpdate = {},
+            onDragEnd = {},
+            onDragCancel = {},
+            cardDrag = null,
+            movingCards = emptySet(),
+            cardMoveFailures = emptySet(),
+            selectedCardId = null,
+            addRequest = 0,
+            boardFocus = focus,
+            onColumnBounds = {},
+            onColumnDispose = {},
+            onScrollState = {},
+            onCardBounds = { _, _ -> },
+            onCardDispose = {},
+            onCardDragStart = { _, _ -> },
+            onCardDragUpdate = { _, _ -> },
+            onCardDragEnd = {},
+            onCardDragCancel = {},
         )
     }
 }
@@ -155,13 +223,38 @@ private fun BoardColumnStatePreview(
     AssisterPreview {
         val focus = remember { FocusRequester() }
         BoardColumn(
-            column = column, columns = previewBoard.columns, onIntent = {}, renaming = renaming, renameFailed = renameFailed,
-            deleting = deleting, deleteFailed = deleteFailed, moving = moving, moveFailed = moveFailed, canMoveLeft = true,
-            canMoveRight = true, isDragTarget = isDragTarget, onMove = {}, onDragStart = {}, onDragUpdate = {}, onDragEnd = {},
-            onDragCancel = {}, cardDrag = null, movingCards = movingCards, cardMoveFailures = cardMoveFailures,
-            selectedCardId = selectedCardId, addRequest = addRequest, boardFocus = focus, onColumnBounds = {}, onColumnDispose = {},
-            onScrollState = {}, onCardBounds = { _, _ -> }, onCardDispose = {}, onCardDragStart = { _, _ -> },
-            onCardDragUpdate = { _, _ -> }, onCardDragEnd = {}, onCardDragCancel = {},
+            column = column,
+            columns = previewBoard.columns,
+            onIntent = {},
+            renaming = renaming,
+            renameFailed = renameFailed,
+            deleting = deleting,
+            deleteFailed = deleteFailed,
+            moving = moving,
+            moveFailed = moveFailed,
+            canMoveLeft = true,
+            canMoveRight = true,
+            isDragTarget = isDragTarget,
+            onMove = {},
+            onDragStart = {},
+            onDragUpdate = {},
+            onDragEnd = {},
+            onDragCancel = {},
+            cardDrag = null,
+            movingCards = movingCards,
+            cardMoveFailures = cardMoveFailures,
+            selectedCardId = selectedCardId,
+            addRequest = addRequest,
+            boardFocus = focus,
+            onColumnBounds = {},
+            onColumnDispose = {},
+            onScrollState = {},
+            onCardBounds = { _, _ -> },
+            onCardDispose = {},
+            onCardDragStart = { _, _ -> },
+            onCardDragUpdate = { _, _ -> },
+            onCardDragEnd = {},
+            onCardDragCancel = {},
         )
     }
 }

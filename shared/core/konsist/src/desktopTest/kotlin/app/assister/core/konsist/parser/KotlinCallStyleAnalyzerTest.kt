@@ -43,4 +43,75 @@ class KotlinCallStyleAnalyzerTest {
 
         assertEquals(emptyList(), violations)
     }
+
+    @Test
+    fun `accepts unnamed vararg arguments on separate lines`() {
+        val violations = KotlinCallStyleAnalyzer.inspect("""
+            fun sample() {
+            listOf(
+                first,
+                second,
+            )
+            }
+        """.trimIndent())
+
+        assertEquals(emptyList(), violations)
+    }
+
+    @Test
+    fun `reports vararg arguments sharing a line`() {
+        val violations = KotlinCallStyleAnalyzer.inspect("""
+            fun sample() {
+            listOf(first, second,
+                third)
+            }
+        """.trimIndent())
+
+        assertEquals(listOf("each argument must start on a new line"), violations.map { it.message })
+    }
+
+    @Test
+    fun `reports unnamed trailing lambda of vararg call`() {
+        val violations = KotlinCallStyleAnalyzer.inspect("""
+            fun sample() {
+            CompositionLocalProvider(
+                LocalA provides a,
+                LocalB provides b,
+            ) {
+                Content()
+            }
+            }
+        """.trimIndent())
+
+        assertEquals(listOf("all arguments must be named"), violations.map { it.message })
+    }
+
+    @Test
+    fun `accepts named content after vararg arguments`() {
+        val violations = KotlinCallStyleAnalyzer.inspect("""
+            fun sample() {
+            CompositionLocalProvider(
+                LocalA provides a,
+                LocalB provides b,
+                content = { Content() },
+            )
+            }
+        """.trimIndent())
+
+        assertEquals(emptyList(), violations)
+    }
+
+    @Test
+    fun `reports unnamed arguments of functions without vararg`() {
+        val violations = KotlinCallStyleAnalyzer.inspect("""
+            fun sample() {
+            render(
+                first,
+                second,
+            )
+            }
+        """.trimIndent())
+
+        assertEquals(listOf("all arguments must be named"), violations.map { it.message })
+    }
 }

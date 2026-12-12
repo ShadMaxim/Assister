@@ -33,17 +33,20 @@ private object SearchArchiveHintDimens {
 internal fun SearchArchiveHint(text: String) {
     val color = AssisterTheme.colors.borderDefault
     Text(
-        text,
-        Modifier.fillMaxWidth().padding(horizontal = SearchArchiveHintDimens.spacingS).drawBehind {
+        text = text,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = SearchArchiveHintDimens.spacingS).drawBehind {
             drawRoundRect(
-                color, cornerRadius = CornerRadius(SearchArchiveHintDimens.control.toPx()),
+                color = color,
+                cornerRadius = CornerRadius(SearchArchiveHintDimens.control.toPx()),
                 style = Stroke(SearchArchiveHintDimens.hairlineStroke.toPx(), pathEffect = PathEffect.dashPathEffect(
                     floatArrayOf(SearchArchiveHintDimens.spacingXs.toPx(), SearchArchiveHintDimens.spacingXxs.toPx()),
                 )),
             )
         }.padding(horizontal = SearchArchiveHintDimens.spacingToast, vertical = SearchArchiveHintDimens.spacingM),
-        style = AssisterTheme.typography.caption, color = AssisterTheme.colors.textMuted,
-        maxLines = 2, overflow = TextOverflow.Ellipsis,
+        style = AssisterTheme.typography.caption,
+        color = AssisterTheme.colors.textMuted,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 

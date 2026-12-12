@@ -251,8 +251,13 @@ class SearchStoreFactory(
     private object ReducerImpl : Reducer<SearchStore.State, Message> {
         override fun SearchStore.State.reduce(msg: Message): SearchStore.State = when (msg) {
             is Message.QueryChanged -> copy(
-                query = msg.query, textCommand = msg.textCommand, loading = msg.query.text.isNotBlank() && msg.textCommand == null, failed = false,
-                result = SearchResult(emptyList()), selectedIndex = 0, actionError = null,
+                query = msg.query,
+                textCommand = msg.textCommand,
+                loading = msg.query.text.isNotBlank() && msg.textCommand == null,
+                failed = false,
+                result = SearchResult(emptyList()),
+                selectedIndex = 0,
+                actionError = null,
             )
             is Message.ResultsLoaded -> applyResults(msg.result)
             is Message.Selected -> copy(selectedIndex = msg.index, actionError = null)

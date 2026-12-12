@@ -45,8 +45,13 @@ class DesktopDeadlineReminders(
 
     private fun notify(title: String, overdue: Boolean): Boolean = when (os) {
         HostOs.MacOs -> runCatching {
-            ProcessBuilder("osascript", "-e", "on run argv\n display notification (item 1 of argv) with title (item 2 of argv)\nend run", title,
-                if (overdue) "Срок задачи истёк" else "Приближается срок задачи")
+            ProcessBuilder(
+                "osascript",
+                "-e",
+                "on run argv\n display notification (item 1 of argv) with title (item 2 of argv)\nend run",
+                title,
+                if (overdue) "Срок задачи истёк" else "Приближается срок задачи",
+            )
                 .start().waitFor() == 0
         }.getOrDefault(false)
         else -> false
