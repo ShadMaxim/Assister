@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Opt-in Y02 live test. Requires two existing test accounts, never an admin API key."""
+"""Historical Y02 live test of the experimental journal; superseded by y02-live-journal-test.py.
+
+Since migration 20261212200000_y01_operations the real public.y02_read_changes exists, so this
+script no longer installs its isolated fixture. run_client stays in use by y02-live-local-tls-smoke.py.
+"""
 import getpass
 import json
 import os
@@ -202,6 +206,7 @@ rollback; select 'Y02_LIVE_SETUP_CHECK_OK' as result;''')
 
 
 if __name__ == '__main__':
+    sys.exit('Устарело: журнал развёрнут, используйте docs/y02-live-journal-test.py')
     signal.signal(signal.SIGTERM, lambda *_: sys.exit('Interrupted'))
     if sys.argv[1:] == ['--self-check']:
         self_check()
