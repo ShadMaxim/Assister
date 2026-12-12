@@ -38,6 +38,7 @@ import app.assister.core.database.entity.ColumnKindValue
 import app.assister.core.database.entity.EntityType
 import app.assister.core.database.entity.OperationAction
 import app.assister.core.database.entity.OperationEntity
+import app.assister.core.database.entity.SyncQueueEntity
 import app.assister.core.database.entity.ProjectEntity
 import app.assister.domain.api.model.Board
 import app.assister.domain.api.model.InboxColumn
@@ -67,6 +68,10 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.add
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.plus
 import app.assister.domain.api.model.week.ArchivedWeek
@@ -80,7 +85,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 
 /**
  * [BoardRepository] на Room. Каждая запись идёт одной транзакцией вместе с операцией
- * в журнале — он станет очередью синхронизации и историей карточки.
+ * в журнале истории. Транспортная очередь хранится отдельно.
  */
 @ContributesBinding(AppScope::class)
 class RoomBoardRepository(
@@ -396,19 +401,51 @@ class RoomBoardRepository(
         }
     }
 
-    override suspend fun deleteCustomColumn(columnId: ColumnId): Boolean {
+    override suspend fun deleteCustomColumn(columnId: ColumnId): Boolean =
+        deleteCustomColumnInternal(columnId, null)
+
+    /** Explicit integration seam; not enabled for real profiles before initial sync is defined. */
+    internal suspend fun deleteCustomColumnWithSyncPacket(
+        columnId: ColumnId, accountId: String, workspaceId: String,
+    ): Boolean {
+        val account = Uuid.parse(accountId).toString()
+        val workspace = Uuid.parse(workspaceId).toString()
+        return deleteCustomColumnInternal(columnId, account to workspace)
+    }
+
+    private suspend fun deleteCustomColumnInternal(columnId: ColumnId, scope: Pair<String, String>?): Boolean {
         val now = clock.now().toEpochMilliseconds()
         fun operation(type: String, id: String, action: String, field: String?, value: String?) = OperationEntity(
             id = newId(), entityType = type, entityId = id, action = action, field = field, value = value,
             createdAt = now, syncedAt = null,
         )
+        val deletion = operation(EntityType.COLUMN, columnId.value, OperationAction.DELETE, null, null)
         return dao.deleteCustomColumn(
             columnId = columnId.value, now = now, nextKey = SortKeys::after,
             moveOperations = { card, target, key -> listOf(
                 operation(EntityType.CARD, card.id, OperationAction.SET, "column_id", target),
                 operation(EntityType.CARD, card.id, OperationAction.SET, "sort_key", key),
             ) },
-            deleteOperation = operation(EntityType.COLUMN, columnId.value, OperationAction.DELETE, null, null),
+            deleteOperation = deletion,
+            syncPacket = scope?.let { (account, workspace) -> { target, moves ->
+                val body = buildJsonObject {
+                    put("rpc", "y01_delete_column")
+                    put("params", buildJsonObject {
+                        put("p_workspace", workspace)
+                        put("p_operation", deletion.id)
+                        put("p_column", columnId.value)
+                        put("p_target", target)
+                        putJsonArray("p_moves") {
+                            moves.forEach { move -> add(buildJsonObject {
+                                put("id", move.cardId)
+                                put("sort_key", move.sortKey)
+                            }) }
+                        }
+                    })
+                }
+                SyncQueueEntity(operationId = deletion.id, accountId = account, workspaceId = workspace,
+                    protocolVersion = 1, payload = body.toString(), state = "pending", createdAt = now)
+            } },
         )
     }
 

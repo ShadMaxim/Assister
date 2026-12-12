@@ -22,7 +22,7 @@ import app.assister.core.ui.preview.AssisterPreview
     var validationError by remember { mutableStateOf<String?>(null) }
     Row(modifier.fillMaxSize().background(colors.bgBase)) {
         Column(Modifier.fillMaxHeight().width(AssisterSizes.Desktop.welcomeSidebar).background(colors.surfaceSidebar).padding(AssisterSpacing.xxl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xxl)) {
-            Text("Assister", style = type.screenTitle, color = colors.textPrimary)
+            Text(APP_NAME, style = type.screenTitle, color = colors.textPrimary)
             Text("Неделя, которая закрывается сама", style = type.heroTitle, color = colors.textPrimary)
             Text("В понедельник в 00:00 выполненное уходит в архив, а открытое переезжает на новую неделю.", style = type.body, color = colors.textSecondary)
             Text(AssisterTheme.shortcuts.let { "${it.search}  поиск и команды\n${it.voice}  голосовая команда\n${it.quickAdd}  быстро добавить" }, style = type.meta, color = colors.textSecondary)

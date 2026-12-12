@@ -7,7 +7,7 @@ import java.nio.charset.StandardCharsets
 /** Запуск при входе через ключ `Run` реестра текущего пользователя. */
 internal class WindowsLoginItemService(
     private val execute: (List<String>) -> Pair<Int, String> = ::runCommand,
-    private val executable: String = ProcessHandle.current().info().command().orElse("Assister.exe"),
+    private val executable: String = ProcessHandle.current().info().command().orElse("Ritm.exe"),
 ) : LoginItemService {
     override fun status(): LoginItemStatus {
         val result = execute(listOf("reg", "query", RUN_KEY, "/v", VALUE_NAME))

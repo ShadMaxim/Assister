@@ -90,7 +90,7 @@ class InboxStoreFactory(
         data class UndoDismissed(val id: Long) : Message
     }
 
-    private inner class Executor : CoroutineExecutor<Intent, Unit, State, Message, Nothing>(dispatchers.main) {
+    private inner class Executor : CoroutineExecutor<Intent, Unit, State, Message, Nothing>(dispatchers.main + kotlinx.coroutines.SupervisorJob(dispatchers.profileJob)) {
         private var cardsJob: Job? = null
         private var projectsJob: Job? = null
         private var columnsJob: Job? = null

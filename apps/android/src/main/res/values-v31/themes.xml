@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+: системный сплеш с надписью Ritm внизу. -->
+    <style name="Theme.Ritm.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ritm_icon_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ritm_splash_icon</item>
+        <item name="android:windowSplashScreenBrandingImage">@drawable/ritm_splash_branding</item>
+        <item name="postSplashScreenTheme">@style/Theme.Ritm</item>
+    </style>
+</resources>

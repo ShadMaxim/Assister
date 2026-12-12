@@ -299,6 +299,7 @@ class InboxTest {
                     sql.execute("ALTER TABLE cards_old RENAME TO cards")
                     sql.execute("CREATE INDEX `index_cards_column_id` ON `cards` (`column_id`)")
                     sql.execute("CREATE INDEX `index_cards_archived_week_start` ON `cards` (`archived_week_start`)")
+                    sql.execute("DROP TABLE IF EXISTS sync_queue")
                     sql.execute("PRAGMA user_version = 11")
                 }
             }

@@ -9,6 +9,7 @@ kotlin {
         named("desktopTest") {
             dependencies {
                 implementation(libs.coroutines.test)
+                implementation(libs.jna)
             }
         }
         named("desktopMain") {
@@ -18,6 +19,7 @@ kotlin {
                 implementation(libs.decompose.compose)
 
                 implementation(projects.shared.core.coroutines)
+                implementation(projects.shared.core.auth)
                 implementation(projects.shared.core.database)
                 implementation(projects.shared.core.decompose)
                 implementation(projects.shared.core.di)
@@ -72,20 +74,22 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi)
-            packageName = "Assister"
+            packageName = "Ritm"
             packageVersion = "1.0.0"
 
             macOS {
                 bundleID = "app.assister.desktop"
+                iconFile.set(project.file("icons/Ritm.icns"))
                 infoPlist {
                     extraKeysRawXml = """
-                        <key>NSMicrophoneUsageDescription</key><string>Микрофон нужен для голосовых команд Assister.</string>
-                        <key>NSSpeechRecognitionUsageDescription</key><string>Распознавание речи нужно для голосовых команд Assister.</string>
+                        <key>NSMicrophoneUsageDescription</key><string>Микрофон нужен для голосовых команд Ritm.</string>
+                        <key>NSSpeechRecognitionUsageDescription</key><string>Распознавание речи нужно для голосовых команд Ritm.</string>
                     """
                 }
             }
 
             windows {
+                iconFile.set(project.file("icons/Ritm.ico"))
                 perUserInstall = true
                 upgradeUuid = "B2DAF712-8B62-4E4B-8E33-27DD8901A5DD"
             }
@@ -115,7 +119,7 @@ tasks.register<JavaExec>("runDesktopDebug") {
         kotlin.targets.getByName("desktop").compilations.getByName("test").output.allOutputs,
         kotlin.targets.getByName("desktop").compilations.getByName("test").runtimeDependencyFiles,
     )
-    mainClass.set("app.assister.desktop.MainKt")
+    mainClass.set("app.assister.desktop.DesktopDebugMainKt")
     providers.gradleProperty("profile").orNull?.let { systemProperty("user.home", file(it).absolutePath) }
 }
 
@@ -141,13 +145,13 @@ val compileLoginItemBridge = tasks.register<Exec>("compileLoginItemBridge") {
 val installLoginItemBridge = tasks.register<Copy>("installLoginItemBridge") {
     dependsOn(compileLoginItemBridge)
     from(loginItemBridge)
-    into(layout.buildDirectory.dir("compose/binaries/main/app/Assister.app/Contents/MacOS"))
+    into(layout.buildDirectory.dir("compose/binaries/main/app/Ritm.app/Contents/MacOS"))
 }
 
 val signLoginItemBridge = tasks.register<Exec>("signLoginItemBridge") {
     dependsOn(installLoginItemBridge)
     onlyIf { System.getProperty("os.name").startsWith("Mac") }
-    val app = layout.buildDirectory.dir("compose/binaries/main/app/Assister.app")
+    val app = layout.buildDirectory.dir("compose/binaries/main/app/Ritm.app")
     commandLine("codesign", "--force", "--sign", "-", app.get().asFile.absolutePath)
 }
 
@@ -160,4 +164,49 @@ tasks.matching { it.name in setOf("packageDmg", "packageDistributionForCurrentOS
     // packageDmg reads the app-image after the login-item bridge is copied and signed.
     // Keep that ordering explicit for Gradle's task validation.
     dependsOn(signLoginItemBridge)
+}
+
+// Ручная проверка настоящих окон и переключения профилей с временными данными.
+tasks.register<JavaExec>("runProfileWindowCheck") {
+    group = "verification"
+    dependsOn("desktopTestClasses")
+    classpath = files(
+        kotlin.targets.getByName("desktop").compilations.getByName("test").output.allOutputs,
+        kotlin.targets.getByName("desktop").compilations.getByName("test").runtimeDependencyFiles,
+    )
+    mainClass.set("app.assister.desktop.ProfileWindowDebugMainKt")
+}
+
+// Ручной вход: отдельный временный профиль, системные настройки пользователя не меняются.
+tasks.register<JavaExec>("runAccountDebug") {
+    group = "verification"
+    dependsOn("desktopTestClasses")
+    classpath = files(
+        kotlin.targets.getByName("desktop").compilations.getByName("test").output.allOutputs,
+        kotlin.targets.getByName("desktop").compilations.getByName("test").runtimeDependencyFiles,
+    )
+    mainClass.set("app.assister.desktop.AccountDebugMainKt")
+}
+
+// Тест настоящих окон и профилей с искусственной сессией и изолированным каталогом.
+tasks.register<JavaExec>("runAuthProfileCheck") {
+    group = "verification"
+    dependsOn("desktopTestClasses")
+    classpath = files(
+        kotlin.targets.getByName("desktop").compilations.getByName("test").output.allOutputs,
+        kotlin.targets.getByName("desktop").compilations.getByName("test").runtimeDependencyFiles,
+    )
+    mainClass.set("app.assister.desktop.AuthProfileCheckMainKt")
+}
+
+// Реальный вход и перезапуск с отдельной временной связкой Keychain и базой.
+tasks.register<JavaExec>("runAccountPersistenceCheck") {
+    group = "verification"
+    dependsOn("desktopTestClasses")
+    classpath = files(
+        kotlin.targets.getByName("desktop").compilations.getByName("test").output.allOutputs,
+        kotlin.targets.getByName("desktop").compilations.getByName("test").runtimeDependencyFiles,
+    )
+    mainClass.set("app.assister.desktop.AccountPersistenceCheckMainKt")
+    providers.gradleProperty("h06Fake").orNull?.let { args(it) }
 }

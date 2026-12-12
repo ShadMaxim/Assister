@@ -111,6 +111,7 @@ class SearchIndexTest {
                 sql.execute("ALTER TABLE cards DROP COLUMN recurrence_week_start")
                 sql.execute("ALTER TABLE cards DROP COLUMN deadline_time")
                 sql.execute("DELETE FROM meta WHERE key = 'search_index_version'")
+                sql.execute("DROP TABLE IF EXISTS sync_queue")
                 sql.execute("PRAGMA user_version = 12")
             }
         }

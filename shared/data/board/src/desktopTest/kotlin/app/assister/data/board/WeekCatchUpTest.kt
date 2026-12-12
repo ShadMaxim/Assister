@@ -278,6 +278,7 @@ class WeekCatchUpTest {
             DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
                 connection.createStatement().use { sql ->
                     sql.execute("DROP TABLE week_summary_cards")
+                    sql.execute("DROP TABLE IF EXISTS sync_queue")
                     sql.execute("PRAGMA user_version = 10")
                 }
             }

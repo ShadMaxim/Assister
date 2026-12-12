@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- bg.base из design/tokens.json: фон иконки и сплеша Ritm. -->
+    <color name="ritm_icon_background">#0E1014</color>
+</resources>

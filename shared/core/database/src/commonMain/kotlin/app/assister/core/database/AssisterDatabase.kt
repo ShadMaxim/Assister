@@ -22,6 +22,8 @@ import app.assister.core.database.entity.ClosedWeekProjectEntity
 import app.assister.core.database.entity.ColumnEntity
 import app.assister.core.database.entity.MetaEntity
 import app.assister.core.database.entity.OperationEntity
+import app.assister.core.database.entity.SyncQueueEntity
+import app.assister.core.database.dao.SyncQueueDao
 import app.assister.core.database.entity.ProjectEntity
 import app.assister.core.database.entity.SearchIndexEntity
 
@@ -44,13 +46,15 @@ import app.assister.core.database.entity.SearchIndexEntity
         WeekSummaryCardEntity::class,
         ClosedWeekProjectEntity::class,
         OperationEntity::class,
+        SyncQueueEntity::class,
         MetaEntity::class,
         SearchIndexEntity::class,
     ],
-    version = 15,
+    version = 17,
 )
 @ConstructedBy(AssisterDatabaseConstructor::class)
 abstract class AssisterDatabase : RoomDatabase() {
+    abstract fun syncQueueDao(): SyncQueueDao
     abstract fun boardDao(): BoardDao
     abstract fun checklistDao(): ChecklistDao
     abstract fun labelDao(): LabelDao

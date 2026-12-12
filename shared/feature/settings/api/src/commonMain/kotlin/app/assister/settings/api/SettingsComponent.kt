@@ -13,10 +13,11 @@ data class SettingsState(
     val speechContextEnabled: Boolean? = null, val speechError: String? = null,
     val loading: Boolean = true, val busy: Boolean = false, val error: String? = null,
     val backgroundMode: Boolean = true,
-    val backgroundModeDetail: String = "Фоновый режим скрывает окно и оставляет значок Assister.",
+    val backgroundModeDetail: String = "Фоновый режим скрывает окно и оставляет значок Ritm.",
     val hotKeyEnabled: Boolean = true,
     val launchAtLogin: Boolean = false,
     val launchStatus: String = "Проверяем…", val hotKeyStatus: String = "Проверяем…",
+    val accountEmail: String? = null, val accountBusy: Boolean = false, val accountError: String? = null,
     val exportBusy: Boolean = false, val exportPath: String? = null, val exportError: String? = null,
 )
 
@@ -30,6 +31,8 @@ interface SettingsComponent {
     fun setBackgroundMode(value: Boolean)
     fun setLaunchAtLogin(value: Boolean)
     fun exportProfile() = Unit
+    fun signIn(email: String, password: String) = Unit
+    fun signOut() = Unit
     fun retry()
     fun interface Factory { operator fun invoke(context: ComponentContext): SettingsComponent }
 }

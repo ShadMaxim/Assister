@@ -144,3 +144,18 @@ val Migration14To15 = object : Migration(14, 15) {
         connection.execSQL("ALTER TABLE cards ADD COLUMN deadline_time TEXT")
     }
 }
+
+/** Отдельная очередь: старые записи истории остаются без изменений. */
+val Migration15To16 = object : Migration(15, 16) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("CREATE TABLE IF NOT EXISTS `sync_queue` (`sequence` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `operation_id` TEXT NOT NULL, `account_id` TEXT NOT NULL, `workspace_id` TEXT NOT NULL, `protocol_version` INTEGER NOT NULL, `payload` TEXT NOT NULL, `state` TEXT NOT NULL, `created_at` INTEGER NOT NULL)")
+        connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_sync_queue_operation_id` ON `sync_queue` (`operation_id`)")
+    }
+}
+
+/** Existing queued packets are kept, with no error code until the next rejection. */
+val Migration16To17 = object : Migration(16, 17) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE sync_queue ADD COLUMN failure_code TEXT")
+    }
+}

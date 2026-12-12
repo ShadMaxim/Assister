@@ -18,6 +18,9 @@ kotlin {
             implementation(projects.shared.core.platform.api)
             implementation(libs.kotlinx.serialization.json)
         }
+        val jvmAndAndroidMain by creating { dependsOn(commonMain.get()) }
+        desktopMain { dependsOn(jvmAndAndroidMain) }
+        androidMain { dependsOn(jvmAndAndroidMain) }
         named("desktopTest") {
             dependencies {
                 implementation(libs.coroutines.test)

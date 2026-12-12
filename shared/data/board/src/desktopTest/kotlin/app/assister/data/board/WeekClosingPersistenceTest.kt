@@ -145,6 +145,7 @@ class WeekClosingPersistenceTest {
                 connection.createStatement().use { sql ->
                     sql.execute("DROP TABLE week_summary_cards")
                     sql.execute("ALTER TABLE cards DROP COLUMN archived_sort_key")
+                    sql.execute("DROP TABLE IF EXISTS sync_queue")
                     sql.execute("PRAGMA user_version = 9")
                 }
             }
@@ -277,6 +278,7 @@ class WeekClosingPersistenceTest {
                     entity.jsonObject["indices"]?.jsonArray?.forEach { run(it.jsonObject.getValue("createSql").jsonPrimitive.content) }
                 }
                 schema.getValue("setupQueries").jsonArray.forEach { sql.execute(it.jsonPrimitive.content) }
+                sql.execute("DROP TABLE IF EXISTS sync_queue")
                 sql.execute("PRAGMA user_version = 8")
                 sql.execute("INSERT INTO projects (id,name,sort_key,is_pinned,color,created_at,updated_at,deleted_at,archived_at) VALUES ('p','Проект','a',0,'green',1,1,NULL,NULL)")
                 sql.execute("INSERT INTO board_columns VALUES ('cur','p','Текущая','current_week','a',1,1,NULL),('next','p','Следующая','next_week','b',1,1,NULL)")

@@ -210,6 +210,20 @@ data class OperationEntity(
     @ColumnInfo(name = "synced_at") val syncedAt: Long?,
 )
 
+/** Транспортный пакет. История операций хранится отдельно и не меняется. */
+@Entity(tableName = "sync_queue", indices = [Index(value = ["operation_id"], unique = true)])
+data class SyncQueueEntity(
+    @PrimaryKey(autoGenerate = true) val sequence: Long = 0,
+    @ColumnInfo(name = "operation_id") val operationId: String,
+    @ColumnInfo(name = "account_id") val accountId: String,
+    @ColumnInfo(name = "workspace_id") val workspaceId: String,
+    @ColumnInfo(name = "protocol_version") val protocolVersion: Int,
+    val payload: String,
+    val state: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "failure_code") val failureCode: String? = null,
+)
+
 /** Локальные настройки и служебные отметки базы, например о переносе данных прототипа. */
 @Entity(tableName = "meta")
 data class MetaEntity(

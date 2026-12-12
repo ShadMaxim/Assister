@@ -52,7 +52,7 @@ internal fun loginItemHelperPath(applicationCommand: String?): Path? {
 private fun runLoginItemBridge(enabled: Boolean?): List<String> {
     // Запуск из Gradle или IDE идёт вне пакета .app: автозапуск там недоступен, но приложение должно открыться.
     val library = loginItemHelperPath(ProcessHandle.current().info().command().orElse(null)) ?: return listOf("status=unavailable")
-    check(library.toFile().isFile) { "Мост автозапуска не включён в пакет Assister.app" }
+    check(library.toFile().isFile) { "Мост автозапуска не включён в пакет Ritm.app" }
     MacLoginItemNativeBridge.load(library)
     return (if (enabled == null) MacLoginItemNativeBridge.nativeStatus() else MacLoginItemNativeBridge.nativeSetEnabled(enabled)).lines()
 }

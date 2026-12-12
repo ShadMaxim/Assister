@@ -64,6 +64,7 @@ class CardDeadlineTest {
             DriverManager.getConnection("jdbc:sqlite:$file").use { connection ->
                 connection.createStatement().use { sql ->
                     sql.execute("ALTER TABLE cards DROP COLUMN deadline_time")
+                    sql.execute("DROP TABLE IF EXISTS sync_queue")
                     sql.execute("PRAGMA user_version = 14")
                 }
             }

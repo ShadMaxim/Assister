@@ -2,7 +2,10 @@ package app.assister.android
 
 import android.content.Context
 import app.assister.core.coroutines.AppDispatchers
+import app.assister.core.auth.AccountController
 import app.assister.core.database.dao.BoardDao
+import app.assister.core.database.AssisterDatabase
+import app.assister.core.database.DatabaseProfile
 import app.assister.core.files.impl.AndroidFilePicker
 import app.assister.core.platform.AppDirectories
 import app.assister.core.speech.impl.AndroidSpeechRecognizer
@@ -18,6 +21,7 @@ import dev.zacsweers.metro.Provides
 /** Граф зависимостей Android-приложения: привязки `AppScope` из модулей плюс `Context` приложения. */
 @DependencyGraph(AppScope::class)
 interface AndroidAppGraph {
+    val database: AssisterDatabase
     val rootComponentFactory: RootComponent.Factory
 
     /** Телефонная оболочка из `root:ui-mobile` с экранами фич из их `ui-mobile`. */
@@ -42,6 +46,6 @@ interface AndroidAppGraph {
 
     @DependencyGraph.Factory
     fun interface Factory {
-        fun create(@Provides context: Context): AndroidAppGraph
+        fun create(@Provides context: Context, @Provides profile: DatabaseProfile, @Provides accountController: AccountController): AndroidAppGraph
     }
 }

@@ -20,8 +20,13 @@ import dev.zacsweers.metro.SingleIn
 object DatabaseBindings {
     @Provides
     @SingleIn(AppScope::class)
-    fun database(directories: AppDirectories, dispatchers: AppDispatchers): AssisterDatabase =
-        buildAssisterDatabase(directories.databaseFile, dispatchers.io)
+    fun database(directories: AppDirectories, dispatchers: AppDispatchers, profile: DatabaseProfile): AssisterDatabase {
+        val file = when (profile) {
+            DatabaseProfile.Local -> directories.databaseFile
+            is DatabaseProfile.Cloud -> directories.cloudDatabaseFile(profile.accountId)
+        }
+        return buildAssisterDatabase(file, dispatchers.io)
+    }
 
     @Provides
     fun commentDao(database: AssisterDatabase): CommentDao = database.commentDao()

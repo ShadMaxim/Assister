@@ -8,5 +8,5 @@ import app.assister.settings.api.SettingsComponent
 @Composable
 fun SettingsContent(component: SettingsComponent, modifier: Modifier = Modifier) {
     val state by component.uiState.collectAsState()
-    SettingsScreen(state, component::setZone, component::setHideCompleted, component::setSpeechContextEnabled, component::exportProfile, component::retry, modifier)
+    SettingsScreen(state, component::setZone, component::setHideCompleted, component::setSpeechContextEnabled, component::exportProfile, component::retry, modifier, component::signIn, component::signOut)
 }

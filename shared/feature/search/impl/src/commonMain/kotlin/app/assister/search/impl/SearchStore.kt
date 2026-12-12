@@ -92,7 +92,7 @@ class SearchStoreFactory(
     }
 
     private inner class Executor :
-        CoroutineExecutor<SearchIntent, Nothing, SearchStore.State, Message, SearchTarget>(dispatchers.main) {
+        CoroutineExecutor<SearchIntent, Nothing, SearchStore.State, Message, SearchTarget>(dispatchers.main + kotlinx.coroutines.SupervisorJob(dispatchers.profileJob)) {
         private var searchJob: Job? = null
         private var undoTimer: Job? = null
 

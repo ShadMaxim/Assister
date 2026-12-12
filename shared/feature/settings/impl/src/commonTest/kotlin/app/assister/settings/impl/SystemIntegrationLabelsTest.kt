@@ -17,7 +17,7 @@ class SystemIntegrationLabelsTest {
     }
 
     @Test fun backgroundDetailWarnsWhenTrayIconIsUnavailable() {
-        assertEquals("Фоновый режим скрывает окно и оставляет значок Assister.", backgroundModeDetail(BackgroundModeState(enabled = true)))
+        assertEquals("Фоновый режим скрывает окно и оставляет значок Ritm.", backgroundModeDetail(BackgroundModeState(enabled = true)))
         assertTrue(backgroundModeDetail(BackgroundModeState(enabled = true, iconAvailable = false)).contains("трей недоступен"))
     }
 }

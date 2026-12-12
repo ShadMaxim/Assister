@@ -34,11 +34,11 @@ internal fun ReviewProject(group: FridayReviewGroupItem, onIntent: (MyWeekIntent
         val transitioning = group.cards.filterNot { it.isDone }
         if (done.isNotEmpty()) {
             Text("ГОТОВЫ К АРХИВУ · ${done.size}", style = type.meta, color = colors.textMuted)
-            done.forEach { ReviewCard(it, onIntent, compact, onSplit) }
+            done.forEach { ReviewCard(it, onIntent, compact, onSplit = onSplit) }
         }
         if (transitioning.isNotEmpty()) {
             Text("ПЕРЕХОДЯТ · ${transitioning.size}", style = type.meta, color = colors.textMuted)
-            transitioning.forEach { ReviewCard(it, onIntent, compact, onSplit) }
+            transitioning.forEach { ReviewCard(it, onIntent, compact, onSplit = onSplit) }
         }
         HorizontalDivider(thickness = FridayReviewDimens.hairline, color = colors.borderDefault)
     }

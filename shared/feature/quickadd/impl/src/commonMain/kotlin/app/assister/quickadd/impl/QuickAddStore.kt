@@ -124,7 +124,7 @@ class QuickAddStoreFactory(
     }
 
     private inner class Executor(private val activeProjectId: ProjectId?) :
-        CoroutineExecutor<QuickAddIntent, Nothing, QuickAddStore.State, Message, QuickAddStore.Label>(dispatchers.main) {
+        CoroutineExecutor<QuickAddIntent, Nothing, QuickAddStore.State, Message, QuickAddStore.Label>(dispatchers.main + kotlinx.coroutines.SupervisorJob(dispatchers.profileJob)) {
         private var previewJob: Job? = null
         private var closeTimer: Job? = null
 

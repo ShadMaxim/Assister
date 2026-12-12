@@ -44,7 +44,7 @@ class DefaultSettingsComponent internal constructor(factory: SettingsStoreFactor
             zones = zones, hideCompleted = state.filter ?: false, loading = zone == null || state.week == null || state.filter == null,
             weeklyTarget = state.weeklyTarget,
             busy = state.busy, error = state.error)
-            .copy(exportBusy = state.exportBusy, exportPath = state.exportPath, exportError = state.exportError)
+            .copy(exportBusy = state.exportBusy, exportPath = state.exportPath, exportError = state.exportError, accountEmail = state.accountEmail, accountBusy = state.accountBusy, accountError = state.accountError)
     }
     override fun setZone(value: String) = store.accept(SettingsStore.Intent.Zone(value))
     override fun setHideCompleted(value: Boolean) = store.accept(SettingsStore.Intent.Filter(value))
@@ -54,6 +54,8 @@ class DefaultSettingsComponent internal constructor(factory: SettingsStoreFactor
     override fun setBackgroundMode(value: Boolean) = store.accept(SettingsStore.Intent.BackgroundMode(value))
     override fun setLaunchAtLogin(value: Boolean) = store.accept(SettingsStore.Intent.LaunchAtLogin(value))
     override fun exportProfile() = store.accept(SettingsStore.Intent.Export)
+    override fun signIn(email: String, password: String) = store.accept(SettingsStore.Intent.SignIn(email, password))
+    override fun signOut() = store.accept(SettingsStore.Intent.SignOut)
     override fun retry() = store.accept(SettingsStore.Intent.Retry)
 }
 
@@ -71,7 +73,7 @@ internal fun speechStatus(caps: app.assister.core.speech.SpeechCapabilities?, ch
             caps.microphonePermission == SpeechPermission.Denied || caps.microphonePermission == SpeechPermission.Restricted -> "Нет доступа к микрофону. Измените разрешение в системных настройках."
             caps.speechPermission == SpeechPermission.Denied || caps.speechPermission == SpeechPermission.Restricted -> "Нет доступа к распознаванию речи. Измените разрешение в системных настройках."
             caps.microphonePermission == SpeechPermission.Undetermined || caps.speechPermission == SpeechPermission.Undetermined -> "Разрешения будут запрошены при начале записи."
-            else -> "Аудио не сохраняется и не отправляется на сервер Assister."
+            else -> "Аудио не сохраняется и не отправляется на сервер Ritm."
         }
     return speechStatus to speechDetail
 }
@@ -79,8 +81,8 @@ internal fun speechStatus(caps: app.assister.core.speech.SpeechCapabilities?, ch
 private const val CHECKING = "Проверяем…"
 
 internal fun backgroundModeDetail(state: BackgroundModeState?): String =
-    if (state?.iconAvailable == false) "Системный трей недоступен: закрытие окна завершает Assister."
-    else "Фоновый режим скрывает окно и оставляет значок Assister."
+    if (state?.iconAvailable == false) "Системный трей недоступен: закрытие окна завершает Ritm."
+    else "Фоновый режим скрывает окно и оставляет значок Ritm."
 
 internal fun LoginItemStatus.settingsLabel(): String = when (this) {
     LoginItemStatus.Checking -> CHECKING

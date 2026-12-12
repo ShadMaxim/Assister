@@ -5,7 +5,9 @@ create function assister_private.y01_set_card_status(
 declare
  v_uid uuid := auth.uid(); v_request jsonb; v_prior jsonb; v_outcome text;
 begin
- if v_uid is null or not exists(select 1 from public.workspaces where id=p_workspace and owner_id=v_uid) then
+ -- Serialize participating operations on this workspace before receipts and data.
+ perform 1 from public.workspaces where id=p_workspace and owner_id=v_uid for update;
+ if v_uid is null or not found then
   raise exception 'forbidden' using errcode='42501';
  end if;
  if p_operation is null or p_card is null or p_done is null or (p_done and p_done_at is null) or (not p_done and p_done_at is not null) then

@@ -32,7 +32,7 @@ import app.assister.core.ui.theme.AssisterSizes
 private fun MenuItem_Preview() {
     AssisterPreview {
         Column(Modifier.width(AssisterSizes.Desktop.menuBarWidth)) {
-            MenuItem("Открыть Assister", "⌘O") {}
+            MenuItem("Открыть $APP_NAME", "⌘O") {}
             MenuItem("Подготовить релиз Compose", "04.12", null)
         }
     }

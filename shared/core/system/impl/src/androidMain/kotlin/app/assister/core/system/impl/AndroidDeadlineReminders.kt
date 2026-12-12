@@ -26,7 +26,7 @@ class AndroidDeadlineReminders(private val context: Context) : DeadlineReminders
         val next = reminders.associateBy { it.cardId }
         old.keys.filter { it !in next }.forEach { cancel(context, it) }
         val prefs = preferences(context)
-        val scheduled = next.values.filter { prefs.getString("delivered:${it.cardId}", null) != it.deadlineKey }
+        val scheduled = next.values.filter { prefs.getString(deliveredKey(activeProfile(context), it.cardId), null) != it.deadlineKey }
         write(context, next.values)
         scheduled.forEach { reminder ->
             if (old[reminder.cardId] != reminder) arm(context, reminder)
@@ -37,6 +37,23 @@ class AndroidDeadlineReminders(private val context: Context) : DeadlineReminders
         private val lock = Any()
         private const val CHANNEL = "deadline_reminders"
         private fun preferences(context: Context) = context.getSharedPreferences("deadline_reminders", Context.MODE_PRIVATE)
+
+        private fun activeProfile(context: Context): String =
+            preferences(context).getString("active_profile", "local") ?: "local"
+
+        // Старые локальные отметки остаются на прежних ключах, аккаунты получают отдельные.
+        private fun deliveredKey(profile: String, cardId: String): String =
+            if (profile == "local") "delivered:$cardId" else "delivered:$profile:$cardId"
+
+        /** После остановки старого профиля снимает его будильники и атомарно выбирает новый. */
+        fun activateProfile(context: Context, profile: String) = synchronized(lock) {
+            require(profile == "local" || profile.matches(Regex("cloud_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")))
+            val previous = activeProfile(context)
+            if (previous != profile) {
+                read(context).keys.forEach { cancel(context, it, previous) }
+                check(preferences(context).edit().putString("schedule", "[]").putString("active_profile", profile).commit())
+            }
+        }
 
         private fun read(context: Context): Map<String, DeadlineReminder> = runCatching {
             val items = JSONArray(preferences(context).getString("schedule", "[]"))
@@ -53,14 +70,19 @@ class AndroidDeadlineReminders(private val context: Context) : DeadlineReminders
             preferences(context).edit().putString("schedule", json.toString()).commit()
         }
 
-        private fun intent(context: Context, cardId: String): PendingIntent = PendingIntent.getBroadcast(
+        private fun intent(context: Context, cardId: String, profile: String = activeProfile(context)): PendingIntent = PendingIntent.getBroadcast(
             context, 0,
-            Intent(context, DeadlineAlarmReceiver::class.java).setData(Uri.Builder().scheme("assister").authority("deadline").appendPath(cardId).build()),
+            Intent(context, DeadlineAlarmReceiver::class.java).setData(
+                Uri.Builder().scheme("assister").authority("deadline").apply {
+                    if (profile != "local") appendPath(profile)
+                    appendPath(cardId)
+                }.build(),
+            ),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        private fun cancel(context: Context, cardId: String) {
-            context.getSystemService(AlarmManager::class.java).cancel(intent(context, cardId))
+        private fun cancel(context: Context, cardId: String, profile: String = activeProfile(context)) {
+            context.getSystemService(AlarmManager::class.java).cancel(intent(context, cardId, profile))
             context.getSystemService(NotificationManager::class.java).cancel(cardId, 0)
         }
 
@@ -83,10 +105,11 @@ class AndroidDeadlineReminders(private val context: Context) : DeadlineReminders
             val active = read(context).values.filter { it.expiresAtMillis + DEADLINE_REMINDER_GRACE_MILLIS > now }
             write(context, active)
             val prefs = preferences(context)
-            active.filter { prefs.getString("delivered:${it.cardId}", null) != it.deadlineKey }.forEach { arm(context, it) }
+            active.filter { prefs.getString(deliveredKey(activeProfile(context), it.cardId), null) != it.deadlineKey }.forEach { arm(context, it) }
         }
 
-        fun deliver(context: Context, cardId: String) = synchronized(lock) {
+        fun deliver(context: Context, cardId: String, profile: String = "local") = synchronized(lock) {
+            if (profile != activeProfile(context)) return@synchronized
             val scheduled = read(context)
             val item = scheduled[cardId] ?: return@synchronized
             val now = System.currentTimeMillis()
@@ -111,7 +134,7 @@ class AndroidDeadlineReminders(private val context: Context) : DeadlineReminders
                 .build()
             try {
                 manager.notify(cardId, 0, notification)
-                preferences(context).edit().putString("delivered:$cardId", item.deadlineKey).commit()
+                preferences(context).edit().putString(deliveredKey(profile, cardId), item.deadlineKey).commit()
             } catch (_: SecurityException) { /* Разрешение отозвали во время отправки. */ }
         }
     }
@@ -121,10 +144,13 @@ private val receiverExecutor = Executors.newSingleThreadExecutor()
 
 class DeadlineAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val id = intent.data?.lastPathSegment ?: return
+        val parts = intent.data?.pathSegments ?: return
+        if (parts.size !in 1..2) return
+        val id = parts.last()
+        val profile = if (parts.size == 1) "local" else parts.first()
         val pending = goAsync()
         receiverExecutor.execute {
-            try { AndroidDeadlineReminders.deliver(context.applicationContext, id) } finally { pending.finish() }
+            try { AndroidDeadlineReminders.deliver(context.applicationContext, id, profile) } finally { pending.finish() }
         }
     }
 }

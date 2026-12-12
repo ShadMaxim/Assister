@@ -1,0 +1,15 @@
+package app.assister.desktop
+
+import java.nio.file.Files
+
+/** Ручной вход выполняется в отдельном временном профиле с настройками в памяти. */
+fun main() {
+    val home = Files.createTempDirectory("assister-account-check-")
+    System.setProperty("user.home", home.toString())
+    System.setProperty("java.util.prefs.PreferencesFactory", ProfileWindowTestPreferencesFactory::class.java.name)
+    try {
+        startApplication()
+    } finally {
+        home.toFile().deleteRecursively()
+    }
+}

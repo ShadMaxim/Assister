@@ -98,11 +98,43 @@ final class HotKeyDelegate {
 
     private func installStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.title = "✓"
-        item.button?.toolTip = "Assister"
+        item.button?.image = Self.menuBarImage()
+        item.button?.toolTip = "Ritm"
+        item.button?.setAccessibilityLabel("Ritm")
         item.button?.target = self
         item.button?.action = #selector(toggleMenu)
         statusItem = item
+    }
+
+    /// Монохромная R из иконки Ritm (design/icon/ritm-mark.svg); шаблон перекрашивается под строку меню.
+    private static func menuBarImage() -> NSImage {
+        let image = NSImage(size: NSSize(width: 16, height: 18), flipped: true) { _ in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            // Буква занимает 51×57 единиц исходной сетки 100×100, здесь — 14 pt по высоте.
+            let scale: CGFloat = 14 / 57
+            context.translateBy(x: (16 - 51 * scale) / 2 - 30 * scale, y: 2 - 22 * scale)
+            context.scaleBy(x: scale, y: scale)
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: 35, y: 74))
+            path.addLine(to: CGPoint(x: 35, y: 27))
+            path.addLine(to: CGPoint(x: 52, y: 27))
+            path.addArc(center: CGPoint(x: 52, y: 39), radius: 12, startAngle: -.pi / 2, endAngle: .pi / 2, clockwise: false)
+            path.addLine(to: CGPoint(x: 35, y: 51))
+            path.move(to: CGPoint(x: 51, y: 51))
+            path.addLine(to: CGPoint(x: 66, y: 74))
+            context.setStrokeColor(NSColor.black.cgColor)
+            context.setFillColor(NSColor.black.cgColor)
+            context.setLineWidth(9)
+            context.setLineCap(.round)
+            context.setLineJoin(.round)
+            context.addPath(path)
+            context.strokePath()
+            context.fillEllipse(in: CGRect(x: 71, y: 22, width: 10, height: 10))
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "Ritm"
+        return image
     }
 
     @objc private func toggleMenu() {

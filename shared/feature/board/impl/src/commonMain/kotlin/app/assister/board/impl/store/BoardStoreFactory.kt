@@ -195,7 +195,7 @@ class BoardStoreFactory(
         data object ProjectCreationFailed : Message
     }
 
-    private inner class ExecutorImpl : CoroutineExecutor<Intent, Action, State, Message, Nothing>(dispatchers.main) {
+    private inner class ExecutorImpl : CoroutineExecutor<Intent, Action, State, Message, Nothing>(dispatchers.main + kotlinx.coroutines.SupervisorJob(dispatchers.profileJob)) {
 
         /** Подписка на доску выбранного проекта; заменяется при смене проекта. */
         private var boardSubscription: Job? = null

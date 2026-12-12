@@ -2,6 +2,7 @@ package app.assister.core.platform.impl
 
 import app.assister.core.platform.AppDirectories
 import app.assister.core.platform.HostOs
+import app.assister.core.platform.cloudProfileDirectoryName
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -24,6 +25,12 @@ class DesktopAppDirectories(hostOs: HostOs) : AppDirectories {
     override val databaseFile: String by lazy {
         Files.createDirectories(directory)
         directory.resolve(DATABASE_FILE).toString()
+    }
+
+    override fun cloudDatabaseFile(accountId: String): String {
+        val profile = directory.resolve("profiles").resolve("cloud").resolve(cloudProfileDirectoryName(accountId))
+        Files.createDirectories(profile)
+        return profile.resolve(DATABASE_FILE).toString()
     }
 
     override val prototypeFile: String = directory.resolve(PROTOTYPE_FILE).toString()

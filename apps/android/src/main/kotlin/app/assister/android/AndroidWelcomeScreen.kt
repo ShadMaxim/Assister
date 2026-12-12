@@ -31,7 +31,7 @@ internal fun AndroidWelcomeScreen(onContinue: (TimeZone) -> Unit, error: String?
     var zoneText by remember { mutableStateOf(TimeZone.currentSystemDefault().id) }
     var validationError by remember { mutableStateOf<String?>(null) }
     Column(modifier.fillMaxSize().background(colors.bgBase).padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.xxl)) {
-        Text("Assister", style = type.screenTitle, color = colors.textPrimary)
+        Text("Ritm", style = type.screenTitle, color = colors.textPrimary)
         Spacer(Modifier.height(AssisterSpacing.s))
         Text("Неделя, которая закрывается сама", style = type.heroTitle, color = colors.textPrimary)
         Spacer(Modifier.height(AssisterSpacing.s))

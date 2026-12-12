@@ -80,7 +80,7 @@ class WeekArchiveStoreFactory(
         private val project: ProjectId,
         private val initialWeek: LocalDate?,
         private val initialCard: CardId?,
-    ) : CoroutineExecutor<WeekArchiveStore.Intent, Unit, WeekArchiveStore.State, Message, Nothing>(dispatchers.main) {
+    ) : CoroutineExecutor<WeekArchiveStore.Intent, Unit, WeekArchiveStore.State, Message, Nothing>(dispatchers.main + kotlinx.coroutines.SupervisorJob(dispatchers.profileJob)) {
         private var cardsJob: Job? = null
 
         override fun executeAction(action: Unit) {

@@ -15,6 +15,14 @@ android {
         versionCode = 1
         versionName = "1.0.0"
     }
+    // Отдельный пакет для проверок на эмуляторе: рабочее приложение не заменяется.
+    if (providers.gradleProperty("assisterIsolatedTest").orNull == "true") {
+        buildTypes.getByName("debug") { applicationIdSuffix = ".h06test" }
+        sourceSets.getByName("debug") {
+            kotlin.directories.add("src/h06Test/kotlin")
+            manifest.srcFile("src/h06Test/AndroidManifest.xml")
+        }
+    }
     buildFeatures { compose = true }
 }
 
@@ -24,6 +32,7 @@ kotlin {
 
 dependencies {
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.coroutines.android)
     implementation(libs.decompose)
     implementation(libs.decompose.compose)
@@ -33,6 +42,7 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
 
     implementation(projects.shared.core.coroutines)
+    implementation(projects.shared.core.auth)
     implementation(projects.shared.core.database)
     implementation(projects.shared.core.decompose)
     implementation(projects.shared.core.di)

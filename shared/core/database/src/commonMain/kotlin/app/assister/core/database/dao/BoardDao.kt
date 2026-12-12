@@ -19,6 +19,7 @@ import kotlin.uuid.Uuid
 import app.assister.core.database.entity.ColumnEntity
 import app.assister.core.database.entity.MetaEntity
 import app.assister.core.database.entity.OperationEntity
+import app.assister.core.database.entity.SyncQueueEntity
 import app.assister.core.database.entity.ProjectEntity
 import app.assister.core.database.entity.SearchIndexEntity
 import app.assister.core.database.entity.SearchKindValue
@@ -32,8 +33,14 @@ private const val NEXT_COLUMN_ID = """
     ORDER BY candidate.sort_key, candidate.id LIMIT 1
 """
 
+/** Exact target position produced by a local column deletion. */
+data class ColumnDeletionMove(val cardId: String, val sortKey: String)
+
 @Dao
 abstract class BoardDao {
+    @Insert
+    protected abstract suspend fun insertColumnDeletePacket(packet: SyncQueueEntity)
+
 
     @Query("SELECT * FROM projects WHERE deleted_at IS NULL AND archived_at IS NULL ORDER BY is_pinned DESC, sort_key, id")
     abstract fun observeProjects(): Flow<List<ProjectEntity>>
@@ -385,20 +392,25 @@ abstract class BoardDao {
         nextKey: (String?) -> String,
         moveOperations: (CardEntity, String, String) -> List<OperationEntity>,
         deleteOperation: OperationEntity,
+        syncPacket: ((String, List<ColumnDeletionMove>) -> SyncQueueEntity)? = null,
     ): Boolean {
         val source = activeCustomColumn(columnId) ?: return false
         val destination = laterColumns(source.projectId).singleOrNull() ?: return false
         val cards = allLiveCards(columnId)
+        val moves = mutableListOf<ColumnDeletionMove>()
         var lastKey = lastCardSortKey(destination.id)
         for (card in cards) {
             val key = nextKey(lastKey)
             invalidateUndo(card.id, "move", now)
             updateCardPosition(card.id, destination.id, key, now)
             insertOperations(moveOperations(card, destination.id, key))
+            moves.add(ColumnDeletionMove(card.id, key))
             lastKey = key
         }
         check(markCustomColumnDeleted(columnId, now) == 1)
         insertOperations(listOf(deleteOperation))
+        // If packet construction or insertion fails Room rolls back the complete deletion.
+        if (syncPacket != null) insertColumnDeletePacket(syncPacket(destination.id, moves))
         return true
     }
 

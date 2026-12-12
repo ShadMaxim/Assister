@@ -84,7 +84,7 @@ class MyWeekScreenTest {
         val review = FridayReviewItem(persistentListOf(FridayReviewGroupItem(
             "one", "Работа", ProjectColor.Blue, persistentListOf(card),
         )))
-        val state = MyWeekUiState.Content("W49", false, persistentListOf(), summary = summary, fridayReview = review)
+        val state = MyWeekUiState.Content("W49", false, persistentListOf(MyWeekGroupItem("one", "Работа", ProjectColor.Blue, "0/1", persistentListOf(card))), summary = summary, fridayReview = review)
         val intents = mutableListOf<MyWeekIntent>()
         val scene = ImageComposeScene(width = 360, height = 800, density = Density(1f)) {
             AssisterTheme(formFactor = AssisterFormFactor.Mobile) { MyWeekScreen(state, intents::add) }
@@ -97,6 +97,7 @@ class MyWeekScreenTest {
             val all = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
             fun nodeText(node: SemanticsNode) = node.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
             assertTrue(all.any { nodeText(it) == "ПЯТНИЧНЫЙ ОБЗОР" })
+            assertEquals(1, all.count { nodeText(it) == card.title })
             assertTrue(all.any { nodeText(it).contains("Переносили 2 раза") })
             val label = all.first { nodeText(it) == "Отложить" }
             val button = all.first { it.config.getOrNull(SemanticsActions.OnClick) != null && it.boundsInRoot.contains(label.boundsInRoot.center) }

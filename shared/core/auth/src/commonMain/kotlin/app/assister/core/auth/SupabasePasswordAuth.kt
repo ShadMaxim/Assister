@@ -1,0 +1,138 @@
+package app.assister.core.auth
+
+import app.assister.core.platform.cloudProfileDirectoryName
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+
+/** Секреты не включаются в toString и не сохраняются самим клиентом. */
+class AuthSession(
+    val userId: String,
+    val email: String,
+    val accessToken: String,
+    val refreshToken: String,
+    val expiresInSeconds: Long,
+) {
+    override fun toString(): String = "AuthSession(userId=$userId, credentials=[REDACTED])"
+}
+
+sealed interface SignInResult {
+    class Success(val session: AuthSession) : SignInResult {
+        override fun toString(): String = "Success(${session})"
+    }
+    data object InvalidCredentials : SignInResult
+    data object RateLimited : SignInResult
+    data object Unavailable : SignInResult
+    data object InvalidResponse : SignInResult
+}
+
+enum class RemoteSignOutResult { SignedOut, Unavailable }
+
+sealed interface RefreshResult {
+    class Success(val session: AuthSession) : RefreshResult {
+        override fun toString(): String = "Success(${session})"
+    }
+    data object SessionExpired : RefreshResult
+    data object RateLimited : RefreshResult
+    data object Unavailable : RefreshResult
+    data object InvalidResponse : RefreshResult
+}
+
+/** Ответы и заголовки могут содержать секреты; транспорт не должен писать их в журнал. */
+interface AuthTransport {
+    suspend fun post(path: String, body: String?, bearerToken: String? = null): AuthResponse
+}
+
+class AuthResponse(val status: Int, val body: String) {
+    override fun toString(): String = "AuthResponse(status=$status, body=[REDACTED])"
+}
+
+/** Парольная авторизация существующих пользователей. Регистрацию не выполняет. */
+class SupabasePasswordAuth(private val transport: AuthTransport) {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    suspend fun signIn(email: String, password: String): SignInResult {
+        if (email.isBlank() || password.isEmpty()) return SignInResult.InvalidCredentials
+        val body = buildJsonObject { put("email", email.trim()); put("password", password) }.toString()
+        val response = try {
+            transport.post("/auth/v1/token?grant_type=password", body)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return SignInResult.Unavailable
+        }
+        return when (response.status) {
+            in 200..299 -> parseSession(response.body)
+            400, 401, 403, 422 -> SignInResult.InvalidCredentials
+            429 -> SignInResult.RateLimited
+            else -> SignInResult.Unavailable
+        }
+    }
+
+    /** Обновляет сессию только того аккаунта, для которого был получен старый токен. */
+    suspend fun refresh(refreshToken: String, expectedUserId: String): RefreshResult {
+        if (refreshToken.isBlank()) return RefreshResult.SessionExpired
+        val expected = try {
+            cloudProfileDirectoryName(expectedUserId)
+        } catch (_: IllegalArgumentException) {
+            return RefreshResult.InvalidResponse
+        }
+        val body = buildJsonObject { put("refresh_token", refreshToken) }.toString()
+        val response = try {
+            transport.post("/auth/v1/token?grant_type=refresh_token", body)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return RefreshResult.Unavailable
+        }
+        if (response.status in 200..299) {
+            val parsed = parseSession(response.body)
+            if (parsed !is SignInResult.Success || parsed.session.userId != expected) return RefreshResult.InvalidResponse
+            return RefreshResult.Success(parsed.session)
+        }
+        if (response.status == 429) return RefreshResult.RateLimited
+        // Только документированные коды окончательного отказа закрывают сессию.
+        val code = try { json.parseToJsonElement(response.body).jsonObject.string("error_code") } catch (_: Exception) { null }
+        return if (response.status in 400..499 && code in setOf(
+            "refresh_token_not_found", "refresh_token_already_used", "session_expired", "session_not_found", "user_not_found", "user_banned",
+        )) RefreshResult.SessionExpired else RefreshResult.Unavailable
+    }
+
+    /** Завершает только текущую серверную сессию; локальный выход выполняется отдельно. */
+    suspend fun signOut(accessToken: String): RemoteSignOutResult {
+        if (accessToken.isBlank()) return RemoteSignOutResult.Unavailable
+        return try {
+            val response = transport.post("/auth/v1/logout?scope=local", null, accessToken)
+            if (response.status in 200..299) {
+                RemoteSignOutResult.SignedOut
+            } else RemoteSignOutResult.Unavailable
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            RemoteSignOutResult.Unavailable
+        }
+    }
+
+    private fun parseSession(body: String): SignInResult {
+        return try {
+            val root = json.parseToJsonElement(body).jsonObject
+            val user = root["user"]?.jsonObject ?: return SignInResult.InvalidResponse
+            val userId = cloudProfileDirectoryName(user.string("id") ?: return SignInResult.InvalidResponse)
+            val email = user.string("email")?.takeIf { it.isNotBlank() } ?: return SignInResult.InvalidResponse
+            val access = root.string("access_token")?.takeIf { it.isNotBlank() } ?: return SignInResult.InvalidResponse
+            val refresh = root.string("refresh_token")?.takeIf { it.isNotBlank() } ?: return SignInResult.InvalidResponse
+            val expires = (root["expires_in"] as? JsonPrimitive)?.longOrNull?.takeIf { it > 0 } ?: return SignInResult.InvalidResponse
+            SignInResult.Success(AuthSession(userId, email, access, refresh, expires))
+        } catch (_: Exception) {
+            SignInResult.InvalidResponse
+        }
+    }
+
+    private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+}

@@ -7,7 +7,9 @@ declare
  v_uid uuid := auth.uid(); v_request jsonb; v_prior jsonb; v_outcome text;
  v_source text; v_project text;
 begin
- if v_uid is null or not exists(select 1 from public.workspaces where id=p_workspace and owner_id=v_uid) then
+ -- Serialize participating operations on this workspace before receipts and data.
+ perform 1 from public.workspaces where id=p_workspace and owner_id=v_uid for update;
+ if v_uid is null or not found then
   raise exception 'forbidden' using errcode='42501';
  end if;
  if p_operation is null or p_card is null or p_column is null or p_sort is null or length(p_sort)=0 or length(p_sort)>10000

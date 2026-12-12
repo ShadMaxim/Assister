@@ -28,6 +28,7 @@ import app.assister.core.ui.theme.AssisterTheme
 import app.assister.week.api.*
 import androidx.compose.ui.tooling.preview.Preview
 import app.assister.core.ui.preview.AssisterMobilePreview
+import app.assister.week.ui.FridayReviewActions
 import app.assister.week.ui.preview.previewFridayReview
 import app.assister.week.ui.preview.previewMyWeek
 import app.assister.week.ui.preview.previewWeekGroup
@@ -93,7 +94,7 @@ internal fun MyWeekScreen(state: MyWeekUiState, onIntent: (MyWeekIntent) -> Unit
                         Text(if (group.projectExpanded) "⌃" else "⌄", style = AssisterTheme.typography.body, color = colors.textSecondary)
                     }
                 }
-                items(group.cards, key = { "card:${it.id}" }) { card -> Box(Modifier.animateItem()) { AnimatedVisibility(visible = group.projectExpanded, enter = expandVertically(), exit = shrinkVertically()) { MyWeekCard(card, onIntent) } } }
+                items(group.cards, key = { "card:${it.id}" }) { card -> Box(Modifier.animateItem()) { AnimatedVisibility(visible = group.projectExpanded, enter = expandVertically(), exit = shrinkVertically()) { Column { MyWeekCard(card, onIntent); if (state.fridayReview != null) FridayReviewActions(card, onIntent, compact = true) } } } }
                 if (group.hiddenDone > 0) item(key = "done:${group.projectId}") {
                     AnimatedVisibility(visible = group.projectExpanded, enter = expandVertically(), exit = shrinkVertically()) { Text(text = if (group.expanded) "Свернуть выполненные" else "+ ${group.hiddenDone} выполнено",
                         modifier = Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget)

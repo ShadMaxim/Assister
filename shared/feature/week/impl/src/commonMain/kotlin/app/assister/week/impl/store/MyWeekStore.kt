@@ -125,7 +125,7 @@ class MyWeekStoreFactory(
         data object ClockTick : Message
     }
 
-    private inner class Executor : CoroutineExecutor<Intent, Unit, State, Message, Label>(dispatchers.main) {
+    private inner class Executor : CoroutineExecutor<Intent, Unit, State, Message, Label>(dispatchers.main + kotlinx.coroutines.SupervisorJob(dispatchers.profileJob)) {
         private var groupsJob: Job? = null
 
         override fun executeAction(action: Unit) {

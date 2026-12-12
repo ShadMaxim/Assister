@@ -23,7 +23,7 @@ import app.assister.week.ui.preview.previewCarriedWeekCard
 import app.assister.week.ui.preview.previewWeekCard
 
 @Composable
-internal fun ReviewCard(card: MyWeekCardItem, onIntent: (MyWeekIntent) -> Unit, compact: Boolean, onSplit: (MyWeekCardItem) -> Unit) {
+internal fun ReviewCard(card: MyWeekCardItem, onIntent: (MyWeekIntent) -> Unit, compact: Boolean, showHeader: Boolean = true, onSplit: (MyWeekCardItem) -> Unit) {
     val colors = AssisterTheme.colors
     val type = AssisterTheme.typography
     Column(
@@ -31,7 +31,7 @@ internal fun ReviewCard(card: MyWeekCardItem, onIntent: (MyWeekIntent) -> Unit, 
             .padding(FridayReviewDimens.spacingM),
         verticalArrangement = Arrangement.spacedBy(FridayReviewDimens.spacingS),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FridayReviewDimens.spacingS)) {
+        if (showHeader) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FridayReviewDimens.spacingS)) {
             Text(if (card.isDone) "✓" else "○", style = type.bodyStrong, color = if (card.isDone) colors.accentText else colors.textMuted)
             Text(text = card.title, modifier = Modifier.weight(1f).then(if (card.isDone) Modifier else Modifier.clickable(role = Role.Button) {
                 onIntent(MyWeekIntent.OpenCard(card.id))

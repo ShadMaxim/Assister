@@ -33,7 +33,7 @@ import kotlinx.collections.immutable.persistentListOf
     val done = cards.count { it.isDone }
     Column(Modifier.width(AssisterSizes.Desktop.menuBarWidth).height(AssisterSizes.Desktop.menuBarHeight).background(colors.surfaceRaised, AssisterTheme.shapes.popover).padding(AssisterSpacing.columnInset)) {
         Column(Modifier.fillMaxWidth().padding(AssisterSpacing.m), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
-            Row { Text("Assister", Modifier.weight(1f), style = type.bodyStrong, color = colors.textPrimary); Text("локально", style = type.meta, color = colors.textSecondary) }
+            Row { Text(APP_NAME, Modifier.weight(1f), style = type.bodyStrong, color = colors.textPrimary); Text("локально", style = type.meta, color = colors.textSecondary) }
             Text("${board?.weekLabel ?: "Текущая неделя"} · $open открыто · $done выполнено", style = type.meta, color = colors.textSecondary)
             Text(board?.timeUntilClose?.takeIf { it.isNotBlank() } ?: "", style = type.meta, color = colors.textMuted)
         }
@@ -47,7 +47,7 @@ import kotlinx.collections.immutable.persistentListOf
         }
         Spacer(Modifier.weight(1f))
         HorizontalDivider(color = colors.borderDefault)
-        MenuItem("Открыть Assister", "⌘O", onOpen)
+        MenuItem("Открыть $APP_NAME", "⌘O", onOpen)
         MenuItem("Настройки…", "⌘,", onSettings)
         MenuItem("Завершить", "⌘Q", onQuit)
     }

@@ -24,6 +24,7 @@ include(":apps:desktop")
 include(":apps:android")
 
 include(":shared:core:coroutines")
+include(":shared:core:auth")
 include(":shared:core:database")
 include(":shared:core:konsist")
 include(":shared:core:decompose")

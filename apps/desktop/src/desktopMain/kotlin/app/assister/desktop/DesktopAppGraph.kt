@@ -1,6 +1,9 @@
 package app.assister.desktop
 
 import app.assister.core.coroutines.AppDispatchers
+import app.assister.core.auth.AccountController
+import app.assister.core.database.AssisterDatabase
+import app.assister.core.database.DatabaseProfile
 import app.assister.core.platform.AppDirectories
 import app.assister.core.platform.HostOs
 import app.assister.core.startup.AppStartup
@@ -12,6 +15,7 @@ import app.assister.root.api.RootComponent
 import app.assister.root.api.RootUi
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
+import dev.zacsweers.metro.Provides
 
 /**
  * Граф зависимостей desktop-приложения. Metro собирает в него все привязки `AppScope`
@@ -19,6 +23,13 @@ import dev.zacsweers.metro.DependencyGraph
  */
 @DependencyGraph(AppScope::class)
 interface DesktopAppGraph {
+    val database: AssisterDatabase
+
+    @DependencyGraph.Factory
+    fun interface Factory {
+        fun create(@Provides profile: DatabaseProfile, @Provides accountController: AccountController): DesktopAppGraph
+    }
+
     val rootComponentFactory: RootComponent.Factory
 
     /** Оболочка desktop из `root:ui-desktop` с экранами фич из их `ui-desktop`. */

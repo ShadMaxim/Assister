@@ -26,6 +26,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.*
@@ -39,12 +40,49 @@ import app.assister.core.ui.theme.AssisterFormFactor
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.root.api.RootLayout
 import com.arkivanov.decompose.defaultComponentContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Точка входа: общий корень Decompose на контексте, привязанном к жизненному циклу Activity. */
 class MainActivity : ComponentActivity() {
+    private var attachedToProfile = false
+    private var pendingDocumentRequest: Int? = null
+
+    internal val hasPendingDocumentRequest: Boolean get() = pendingDocumentRequest != null
+
+    // ActivityResultRegistry передаёт системный requestCode при запуске выбора документа.
+    // Запоминаем только его, чтобы при смене профиля закрыть конкретный диалог,
+    // не завершая другие приложения и задачи Android.
+    @Deprecated("Deprecated in Android; used to cancel the launched document picker")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        if (intent.action == Intent.ACTION_CREATE_DOCUMENT) pendingDocumentRequest = requestCode
+        try {
+            super.startActivityForResult(intent, requestCode, options)
+        } catch (error: Exception) {
+            if (pendingDocumentRequest == requestCode) pendingDocumentRequest = null
+            throw error
+        }
+    }
+
+    @Deprecated("Deprecated in Android; preserves ActivityResultRegistry dispatch")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (pendingDocumentRequest == requestCode) pendingDocumentRequest = null
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    internal fun cancelPendingDocumentRequest() {
+        pendingDocumentRequest?.let { requestCode ->
+            pendingDocumentRequest = null
+            finishActivity(requestCode)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        pendingDocumentRequest?.let { outState.putInt("assister.pending_document_request", it) }
+        super.onSaveInstanceState(outState)
+    }
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             restoreDeadlineReminders()
@@ -52,9 +90,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        (application as AssisterApplication).detachActivity(this)
+    }
+
     override fun onResume() {
         super.onResume()
-        restoreDeadlineReminders()
+        if (attachedToProfile) restoreDeadlineReminders()
     }
 
     private fun restoreDeadlineReminders() {
@@ -89,30 +132,44 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Сплеш Ritm из темы Theme.Ritm.Starting; закрывается на первом кадре приложения.
+        installSplashScreen()
         // Тема только тёмная: панели прозрачные поверх фона приложения, значки светлые.
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        pendingDocumentRequest = savedInstanceState?.takeIf { it.containsKey("assister.pending_document_request") }?.getInt("assister.pending_document_request")
         val app = application as AssisterApplication
+        if (!app.attachActivity(this)) return
+        attachedToProfile = true
         val graph = app.graph
+        val profileScope = app.profileScope
         graph.filePicker.register(this)
         graph.speechRecognizer.register(this)
-        val showWelcome = app.firstLaunch.shouldShowWelcome()
+        val showWelcome = app.isLocalProfile && app.firstLaunch.shouldShowWelcome()
         // Пока приложение на экране, монитор закрывает недели на границе и проверяет её при каждом возврате.
         lifecycleScope.launch {
             app.profileReady.first { it }
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                graph.weekBoundaryMonitor.run { error ->
-                    Log.e(AssisterApplication.TAG, "Не удалось обработать границу недели. Проверка повторится.", error)
+                val task = profileScope.launch {
+                    graph.weekBoundaryMonitor.run { error ->
+                        Log.e(AssisterApplication.TAG, "Не удалось обработать границу недели. Проверка повторится.", error)
+                    }
                 }
+                try { task.join() } finally { task.cancel() }
             }
         }
         lifecycleScope.launch {
             app.profileReady.first { it }
-            graph.boardDao.observeReminderCards().first { it.isNotEmpty() }
-            requestReminderPermissions()
+            val task = profileScope.launch {
+                graph.boardDao.observeReminderCards().first { it.isNotEmpty() }
+                withContext(Dispatchers.Main.immediate) {
+                    if (!isFinishing && !isDestroyed) requestReminderPermissions()
+                }
+            }
+            try { task.join() } finally { task.cancel() }
         }
         setContent {
             val systemHaptic = LocalHapticFeedback.current

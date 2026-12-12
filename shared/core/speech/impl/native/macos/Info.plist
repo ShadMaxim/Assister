@@ -3,9 +3,9 @@
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>speech-helper</string>
 <key>CFBundleIdentifier</key><string>app.assister.desktop.speech</string>
-<key>CFBundleName</key><string>Assister Speech</string>
+<key>CFBundleName</key><string>Ritm Speech</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>
-<key>NSMicrophoneUsageDescription</key><string>Микрофон нужен для голосовых команд Assister.</string>
-<key>NSSpeechRecognitionUsageDescription</key><string>Распознавание речи нужно для голосовых команд Assister.</string>
+<key>NSMicrophoneUsageDescription</key><string>Микрофон нужен для голосовых команд Ritm.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Распознавание речи нужно для голосовых команд Ritm.</string>
 </dict></plist>

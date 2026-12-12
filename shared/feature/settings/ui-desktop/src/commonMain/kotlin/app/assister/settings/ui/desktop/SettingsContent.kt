@@ -22,6 +22,7 @@ import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.settings.api.SettingsComponent
 import app.assister.settings.api.SettingsState
+import app.assister.settings.ui.account.AccountSettings
 import androidx.compose.ui.tooling.preview.Preview
 import app.assister.core.ui.preview.AssisterPreview
 import androidx.compose.ui.unit.dp
@@ -53,6 +54,7 @@ fun SettingsContent(component: SettingsComponent) {
             Text("Приложение", Modifier.fillMaxWidth().background(if (appSelected) colors.surfaceSelected else colors.bgBase, AssisterTheme.shapes.item).clickable { appSelected = true; voiceSelected = false }.padding(AssisterSpacing.s), color = colors.textPrimary, style = type.body)
         }
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(AssisterSpacing.xxl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.toast)) {
+            AccountSettings(state, component::signIn, component::signOut)
             if (appSelected) {
                 Text("ПРИЛОЖЕНИЕ", style = type.label, color = colors.textMuted)
                 Column(Modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.popover).border(AssisterSizes.Stroke.hairline, colors.borderDefault, AssisterTheme.shapes.popover)) {
@@ -77,7 +79,7 @@ fun SettingsContent(component: SettingsComponent) {
                     Row(Modifier.fillMaxWidth().padding(AssisterSpacing.xl), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) {
                             Text("Сочетание для голосовой команды", style = type.bodyStrong, color = colors.textPrimary)
-                            Text("Работает в активном окне Assister.", style = type.caption, color = colors.textMuted)
+                            Text("Работает в активном окне Ritm.", style = type.caption, color = colors.textMuted)
                         }
                         Text("⌥Space", style = type.meta, color = colors.textPrimary)
                     }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Ritm" parent="@android:style/Theme.Material.Light.NoActionBar" />
+
+    <!-- Сплеш на Android 8–11 через core-splashscreen: лаймовая R на фоне bg.base. -->
+    <style name="Theme.Ritm.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ritm_icon_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ritm_splash_icon</item>
+        <item name="postSplashScreenTheme">@style/Theme.Ritm</item>
+    </style>
+</resources>

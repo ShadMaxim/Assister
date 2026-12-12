@@ -63,7 +63,7 @@ internal fun Sidebar(
             Modifier.fillMaxSize().padding(horizontal = SidebarDimens.spacingM, vertical = SidebarDimens.spacingL),
             verticalArrangement = Arrangement.spacedBy(SidebarDimens.spacingXl),
         ) {
-            Text("Assister", style = typography.bodyStrong, modifier = Modifier.padding(horizontal = SidebarDimens.spacingS))
+            Text("Ritm", style = typography.bodyStrong, modifier = Modifier.padding(horizontal = SidebarDimens.spacingS))
             Column {
                 Box(
                     Modifier.fillMaxWidth().height(SidebarDimens.navItem)

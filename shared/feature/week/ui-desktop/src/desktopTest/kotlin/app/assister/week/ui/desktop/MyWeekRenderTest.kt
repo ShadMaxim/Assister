@@ -108,7 +108,7 @@ class MyWeekRenderTest {
             ),
         )))
         val state = MyWeekUiState.Content(
-            "W49", false, persistentListOf(), summary = summary, fridayReview = review,
+            "W49", false, persistentListOf(MyWeekGroupItem("work", "Работа", ProjectColor.Blue, "1/2", persistentListOf(repeated))), summary = summary, fridayReview = review,
         )
         val intents = mutableListOf<MyWeekIntent>()
         val scene = ImageComposeScene(width = 1100, height = 700, density = Density(1f)) {
@@ -123,7 +123,7 @@ class MyWeekRenderTest {
                 node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text }
             }
             assertTrue(all.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.any { it.text == "ПЯТНИЧНЫЙ ОБЗОР" })
-            assertTrue(all.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.any { it.text == "ГОТОВЫ К АРХИВУ · 1" })
+            assertTrue(all.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.any { it.text.contains("Выполнено: 1 · Осталось: 1") })
             assertTrue(all.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.any { it.text == "Переносили 3 раза — стоит пересмотреть план." })
             val defer = nodeWithText("Отложить")
             requireNotNull(defer.config[SemanticsActions.OnClick].action)()

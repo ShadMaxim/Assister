@@ -5,6 +5,7 @@ import kotlin.io.path.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertFailsWith
 
 class DesktopAppDirectoriesTest {
     @Test
@@ -57,6 +58,22 @@ class DesktopAppDirectoriesTest {
             val directory = home.resolve("Library/Application Support/Assister")
             assertEquals(directory.resolve("assister-room.db").toString(), directories.databaseFile)
             assertEquals(directory.resolve("assister.db").toString(), directories.prototypeFile)
+            val a = "11111111-aaaa-4aaa-8aaa-111111111111"
+            val b = "22222222-bbbb-4bbb-8bbb-222222222222"
+            val first = directories.cloudDatabaseFile(a)
+            val second = directories.cloudDatabaseFile(b)
+            assertEquals(directory.resolve("profiles/cloud/$a/assister-room.db").toString(), first)
+            assertEquals(first, directories.cloudDatabaseFile(a.uppercase()))
+            assertNotEquals(first, second)
+            assertNotEquals(first, directories.databaseFile)
+            java.nio.file.Files.writeString(Path(first), "account-a")
+            java.nio.file.Files.writeString(Path(second), "account-b")
+            java.nio.file.Files.writeString(Path(directories.databaseFile), "local")
+            assertEquals("account-a", java.nio.file.Files.readString(Path(first)))
+            assertEquals("account-b", java.nio.file.Files.readString(Path(second)))
+            assertEquals("local", java.nio.file.Files.readString(Path(directories.databaseFile)))
+            assertFailsWith<IllegalArgumentException> { directories.cloudDatabaseFile("../../assister-room.db") }
+            assertFailsWith<IllegalArgumentException> { directories.cloudDatabaseFile("not-an-account") }
             assertEquals(true, java.nio.file.Files.isDirectory(directory))
         } finally {
             System.setProperty("user.home", previous)

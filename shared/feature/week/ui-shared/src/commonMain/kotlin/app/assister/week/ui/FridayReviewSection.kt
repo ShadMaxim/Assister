@@ -44,8 +44,6 @@ fun FridayReviewSection(
 ) {
     val colors = AssisterTheme.colors
     val type = AssisterTheme.typography
-    var splitCard by remember { mutableStateOf<MyWeekCardItem?>(null) }
-    var splitTitle by remember(splitCard?.id) { mutableStateOf(splitCard?.let { "Продолжить: ${it.title}" }.orEmpty()) }
 
     Column(
         modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.dialog)
@@ -57,16 +55,26 @@ fun FridayReviewSection(
             Text("ПЯТНИЧНЫЙ ОБЗОР", style = type.label, color = colors.textMuted)
             Text("Проверь, что завершить и что перенести в план", style = type.panelTitle, color = colors.textPrimary)
         }
-        val groups = review.groups.filter { it.cards.isNotEmpty() }
-        if (groups.isEmpty()) {
+        val cards = review.groups.flatMap { it.cards }
+        if (cards.isEmpty()) {
             Text("На этой неделе пока нет карточек для обзора", style = type.body, color = colors.textSecondary)
         } else {
-            groups.forEach { group -> ReviewProject(group = group, onIntent = onIntent, compact = compact) { card ->
-                splitCard = card
-                splitTitle = "Продолжить: ${card.title}"
-            } }
+            val done = cards.count { it.isDone }
+            val open = cards.count { !it.isDone }
+            val repeated = cards.count { !it.isDone && it.carryCount >= 2 }
+            Text("Выполнено: $done · Осталось: $open · Перенесено несколько раз: $repeated", style = type.body, color = colors.textSecondary)
         }
     }
+}
+
+@Composable
+fun FridayReviewActions(card: MyWeekCardItem, onIntent: (MyWeekIntent) -> Unit, compact: Boolean = false) {
+    if (card.isDone || card.carryCount < 2) return
+    val colors = AssisterTheme.colors
+    val type = AssisterTheme.typography
+    var splitCard by remember { mutableStateOf<MyWeekCardItem?>(null) }
+    var splitTitle by remember(splitCard?.id) { mutableStateOf(splitCard?.let { "Продолжить: ${it.title}" }.orEmpty()) }
+    ReviewCard(card, onIntent, compact, onSplit = { splitCard = it }, showHeader = false)
 
     splitCard?.let { card ->
         Dialog(

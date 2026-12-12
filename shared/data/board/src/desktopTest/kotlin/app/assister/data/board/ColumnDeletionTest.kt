@@ -4,6 +4,12 @@ import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.assister.core.database.AssisterDatabase
 import app.assister.core.database.entity.OperationAction
+import app.assister.core.database.entity.OperationEntity
+import app.assister.core.database.entity.SyncQueueEntity
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
 import app.assister.domain.api.model.ColumnKind
 import java.nio.file.Files
 import java.sql.DriverManager
@@ -49,7 +55,12 @@ class ColumnDeletionTest {
                 }
             }
             db = open(); repo = RoomBoardRepository(db.boardDao(), FixedClock(), db.checklistDao(), db.labelDao(), db.cardLinkDao(), db.commentDao())
-            assertTrue(repo.deleteCustomColumn(custom.id))
+            val account = "51000000-0000-4000-8000-000000000001"
+            val workspace = "61000000-0000-4000-8000-000000000001"
+            assertTrue(repo.deleteCustomColumnWithSyncPacket(custom.id, account, workspace))
+            val packetBeforeReopen = db.syncQueueDao().forWorkspace(account, workspace).single()
+            val queuedMoves = Json.parseToJsonElement(packetBeforeReopen.payload).jsonObject.getValue("params").jsonObject.getValue("p_moves").jsonArray
+            assertEquals(original.map { it.id.value }, queuedMoves.map { it.jsonObject.getValue("id").jsonPrimitive.content })
             assertFalse(repo.deleteCustomColumn(custom.id))
             val result = assertNotNull(repo.observeBoard(project).first())
             assertTrue(result.columns.none { it.id == custom.id })
@@ -65,6 +76,7 @@ class ColumnDeletionTest {
             db.close()
             db = open(); repo = RoomBoardRepository(db.boardDao(), FixedClock(), db.checklistDao(), db.labelDao(), db.cardLinkDao(), db.commentDao())
             assertEquals(remaining.map { it.id }, assertNotNull(repo.observeBoard(project).first()).columns.single { it.id == later.id }.cards.map { it.id })
+            assertEquals(packetBeforeReopen, db.syncQueueDao().forWorkspace(account, workspace).single())
             db.close()
             DriverManager.getConnection("jdbc:sqlite:$file").use { c ->
                 c.prepareStatement("SELECT column_id,archived_week_start,deadline,carry_count,description,deleted_at FROM cards WHERE id=?").use { st ->
@@ -77,6 +89,62 @@ class ColumnDeletionTest {
                 }
             }
         } finally { dir.toFile().deleteRecursively() }
+    }
+
+    @Test fun deletionPacketCapturesMovesAndRollsBackOnQueueCollision() = runTest {
+        val db = inMemoryDatabase()
+        try {
+            val repo = RoomBoardRepository(db.boardDao(), FixedClock(), db.checklistDao(), db.labelDao(), db.cardLinkDao(), db.commentDao())
+            val account = "51000000-0000-4000-8000-000000000001"
+            val workspace = "61000000-0000-4000-8000-000000000001"
+            val project = repo.createProject("Проект")
+            repo.addColumn(project, "Колонка")
+            val board = assertNotNull(repo.observeBoard(project).first())
+            val source = board.columns.single { it.kind == ColumnKind.Custom }
+            val later = board.columns.single { it.kind == ColumnKind.Later }
+            repo.addCard(source.id, "Первая")
+            repo.addCard(source.id, "Вторая")
+            val cards = assertNotNull(repo.observeBoard(project).first()).columns.single { it.id == source.id }.cards
+            val historyBefore = cards.associate { it.id to db.boardDao().operationsFor(it.id.value) }
+            val existing = SyncQueueEntity(operationId = "collision", accountId = account, workspaceId = workspace,
+                protocolVersion = 1, payload = "existing", state = "pending", createdAt = 1)
+            db.syncQueueDao().enqueue(existing)
+            val deletion = OperationEntity("delete-attempt", "column", source.id.value, "delete", null, null, 2, null)
+            assertFailsWith<Exception> {
+                db.boardDao().deleteCustomColumn(source.id.value, 2, SortKeys::after,
+                    { card, target, key -> listOf(
+                        OperationEntity("move-" + card.id, "card", card.id, "set", "column_id", target, 2, null),
+                        OperationEntity("sort-" + card.id, "card", card.id, "set", "sort_key", key, 2, null),
+                    ) }, deletion, { _, _ -> existing })
+            }
+            assertEquals(cards.map { it.id }, assertNotNull(repo.observeBoard(project).first()).columns.single { it.id == source.id }.cards.map { it.id })
+            cards.forEach { assertEquals(historyBefore.getValue(it.id), db.boardDao().operationsFor(it.id.value)) }
+            assertEquals(listOf("existing"), db.syncQueueDao().forWorkspace(account, workspace).map { it.payload })
+            assertFailsWith<IllegalArgumentException> { repo.deleteCustomColumnWithSyncPacket(source.id, "invalid", workspace) }
+            assertTrue(repo.deleteCustomColumnWithSyncPacket(source.id, account, workspace))
+            val packets = db.syncQueueDao().forWorkspace(account, workspace)
+            assertEquals(2, packets.size)
+            val packet = packets.last()
+            var sentParams = ""
+            val client = SyncColumnDeleteClient(SyncColumnDeleteTransport { body, _ -> sentParams = body; SyncRpcResponse(200, "\"accepted\"") })
+            assertEquals(SyncSendResult.Accepted, client.send(packet, SyncCredentials(account, "token")))
+            assertEquals(packet.operationId, Json.parseToJsonElement(sentParams).jsonObject.getValue("p_operation").jsonPrimitive.content)
+            val body = Json.parseToJsonElement(packet.payload).jsonObject
+            val params = body.getValue("params").jsonObject
+            assertEquals("y01_delete_column", body.getValue("rpc").jsonPrimitive.content)
+            assertEquals(workspace, params.getValue("p_workspace").jsonPrimitive.content)
+            assertEquals(packet.operationId, params.getValue("p_operation").jsonPrimitive.content)
+            assertEquals(source.id.value, params.getValue("p_column").jsonPrimitive.content)
+            assertEquals(later.id.value, params.getValue("p_target").jsonPrimitive.content)
+            val moves = params.getValue("p_moves").jsonArray.map { it.jsonObject }
+            assertEquals(cards.map { it.id.value }, moves.map { it.getValue("id").jsonPrimitive.content })
+            cards.zip(moves).forEach { (card, move) ->
+                val sort = db.boardDao().operationsFor(card.id.value).last { it.field == "sort_key" }.value
+                assertEquals(sort, move.getValue("sort_key").jsonPrimitive.content)
+            }
+            assertFalse(repo.deleteCustomColumnWithSyncPacket(source.id, account, workspace))
+            assertEquals(2, db.syncQueueDao().forWorkspace(account, workspace).size)
+        } finally { db.close() }
     }
 
     @Test fun emptyCustomColumnCanBeDeletedAndSystemColumnsRemainProtected() = runTest {

@@ -77,7 +77,7 @@ class VoiceStoreFactory(
         data class Preview(val text: String, val fields: List<VoiceField>, val tokens: List<VoiceToken>) : Message
     }
     private inner class Executor(private val activeProjectId: ProjectId?, private val target: VoiceInputTarget) :
-        CoroutineExecutor<VoiceIntent, Nothing, VoiceStore.State, Message, VoiceStore.Label>(dispatchers.main) {
+        CoroutineExecutor<VoiceIntent, Nothing, VoiceStore.State, Message, VoiceStore.Label>(dispatchers.main + kotlinx.coroutines.SupervisorJob(dispatchers.profileJob)) {
         private var session: SpeechSession? = null
         private var pauseJob: Job? = null
         private var previewJob: Job? = null

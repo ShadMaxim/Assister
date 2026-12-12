@@ -29,6 +29,7 @@ import app.assister.core.ui.theme.AssisterTheme
 import app.assister.week.api.MyWeekGroupItem
 import app.assister.week.api.MyWeekIntent
 import app.assister.week.ui.preview.previewWeekCard
+import app.assister.week.ui.FridayReviewActions
 import app.assister.week.ui.preview.previewWeekGroup
 import kotlinx.collections.immutable.persistentListOf
 
@@ -39,7 +40,7 @@ private object MyWeekGroupDimens {
 }
 
 @Composable
-internal fun MyWeekGroup(group: MyWeekGroupItem, selectedCardId: String?, onIntent: (MyWeekIntent) -> Unit) {
+internal fun MyWeekGroup(group: MyWeekGroupItem, selectedCardId: String?, onIntent: (MyWeekIntent) -> Unit, showReview: Boolean = false) {
     val colors = AssisterTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(MyWeekGroupDimens.spacingXs)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MyWeekGroupDimens.spacingS),
@@ -51,7 +52,7 @@ internal fun MyWeekGroup(group: MyWeekGroupItem, selectedCardId: String?, onInte
         }
         AnimatedVisibility(visible = group.projectExpanded, enter = expandVertically(), exit = shrinkVertically()) {
         Column(verticalArrangement = Arrangement.spacedBy(MyWeekGroupDimens.spacingXs)) {
-        group.cards.forEach { card -> androidx.compose.runtime.key(card.id) { MyWeekCardRow(card, card.id == selectedCardId, onIntent) } }
+        group.cards.forEach { card -> androidx.compose.runtime.key(card.id) { Column { MyWeekCardRow(card, card.id == selectedCardId, onIntent); if (showReview) FridayReviewActions(card, onIntent) } } }
         if (group.hiddenDone > 0) {
             Text(if (group.expanded) "Свернуть выполненные" else "+ ${group.hiddenDone} выполнено",
                 Modifier.clickable(role = Role.Button) { onIntent(MyWeekIntent.ToggleDone(group.projectId)) }.padding(MyWeekGroupDimens.spacingS),

@@ -47,7 +47,7 @@ class ArchiveStoreFactory(
         data class Started(val id: ProjectId) : Message
         data class Finished(val id: ProjectId, val failed: Boolean) : Message
     }
-    private inner class Executor : CoroutineExecutor<ArchiveStore.Intent, Unit, ArchiveStore.State, Message, Nothing>(dispatchers.main) {
+    private inner class Executor : CoroutineExecutor<ArchiveStore.Intent, Unit, ArchiveStore.State, Message, Nothing>(dispatchers.main + kotlinx.coroutines.SupervisorJob(dispatchers.profileJob)) {
         override fun executeAction(action: Unit) { scope.launch { observeArchived().collect { dispatch(Message.Loaded(it)) } } }
         override fun executeIntent(intent: ArchiveStore.Intent) {
             when (intent) {
