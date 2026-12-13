@@ -13,7 +13,7 @@ class HttpsAuthTransport(projectUrl: String, private val publishableKey: String)
     }.toString()
 
     override suspend fun post(path: String, body: String?, bearerToken: String?): AuthResponse = withContext(Dispatchers.IO) {
-        require(path.startsWith("/auth/v1/") && !path.contains('#'))
+        require((path.startsWith("/auth/v1/") && !path.contains('#')) || path == WORKSPACE_RPC)
         val connection = URI(base + path).toURL().openConnection() as HttpsURLConnection
         try {
             connection.instanceFollowRedirects = false

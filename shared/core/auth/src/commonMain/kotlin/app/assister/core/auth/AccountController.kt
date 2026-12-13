@@ -11,11 +11,17 @@ interface AccountController {
     fun signOut()
 }
 
+/** Network clients can borrow the active account's token without exposing it through UI state. */
+fun interface AccountSyncAccess {
+    suspend fun tokenFor(accountId: String): String?
+}
+
 class ScopedAccountController(
     private val coordinator: AccountSessionCoordinator,
     private val applicationScope: CoroutineScope,
-) : AccountController {
+) : AccountController, AccountSyncAccess {
     override val status: StateFlow<AccountStatus> = coordinator.status
+    override suspend fun tokenFor(accountId: String): String? = coordinator.accessTokenFor(accountId)
     private val signingIn = kotlinx.coroutines.flow.MutableStateFlow(false)
     override fun signIn(email: String, password: String) {
         if (!signingIn.compareAndSet(false, true)) return

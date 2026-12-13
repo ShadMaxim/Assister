@@ -4,6 +4,7 @@ import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /*
  * Схема рассчитана на синхронизацию (раздел «Платформы и хранение» в PRODUCT_SPEC.md):
@@ -14,6 +15,7 @@ import androidx.room3.PrimaryKey
  */
 
 @Entity(tableName = "projects")
+@Serializable
 data class ProjectEntity(
     @PrimaryKey val id: String,
     val name: String,
@@ -30,6 +32,7 @@ data class ProjectEntity(
     tableName = "board_columns",
     indices = [Index("project_id")],
 )
+@Serializable
 data class ColumnEntity(
     @PrimaryKey val id: String,
     @ColumnInfo(name = "project_id") val projectId: String,
@@ -46,6 +49,7 @@ data class ColumnEntity(
     tableName = "cards",
     indices = [Index("column_id"), Index("archived_week_start"), Index(value = ["recurrence_id", "recurrence_week_start"], unique = true)],
 )
+@Serializable
 data class CardEntity(
     @PrimaryKey val id: String,
     /** Колонка проекта; `null` — карточка во «Входящих» (I01). */
@@ -82,6 +86,7 @@ object CardSourceValue {
 
 /** Независимый пункт чек-листа; порядок хранится отдельно от карточки. */
 @Entity(tableName = "checklist_items", indices = [Index("card_id")])
+@Serializable
 data class ChecklistItemEntity(
     @PrimaryKey val id: String,
     @ColumnInfo(name = "card_id") val cardId: String,
@@ -94,6 +99,7 @@ data class ChecklistItemEntity(
 )
 
 @Entity(tableName = "labels", indices = [Index(value = ["normalized_name"], unique = true)])
+@Serializable
 data class LabelEntity(
     @PrimaryKey val id: String, val name: String,
     @ColumnInfo(name = "normalized_name") val normalizedName: String,
@@ -103,6 +109,7 @@ data class LabelEntity(
 )
 
 @Entity(tableName = "card_labels", indices = [Index(value = ["card_id", "label_id"], unique = true), Index("label_id")])
+@Serializable
 data class CardLabelEntity(
     @PrimaryKey val id: String,
     @ColumnInfo(name = "card_id") val cardId: String,
@@ -113,6 +120,7 @@ data class CardLabelEntity(
 )
 
 @Entity(tableName = "card_links", indices = [Index("card_id")])
+@Serializable
 data class CardLinkEntity(
     @PrimaryKey val id: String,
     @ColumnInfo(name = "card_id") val cardId: String,
@@ -124,6 +132,7 @@ data class CardLinkEntity(
 )
 
 @Entity(tableName = "card_comments", indices = [Index("card_id")])
+@Serializable
 data class CardCommentEntity(
     @PrimaryKey val id: String,
     @ColumnInfo(name = "card_id") val cardId: String,

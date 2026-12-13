@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.assister.metro)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room3)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -14,6 +15,7 @@ kotlin {
         commonMain.dependencies {
             api(libs.room3.runtime)
             api(libs.sqlite.bundled)
+            implementation(libs.kotlinx.serialization.json)
             implementation(projects.shared.core.coroutines)
             implementation(projects.shared.core.platform.api)
         }

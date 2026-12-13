@@ -54,7 +54,30 @@ class AuthResponse(val status: Int, val body: String) {
 }
 
 /** Парольная авторизация существующих пользователей. Регистрацию не выполняет. */
-class SupabasePasswordAuth(private val transport: AuthTransport) {
+class SupabasePasswordAuth(
+    private val transport: AuthTransport,
+    private val initialZone: (() -> String)? = null,
+) {
+    /** H02 is independent of the upload transport. Offline edits can wait for the next login. */
+    @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+    internal suspend fun personalWorkspace(session: AuthSession): PersonalWorkspace? {
+        val zone = initialZone ?: return null
+        return try {
+            val body = buildJsonObject { put("p_time_zone", zone()) }
+            val response = transport.post(WORKSPACE_RPC, body.toString(), session.accessToken)
+            if (response.status != 200) return null
+            val rows = json.parseToJsonElement(response.body) as? kotlinx.serialization.json.JsonArray
+            val row = rows?.singleOrNull()?.jsonObject ?: return null
+            val id = kotlin.uuid.Uuid.parse(row.string("workspace_id") ?: return null)
+            val name = row.string("time_zone")?.takeIf { it.isNotBlank() } ?: return null
+            PersonalWorkspace(id.toString(), name)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun signIn(email: String, password: String): SignInResult {
@@ -136,3 +159,6 @@ class SupabasePasswordAuth(private val transport: AuthTransport) {
 
     private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
 }
+
+internal const val WORKSPACE_RPC = "/rest/v1/rpc/ensure_personal_workspace"
+data class PersonalWorkspace(val id: String, val timeZone: String)

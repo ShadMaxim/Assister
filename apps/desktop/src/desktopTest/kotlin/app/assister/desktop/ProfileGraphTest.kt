@@ -46,6 +46,8 @@ class ProfileGraphTest {
             local.database.close()
             val first = factory.create(accountA, LocalOnlyAccountController)
             assertNull(first.database.boardDao().meta("profile-test"))
+            first.loadAccountTimeZone()
+            assertEquals(accountA.accountId, first.database.boardDao().meta("sync.account"))
             first.database.boardDao().upsertMeta("profile-test", "account-a")
             first.database.close()
             val second = factory.create(accountB, LocalOnlyAccountController)

@@ -38,6 +38,44 @@ data class ColumnDeletionMove(val cardId: String, val sortKey: String)
 
 @Dao
 abstract class BoardDao {
+    /** Граница одного вызова репозитория. Все вложенные DAO используют ту же транзакцию Room. */
+    @Transaction
+    open suspend fun writeWithQueue(write: suspend () -> Unit) = write()
+
+    @Query("SELECT id FROM operations ORDER BY rowid DESC LIMIT 1")
+    abstract suspend fun latestHistoryId(): String?
+
+    // rowid нужен только внутри одной транзакции. Для постоянной границы сохраняем ID.
+    @Query("SELECT COALESCE(MAX(rowid), 0) FROM operations")
+    abstract suspend fun historyBoundary(): Long
+
+    @Query("SELECT * FROM operations WHERE rowid > :boundary ORDER BY rowid")
+    abstract suspend fun actionHistory(boundary: Long): List<OperationEntity>
+
+    @Query("SELECT id FROM operations WHERE entity_type = 'card' AND entity_id = :card AND action = 'delete' ORDER BY rowid DESC LIMIT 1")
+    abstract suspend fun latestDeletion(card: String): String?
+
+    @Query("SELECT * FROM projects WHERE id = :id")
+    abstract suspend fun projectSnapshot(id: String): ProjectEntity
+
+    @Query("SELECT * FROM card_links WHERE id = :id")
+    abstract suspend fun linkSnapshot(id: String): app.assister.core.database.entity.CardLinkEntity
+
+    @Query("SELECT * FROM card_labels WHERE id = :id")
+    abstract suspend fun assignmentSnapshot(id: String): app.assister.core.database.entity.CardLabelEntity
+
+    @Insert
+    abstract suspend fun insertActionPacket(packet: SyncQueueEntity)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM sync_queue WHERE account_id != :account OR (workspace_id != :workspace AND workspace_id != 'unresolved'))")
+    abstract suspend fun hasForeignPackets(account: String, workspace: String): Boolean
+
+    @Query("SELECT * FROM sync_queue WHERE account_id = :account AND workspace_id = 'unresolved' ORDER BY sequence LIMIT 100")
+    abstract suspend fun unboundPackets(account: String): List<SyncQueueEntity>
+
+    @Query("UPDATE sync_queue SET workspace_id = :workspace, payload = :payload WHERE sequence = :number AND workspace_id = 'unresolved' AND (state = 'pending' OR failure_code = 'unsupported_inbox_return')")
+    abstract suspend fun bindPacket(number: Long, workspace: String, payload: String): Int
+
     @Insert
     protected abstract suspend fun insertColumnDeletePacket(packet: SyncQueueEntity)
 
@@ -315,7 +353,7 @@ abstract class BoardDao {
     protected abstract suspend fun activeCustomColumn(columnId: String): ColumnEntity?
 
     @Query("SELECT * FROM board_columns WHERE project_id = :projectId AND deleted_at IS NULL ORDER BY sort_key, id")
-    protected abstract suspend fun orderedColumns(projectId: String): List<ColumnEntity>
+    abstract suspend fun orderedColumns(projectId: String): List<ColumnEntity>
 
     @Query("UPDATE board_columns SET sort_key = :sortKey, updated_at = :now WHERE id = :columnId AND kind = 'custom' AND deleted_at IS NULL")
     protected abstract suspend fun updateCustomColumnOrder(columnId: String, sortKey: String, now: Long): Int
@@ -350,7 +388,7 @@ abstract class BoardDao {
     protected abstract suspend fun activeBoardCard(cardId: String): CardEntity?
 
     @Query("SELECT board_columns.* FROM board_columns JOIN projects ON projects.id = board_columns.project_id WHERE board_columns.id = :columnId AND board_columns.deleted_at IS NULL AND projects.deleted_at IS NULL AND projects.archived_at IS NULL")
-    protected abstract suspend fun activeColumn(columnId: String): ColumnEntity?
+    abstract suspend fun activeColumn(columnId: String): ColumnEntity?
 
     @Query("SELECT ($NEXT_COLUMN_ID) FROM board_columns WHERE id = :sourceId")
     protected abstract suspend fun nextColumnId(sourceId: String): String?
@@ -780,8 +818,8 @@ abstract class BoardDao {
 
     @Insert protected abstract suspend fun insertSearchRows(rows: List<SearchIndexEntity>)
 
-    @Query("DELETE FROM search_index WHERE entity_id IN (:ids)")
-    protected abstract suspend fun deleteSearchRows(ids: List<String>)
+    @Query("DELETE FROM search_index WHERE kind = :kind AND entity_id IN (:ids)")
+    protected abstract suspend fun deleteSearchRows(kind: String, ids: List<String>)
 
     @Query("DELETE FROM search_index")
     protected abstract suspend fun clearSearchIndex()
@@ -792,18 +830,40 @@ abstract class BoardDao {
     @Query("SELECT * FROM cards")
     protected abstract suspend fun allCardsForIndex(): List<CardEntity>
 
-    private suspend fun indexProjects(projects: List<ProjectEntity>) = replaceSearchRows(projects.map {
-        SearchIndexEntity(it.id, SearchKindValue.PROJECT, SearchText.terms(it.name), "")
-    })
+    @Query("SELECT * FROM projects WHERE id IN (:ids)")
+    protected abstract suspend fun projectsForIndex(ids: List<String>): List<ProjectEntity>
 
-    private suspend fun indexCards(cards: List<CardEntity>) = replaceSearchRows(cards.map {
-        SearchIndexEntity(it.id, SearchKindValue.CARD, SearchText.terms(it.title), SearchText.terms(it.description))
-    })
+    @Query("SELECT * FROM cards WHERE id IN (:ids)")
+    protected abstract suspend fun cardsForIndex(ids: List<String>): List<CardEntity>
 
-    private suspend fun replaceSearchRows(rows: List<SearchIndexEntity>) {
-        if (rows.isEmpty()) return
-        rows.map { it.entityId }.chunked(500).forEach { deleteSearchRows(it) }
-        insertSearchRows(rows)
+    /** Part of the download transaction, including removal of displaced rows. */
+    @Transaction
+    open suspend fun refreshDownloadedSearchRows(projects: Set<String>, cards: Set<String>) {
+        projects.chunked(500).forEach { ids ->
+            indexProjects(projectsForIndex(ids), ids)
+        }
+        cards.chunked(500).forEach { ids ->
+            indexCards(cardsForIndex(ids), ids)
+        }
+    }
+
+    private suspend fun indexProjects(projects: List<ProjectEntity>, affectedIds: List<String> = projects.map { it.id }) =
+        replaceSearchRows(
+            kind = SearchKindValue.PROJECT,
+            rows = projects.map { SearchIndexEntity(it.id, SearchKindValue.PROJECT, SearchText.terms(it.name), "") },
+            affectedIds = affectedIds,
+        )
+
+    private suspend fun indexCards(cards: List<CardEntity>, affectedIds: List<String> = cards.map { it.id }) =
+        replaceSearchRows(
+            kind = SearchKindValue.CARD,
+            rows = cards.map { SearchIndexEntity(it.id, SearchKindValue.CARD, SearchText.terms(it.title), SearchText.terms(it.description)) },
+            affectedIds = affectedIds,
+        )
+
+    private suspend fun replaceSearchRows(kind: String, rows: List<SearchIndexEntity>, affectedIds: List<String>) {
+        affectedIds.chunked(500).forEach { deleteSearchRows(kind, it) }
+        if (rows.isNotEmpty()) insertSearchRows(rows)
     }
 
     /** Полная перестройка индекса, если версия нормализации в `meta` отличается. Возвращает `true`, если индекс перестроен. */
@@ -868,7 +928,7 @@ abstract class BoardDao {
     abstract fun observeInboxArchivedWeekCards(weekStart: String): Flow<List<CardEntity>>
 
     @Query("SELECT * FROM cards WHERE id = :cardId")
-    protected abstract suspend fun cardById(cardId: String): CardEntity?
+    abstract suspend fun cardById(cardId: String): CardEntity?
 
     @Query("SELECT projects.* FROM projects JOIN board_columns ON board_columns.project_id = projects.id WHERE board_columns.id = :columnId")
     protected abstract suspend fun projectOfColumn(columnId: String): ProjectEntity?

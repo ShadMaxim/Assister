@@ -71,7 +71,7 @@ fun main(args: Array<String>) {
         val store = TestStore(MacKeychain(keychain))
         var selected = "local"
         val manager = AccountSessionCoordinator(SupabasePasswordAuth(TestTransport()), object : AccountProfileSwitcher {
-            override suspend fun openAccount(userId: String) { selected = userId }
+            override suspend fun openAccount(userId: String, workspace: app.assister.core.auth.PersonalWorkspace?) { selected = userId }
             override suspend fun openLocal() { selected = "local" }
         }, store) { System.currentTimeMillis() / 1000 }
         runBlocking {

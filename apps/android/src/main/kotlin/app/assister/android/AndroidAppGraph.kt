@@ -10,6 +10,8 @@ import app.assister.core.files.impl.AndroidFilePicker
 import app.assister.core.platform.AppDirectories
 import app.assister.core.speech.impl.AndroidSpeechRecognizer
 import app.assister.core.startup.AppStartup
+import app.assister.data.board.ProfileRevisionDownload
+import app.assister.data.board.ProfileSyncCoordinator
 import app.assister.domain.api.usecase.LoadAccountTimeZoneUseCase
 import app.assister.domain.impl.week.WeekBoundaryMonitor
 import app.assister.root.api.RootComponent
@@ -22,6 +24,8 @@ import dev.zacsweers.metro.Provides
 @DependencyGraph(AppScope::class)
 interface AndroidAppGraph {
     val database: AssisterDatabase
+    val syncCoordinator: ProfileSyncCoordinator
+    val revisionDownload: ProfileRevisionDownload
     val rootComponentFactory: RootComponent.Factory
 
     /** Телефонная оболочка из `root:ui-mobile` с экранами фич из их `ui-mobile`. */

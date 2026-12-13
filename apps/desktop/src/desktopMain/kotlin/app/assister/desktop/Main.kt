@@ -72,11 +72,11 @@ internal fun startApplication(
     AppIcon.installTaskbarIcon()
     lateinit var host: DesktopProfileHost
     val accountScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val auth = SupabasePasswordAuth(authTransport ?: HttpsAuthTransport(AssisterAuthConfig.PROJECT_URL, AssisterAuthConfig.PUBLISHABLE_KEY))
+    val auth = SupabasePasswordAuth(authTransport ?: HttpsAuthTransport(AssisterAuthConfig.PROJECT_URL, AssisterAuthConfig.PUBLISHABLE_KEY)) { app.assister.core.time.SystemAccountTimeZoneProvider().current().id }
     val coordinator = AccountSessionCoordinator(
         auth = auth,
         profiles = object : AccountProfileSwitcher {
-            override suspend fun openAccount(userId: String) { host.switchTo(DatabaseProfile.Cloud(userId)) }
+            override suspend fun openAccount(userId: String, workspace: app.assister.core.auth.PersonalWorkspace?) { host.switchTo(DatabaseProfile.Cloud(userId, workspace?.id, workspace?.timeZone)) }
             override suspend fun openLocal() { host.switchTo(DatabaseProfile.Local) }
         },
         store = sessionStore,

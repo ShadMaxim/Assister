@@ -1,0 +1,164 @@
+package app.assister.data.board
+
+import app.assister.core.auth.AccountSyncAccess
+import app.assister.core.database.AssisterDatabase
+import app.assister.core.database.DatabaseProfile
+import kotlin.time.Clock
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+
+data class SyncRejection(val operationId: String, val code: String)
+
+/** Accepted counts only durable acknowledgements. Rejected and pending are profile totals. */
+data class SyncReport(
+    val accepted: Int = 0,
+    val rejected: Int = 0,
+    val pending: Int = 0,
+    val revision: Long? = null,
+    val failure: BoardDownloadResult.Failure? = null,
+    val busy: Boolean = false,
+    val limitReached: Boolean = false,
+    val deferred: Int = 0,
+    val retryUnavailable: Boolean = false,
+    val firstRejections: List<SyncRejection> = emptyList(),
+)
+
+class ProfileSyncCoordinator internal constructor(
+    private val profile: DatabaseProfile,
+    private val database: AssisterDatabase,
+    private val clock: Clock,
+    private val download: ProfileRevisionDownload,
+    private val access: AccountSyncAccess,
+    private val transport: OperationTransport,
+) {
+    private val queue = database.syncQueueDao()
+    private val store = RoomRevisionDownload(database, clock)
+
+    suspend fun synchronize(): SyncReport = start(null)
+
+    suspend fun retry(operationId: String): SyncReport = start(operationId)
+
+    private suspend fun start(retryId: String?) = download.exclusive { pull ->
+        try {
+            val session = BoardQueue(database.boardDao(), profile).compound { scope ->
+                scope?.takeUnless { it.second == "unresolved" }?.let { (account, workspace) ->
+                    Session(DownloadProfile(account, workspace), queue.boundary(account, workspace))
+                }
+            }
+            if (session == null) {
+                SyncReport(failure = BoardDownloadResult.Failure.ProfileUnavailable)
+            } else {
+                session.run(retryId, pull)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            SyncReport(failure = BoardDownloadResult.Failure.LocalStorage)
+        }
+    }
+
+    private inner class Session(private val owner: DownloadProfile, private val end: Long) {
+        private val account = owner.account
+        private val workspace = owner.workspace
+        private val confirmed = mutableListOf<String>()
+        private val targets = mutableSetOf<String>()
+        private val blocked = mutableSetOf<String>()
+        private var deferred = 0
+        private var limited = false
+
+        suspend fun run(retryId: String?, pull: suspend () -> BoardDownloadResult): SyncReport {
+            if (access.tokenFor(account).isNullOrBlank()) return report(BoardDownloadResult.Failure.NeedsAuthentication)
+            if (retryId != null && queue.retryRejected(account, workspace, retryId) != 1) {
+                return report().copy(retryUnavailable = true)
+            }
+            val initial = pull()
+            if (initial is BoardDownloadResult.Failure) return report(initial)
+            upload()?.let { return report(it) }
+            val final = pull()
+            if (final is BoardDownloadResult.Failure) return report(final)
+            val revision = (final as BoardDownloadResult.UpToDate).revision
+            if (confirmed.isNotEmpty()) commit(revision)
+            return report().copy(accepted = confirmed.size)
+        }
+
+        private suspend fun upload(): BoardDownloadResult.Failure? {
+            var after = 0L
+            var sent = 0
+            while (after < end) {
+                val batch = queue.outstanding(account, workspace, after, end)
+                if (batch.isEmpty()) break
+                for (packet in batch) {
+                    currentCoroutineContext().ensureActive()
+                    after = packet.sequence
+                    val operation = try {
+                        OperationUpload(packet)
+                    } catch (_: IllegalArgumentException) {
+                        return BoardDownloadResult.Failure.InvalidResponse
+                    }
+                    if (packet.state == "rejected" || operation.blockedBy(blocked)) {
+                        if (packet.state == "pending") deferred++
+                        blocked.addAll(operation.targets)
+                        continue
+                    }
+                    if (sent == 500) {
+                        limited = true
+                        return null
+                    }
+                    val token = access.tokenFor(account)?.takeIf { it.isNotBlank() }
+                        ?: return BoardDownloadResult.Failure.NeedsAuthentication
+                    sent++
+                    val result = operation.send(transport, token)
+                    currentCoroutineContext().ensureActive()
+                    when (result) {
+                        UploadResult.Accepted -> {
+                            confirmed.add(packet.operationId)
+                            targets.addAll(operation.targets)
+                        }
+                        UploadResult.Deferred -> {
+                            blocked.addAll(operation.targets)
+                            deferred++
+                        }
+                        is UploadResult.Rejected -> {
+                            check(queue.markRejected(account, workspace, packet.operationId, result.code) == 1)
+                            blocked.addAll(operation.targets)
+                        }
+                        is UploadResult.Stop -> return result.failure
+                    }
+                }
+            }
+            return null
+        }
+
+        // A crash before this transaction leaves the original UUIDs available for receipt replay.
+        private suspend fun commit(revision: Long) {
+            val dao = database.syncDownloadDao()
+            dao.write {
+                check(store.cursor(owner) == revision)
+                for (id in confirmed) check(queue.markAccepted(account, workspace, id) == 1)
+                val projection = DownloadProjection(dao, database.boardDao(), workspace, clock.now().toEpochMilliseconds())
+                // A lost response may have let the first pull read and overlay an already committed edit.
+                val chunks = targets.chunked(100)
+                for (entity in DownloadEntity.entries) {
+                    for (ids in chunks) {
+                        currentCoroutineContext().ensureActive()
+                        for (row in dao.confirmedRows(entity.wireName, ids)) projection.apply(row)
+                    }
+                }
+                PendingDownloadEdits(dao, projection, account, workspace).replay()
+                projection.refreshSearch()
+                currentCoroutineContext().ensureActive()
+            }
+        }
+
+        private suspend fun report(failure: BoardDownloadResult.Failure? = null) = SyncReport(
+            firstRejections = queue.firstFailures(account, workspace).map { SyncRejection(it.operationId, it.code ?: "unknown") },
+            rejected = queue.countState(account, workspace, "rejected"),
+            pending = queue.countState(account, workspace, "pending"),
+            revision = store.cursor(owner),
+            failure = failure,
+            limitReached = limited,
+            deferred = deferred,
+        )
+    }
+}

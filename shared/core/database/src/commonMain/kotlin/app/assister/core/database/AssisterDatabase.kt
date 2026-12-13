@@ -24,6 +24,8 @@ import app.assister.core.database.entity.MetaEntity
 import app.assister.core.database.entity.OperationEntity
 import app.assister.core.database.entity.SyncQueueEntity
 import app.assister.core.database.dao.SyncQueueDao
+import app.assister.core.database.dao.SyncDownloadDao
+import app.assister.core.database.entity.SyncDownloadRow
 import app.assister.core.database.entity.ProjectEntity
 import app.assister.core.database.entity.SearchIndexEntity
 
@@ -47,14 +49,16 @@ import app.assister.core.database.entity.SearchIndexEntity
         ClosedWeekProjectEntity::class,
         OperationEntity::class,
         SyncQueueEntity::class,
+        SyncDownloadRow::class,
         MetaEntity::class,
         SearchIndexEntity::class,
     ],
-    version = 17,
+    version = 18,
 )
 @ConstructedBy(AssisterDatabaseConstructor::class)
 abstract class AssisterDatabase : RoomDatabase() {
     abstract fun syncQueueDao(): SyncQueueDao
+    abstract fun syncDownloadDao(): SyncDownloadDao
     abstract fun boardDao(): BoardDao
     abstract fun checklistDao(): ChecklistDao
     abstract fun labelDao(): LabelDao

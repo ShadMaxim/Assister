@@ -7,13 +7,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Fixed endpoint, HTTPS only, bounded response and no redirects or logging. */
-internal class HttpsRevisionPageTransport(projectUrl: String, private val publishableKey: String) : RevisionPageTransport {
+internal class HttpsRevisionPageTransport(projectUrl: String, private val publishableKey: String) : RevisionPageTransport, SnapshotPageTransport, OperationTransport {
     private val base = URI(projectUrl.trimEnd('/')).also {
         require(it.scheme == "https" && !it.host.isNullOrBlank() && it.userInfo == null && it.query == null && it.fragment == null && it.path.isNullOrEmpty())
     }.toString()
 
-    override suspend fun post(body: String, accessToken: String): SyncRpcResponse = withContext(Dispatchers.IO) {
-        val connection = URI(base + "/rest/v1/rpc/y02_read_changes").toURL().openConnection() as HttpsURLConnection
+    override suspend fun post(body: String, accessToken: String): SyncRpcResponse =
+        postRpc("y02_read_changes", body, accessToken)
+
+    override suspend fun postSnapshot(body: String, accessToken: String): SyncRpcResponse =
+        postRpc("y04_read_snapshot", body, accessToken)
+
+    override suspend fun postRpc(rpc: String, body: String, accessToken: String): SyncRpcResponse = withContext(Dispatchers.IO) {
+        val connection = URI(base + "/rest/v1/rpc/" + rpc).toURL().openConnection() as HttpsURLConnection
         try {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 10_000

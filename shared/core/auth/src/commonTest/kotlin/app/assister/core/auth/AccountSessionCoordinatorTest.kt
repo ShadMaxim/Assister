@@ -12,6 +12,27 @@ import kotlinx.coroutines.withTimeout
 class AccountSessionCoordinatorTest {
     private val sessionJson = """{"access_token":"access","refresh_token":"refresh","expires_in":3600,"user":{"id":"11111111-aaaa-4aaa-8aaa-111111111111","email":"user@example.com"}}"""
 
+    @Test fun resolvesOnlyOneConfirmedPersonalWorkspace() = runBlocking {
+        val id = "22222222-bbbb-4bbb-8bbb-222222222222"
+        val row = """{"workspace_id":"$id","time_zone":"Europe/Minsk"}"""
+        var response = "[$row]"
+        val transport = object : AuthTransport {
+            override suspend fun post(path: String, body: String?, bearerToken: String?): AuthResponse {
+                assertEquals("/rest/v1/rpc/ensure_personal_workspace", path)
+                assertEquals("access", bearerToken)
+                assertEquals("""{"p_time_zone":"UTC"}""", body)
+                return AuthResponse(200, response)
+            }
+        }
+        val auth = SupabasePasswordAuth(transport) { "UTC" }
+        val session = AuthSession("11111111-aaaa-4aaa-8aaa-111111111111", "user@example.com", "access", "refresh", 3600)
+        assertEquals(PersonalWorkspace(id, "Europe/Minsk"), auth.personalWorkspace(session))
+        response = "[$row,$row]"
+        assertEquals(null, auth.personalWorkspace(session))
+        response = "[$row]".replace(id, "invalid")
+        assertEquals(null, auth.personalWorkspace(session))
+    }
+
     @Test fun loginAndOfflineLogoutSwitchProfilesBeforeAttemptingNetwork(): Unit = runBlocking {
         val events = mutableListOf<String>()
         val transport = object : AuthTransport {
@@ -22,13 +43,18 @@ class AccountSessionCoordinatorTest {
             }
         }
         val switcher = object : AccountProfileSwitcher {
-            override suspend fun openAccount(userId: String) { events += "account:$userId" }
+            override suspend fun openAccount(userId: String, workspace: PersonalWorkspace?) { events += "account:$userId" }
             override suspend fun openLocal() { events += "local" }
         }
         val manager = AccountSessionCoordinator(SupabasePasswordAuth(transport), switcher)
+        val account = "11111111-aaaa-4aaa-8aaa-111111111111"
+        assertEquals(null, manager.accessTokenFor(account))
         manager.signIn("user@example.com", "pass")
         assertIs<AccountStatus.SignedIn>(manager.status.value)
+        assertEquals("access", manager.accessTokenFor(account))
+        assertEquals(null, manager.accessTokenFor("22222222-bbbb-4bbb-8bbb-222222222222"))
         manager.signOut()
+        assertEquals(null, manager.accessTokenFor(account))
         assertEquals(listOf("account:11111111-aaaa-4aaa-8aaa-111111111111", "local", "server-logout"), events)
         assertEquals(AccountStatus.LocalError(AccountError.RemoteSignOutUnavailable), manager.status.value)
     }
@@ -38,7 +64,7 @@ class AccountSessionCoordinatorTest {
         val manager = AccountSessionCoordinator(SupabasePasswordAuth(object : AuthTransport {
             override suspend fun post(path: String, body: String?, bearerToken: String?) = AuthResponse(400, "")
         }), object : AccountProfileSwitcher {
-            override suspend fun openAccount(userId: String) { switched = true }
+            override suspend fun openAccount(userId: String, workspace: PersonalWorkspace?) { switched = true }
             override suspend fun openLocal() { switched = true }
         })
         manager.signIn("user@example.com", "wrong")
@@ -52,7 +78,7 @@ class AccountSessionCoordinatorTest {
         val manager = AccountSessionCoordinator(SupabasePasswordAuth(object : AuthTransport {
             override suspend fun post(path: String, body: String?, bearerToken: String?) = AuthResponse(200, sessionJson)
         }), object : AccountProfileSwitcher {
-            override suspend fun openAccount(userId: String) { opening.complete(Unit); finish.await() }
+            override suspend fun openAccount(userId: String, workspace: PersonalWorkspace?) { opening.complete(Unit); finish.await() }
             override suspend fun openLocal() = Unit
         })
         val login = async { manager.signIn("user@example.com", "pass") }
@@ -74,7 +100,7 @@ class AccountSessionCoordinatorTest {
             override suspend fun post(path: String, body: String?, bearerToken: String?) = if (path.contains("grant_type")) AuthResponse(200, sessionJson) else AuthResponse(204, "")
         })
         val profiles = object : AccountProfileSwitcher {
-            override suspend fun openAccount(userId: String) { events += "account" }
+            override suspend fun openAccount(userId: String, workspace: PersonalWorkspace?) { events += "account" }
             override suspend fun openLocal() { events += "local" }
         }
         AccountSessionCoordinator(auth, profiles, store) { 5000 }.signIn("user@example.com", "pass")
@@ -105,7 +131,7 @@ class AccountSessionCoordinatorTest {
             override suspend fun post(path: String, body: String?, bearerToken: String?) = if (path.contains("grant_type")) AuthResponse(200, sessionJson) else AuthResponse(204, "")
         })
         val profiles = object : AccountProfileSwitcher {
-            override suspend fun openAccount(userId: String) { accountOpened = true }
+            override suspend fun openAccount(userId: String, workspace: PersonalWorkspace?) { accountOpened = true }
             override suspend fun openLocal() { localOpened = true }
         }
         val manager = AccountSessionCoordinator(auth, profiles, store) { 5000 }

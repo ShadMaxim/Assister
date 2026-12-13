@@ -132,9 +132,9 @@ open class AssisterApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         AndroidDeadlineReminders.activateProfile(applicationContext, "local")
-        val auth = SupabasePasswordAuth(createAuthTransport())
+        val auth = SupabasePasswordAuth(createAuthTransport()) { app.assister.core.time.SystemAccountTimeZoneProvider().current().id }
         val coordinator = AccountSessionCoordinator(auth, object : AccountProfileSwitcher {
-            override suspend fun openAccount(userId: String) { switchProfile(DatabaseProfile.Cloud(userId)) }
+            override suspend fun openAccount(userId: String, workspace: app.assister.core.auth.PersonalWorkspace?) { switchProfile(DatabaseProfile.Cloud(userId, workspace?.id, workspace?.timeZone)) }
             override suspend fun openLocal() { switchProfile(DatabaseProfile.Local) }
         }, createSessionStore()) { System.currentTimeMillis() / 1000 }
         accountCoordinator = coordinator

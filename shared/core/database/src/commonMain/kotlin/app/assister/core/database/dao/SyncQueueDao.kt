@@ -21,6 +21,7 @@ abstract class SyncQueueDao {
     open suspend fun enqueue(packet: SyncQueueEntity): EnqueueResult {
         require(packet.sequence == 0L && packet.state == "pending" && packet.failureCode == null)
         require(packet.operationId.isNotBlank() && packet.accountId.isNotBlank() && packet.workspaceId.isNotBlank())
+        require(packet.workspaceId != "unresolved")
         require(packet.protocolVersion > 0 && packet.payload.isNotBlank())
         if (insertIfMissing(packet) != -1L) return EnqueueResult.INSERTED
         val existing = checkNotNull(findByOperationId(packet.operationId))
@@ -40,13 +41,28 @@ abstract class SyncQueueDao {
         return result
     }
 
-    @Query("SELECT * FROM sync_queue WHERE account_id = :accountId AND workspace_id = :workspaceId ORDER BY sequence")
+    @Query("SELECT * FROM sync_queue WHERE account_id = :accountId AND workspace_id = :workspaceId AND workspace_id != 'unresolved' ORDER BY sequence")
     abstract suspend fun forWorkspace(accountId: String, workspaceId: String): List<SyncQueueEntity>
+    @Query("SELECT COALESCE(MAX(sequence), 0) FROM sync_queue WHERE account_id=:account AND workspace_id=:workspace")
+    abstract suspend fun boundary(account: String, workspace: String): Long
+
+    @Query("SELECT * FROM sync_queue WHERE account_id=:account AND workspace_id=:workspace AND state!='accepted' AND sequence > :after AND sequence <= :end ORDER BY sequence LIMIT 32")
+    abstract suspend fun outstanding(account: String, workspace: String, after: Long, end: Long): List<SyncQueueEntity>
+
+    @Query("SELECT COUNT(*) FROM sync_queue WHERE account_id=:account AND workspace_id=:workspace AND state=:state")
+    abstract suspend fun countState(account: String, workspace: String, state: String): Int
+
+    @Query(
+        "SELECT operation_id AS operationId, failure_code AS code FROM sync_queue " +
+            "WHERE account_id=:account AND workspace_id=:workspace AND state='rejected' ORDER BY sequence LIMIT 50",
+    )
+    abstract suspend fun firstFailures(account: String, workspace: String): List<QueueFailure>
+
     /** Изменяет только ожидающий пакет указанного профиля; повторный ответ не меняет другие состояния. */
-    @Query("UPDATE sync_queue SET state = 'accepted', failure_code = NULL WHERE operation_id = :operationId AND account_id = :accountId AND workspace_id = :workspaceId AND state = 'pending'")
+    @Query("UPDATE sync_queue SET state = 'accepted', failure_code = NULL WHERE operation_id = :operationId AND account_id = :accountId AND workspace_id = :workspaceId AND workspace_id != 'unresolved' AND state = 'pending'")
     abstract suspend fun markAccepted(accountId: String, workspaceId: String, operationId: String): Int
 
-    @Query("UPDATE sync_queue SET state = 'rejected', failure_code = :failureCode WHERE operation_id = :operationId AND account_id = :accountId AND workspace_id = :workspaceId AND state = 'pending'")
+    @Query("UPDATE sync_queue SET state = 'rejected', failure_code = :failureCode WHERE operation_id = :operationId AND account_id = :accountId AND workspace_id = :workspaceId AND workspace_id != 'unresolved' AND state = 'pending'")
     protected abstract suspend fun rejectPending(accountId: String, workspaceId: String, operationId: String, failureCode: String): Int
 
     /** Сохраняем только ограниченный код ошибки, без текста ответа сервера и персональных данных. */
@@ -56,9 +72,11 @@ abstract class SyncQueueDao {
     }
 
     /** Повтор по явному действию сохраняет UUID и исходное содержимое. */
-    @Query("UPDATE sync_queue SET state = 'pending', failure_code = NULL WHERE operation_id = :operationId AND account_id = :accountId AND workspace_id = :workspaceId AND state = 'rejected'")
+    @Query("UPDATE sync_queue SET state = 'pending', failure_code = NULL WHERE operation_id = :operationId AND account_id = :accountId AND workspace_id = :workspaceId AND workspace_id != 'unresolved' AND state = 'rejected' AND failure_code IS NOT 'unsupported_inbox_return'")
     abstract suspend fun retryRejected(accountId: String, workspaceId: String, operationId: String): Int
 }
 
 /** Конфликт UUID не раскрывает данные другого профиля. */
 enum class EnqueueResult { INSERTED, ALREADY_PRESENT, CONFLICT }
+
+data class QueueFailure(val operationId: String, val code: String?)

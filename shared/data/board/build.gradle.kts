@@ -10,6 +10,7 @@ kotlin {
         }
         commonMain.dependencies {
             implementation(projects.shared.domain.api)
+            implementation(projects.shared.core.auth)
             implementation(projects.shared.core.database)
             implementation(projects.shared.core.coroutines)
             implementation(projects.shared.core.time)

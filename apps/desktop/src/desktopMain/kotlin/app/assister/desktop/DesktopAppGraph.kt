@@ -9,6 +9,8 @@ import app.assister.core.platform.HostOs
 import app.assister.core.startup.AppStartup
 import app.assister.core.system.BackgroundMode
 import app.assister.core.system.GlobalHotKey
+import app.assister.data.board.ProfileRevisionDownload
+import app.assister.data.board.ProfileSyncCoordinator
 import app.assister.domain.api.usecase.LoadAccountTimeZoneUseCase
 import app.assister.domain.impl.week.WeekBoundaryMonitor
 import app.assister.root.api.RootComponent
@@ -24,6 +26,8 @@ import dev.zacsweers.metro.Provides
 @DependencyGraph(AppScope::class)
 interface DesktopAppGraph {
     val database: AssisterDatabase
+    val syncCoordinator: ProfileSyncCoordinator
+    val revisionDownload: ProfileRevisionDownload
 
     @DependencyGraph.Factory
     fun interface Factory {

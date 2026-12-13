@@ -11,7 +11,7 @@ import kotlinx.coroutines.withContext
 
 /** Переходы выполняет внешняя по отношению к графу профиля оболочка. */
 interface AccountProfileSwitcher {
-    suspend fun openAccount(userId: String)
+    suspend fun openAccount(userId: String, workspace: PersonalWorkspace?)
     suspend fun openLocal()
 }
 
@@ -40,6 +40,10 @@ class AccountSessionCoordinator(
     val status: StateFlow<AccountStatus> = mutableStatus.asStateFlow()
     private var session: AuthSession? = null
 
+    internal suspend fun accessTokenFor(accountId: String): String? = lock.withLock {
+        session?.takeIf { it.userId == accountId && mutableStatus.value is AccountStatus.SignedIn }?.accessToken
+    }
+
     suspend fun signIn(email: String, password: String) = lock.withLock {
         if (session != null) return@withLock
         mutableStatus.value = AccountStatus.SigningIn
@@ -64,7 +68,7 @@ class AccountSessionCoordinator(
                     }
                 }
                 try {
-                    profiles.openAccount(result.session.userId)
+                    profiles.openAccount(result.session.userId, auth.personalWorkspace(result.session))
                     session = result.session
                     mutableStatus.value = AccountStatus.SignedIn(result.session.userId, result.session.email)
                 } catch (_: Exception) {
@@ -103,7 +107,7 @@ class AccountSessionCoordinator(
             SessionRestoreResult.InvalidResponse -> mutableStatus.value = AccountStatus.LocalError(AccountError.InvalidResponse)
             is SessionRestoreResult.Restored -> withContext(NonCancellable) {
                 try {
-                    profiles.openAccount(result.session.userId)
+                    profiles.openAccount(result.session.userId, auth.personalWorkspace(result.session))
                     session = result.session
                     mutableStatus.value = AccountStatus.SignedIn(result.session.userId, result.session.email)
                 } catch (_: Exception) {

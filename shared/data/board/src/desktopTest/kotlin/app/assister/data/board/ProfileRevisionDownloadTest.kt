@@ -1,0 +1,638 @@
+package app.assister.data.board
+
+import app.assister.core.auth.AccountSyncAccess
+import app.assister.core.coroutines.AppDispatchers
+import app.assister.core.database.AssisterDatabase
+import app.assister.core.database.DatabaseProfile
+import app.assister.core.database.buildAssisterDatabase
+import app.assister.core.database.entity.CardEntity
+import app.assister.core.database.entity.ColumnEntity
+import app.assister.core.database.entity.LabelEntity
+import app.assister.core.database.entity.ProjectEntity
+import app.assister.core.database.entity.SyncDownloadRow
+import app.assister.domain.api.model.CardId
+import app.assister.domain.api.model.CardSource
+import app.assister.domain.api.model.ProjectId
+import app.assister.domain.api.model.week.ReturnArchivedCardResult
+import java.nio.file.Files
+import java.sql.DriverManager
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+class ProfileRevisionDownloadTest {
+    @Test
+    fun lossBetweenPagesAndFailureDuringApplyKeepTheOldCursor() = runTest {
+        val dir = Files.createTempDirectory("assister-y04-group")
+        val file = dir.resolve("profile.db").toString()
+        fun open() = buildAssisterDatabase(file, Dispatchers.IO)
+        fun sql(statement: String) = DriverManager.getConnection("jdbc:sqlite:" + file).use { connection ->
+            connection.createStatement().use { it.execute(statement) }
+        }
+
+        val server = DownloadTestServer()
+        val cards = (1..205).map { remoteCard("card-" + it, "custom") }
+        server.seedBoard(cards)
+        var db = open()
+        try {
+            assertEquals(BoardDownloadResult.UpToDate(10), db.downloader(server).download())
+            val group = cards.mapIndexed { index, card ->
+                event(11L + index, index, 206, DownloadEntity.CARD, card.id, json(card.copy(columnId = "later")))
+            } + event(216, 205, 206, DownloadEntity.COLUMN, "custom", null)
+            server.events = group
+            server.head = 216
+            server.disconnectAfter = 210
+
+            assertEquals(BoardDownloadResult.Failure.RetryLater, db.downloader(server).download())
+            assertEquals("10", db.boardDao().meta(RoomRevisionDownload.CURSOR))
+            assertEquals(205, db.syncDownloadDao().cardsInColumn("custom").size)
+            db.close()
+
+            server.disconnectAfter = null
+            sql(
+                "CREATE TRIGGER reject_download BEFORE UPDATE ON board_columns " +
+                    "WHEN new.id = 'custom' AND new.deleted_at IS NOT NULL " +
+                    "BEGIN SELECT RAISE(ABORT, 'fail after applying card rows'); END",
+            )
+            db = open()
+            assertEquals(BoardDownloadResult.Failure.LocalStorage, db.downloader(server).download())
+            assertEquals("10", db.boardDao().meta(RoomRevisionDownload.CURSOR))
+            assertEquals(205, db.syncDownloadDao().cardsInColumn("custom").size)
+            assertTrue(db.syncDownloadDao().cardsInColumn("later").isEmpty())
+            assertNull(db.syncDownloadDao().column("custom")?.deletedAt)
+            db.close()
+
+            sql("DROP TRIGGER reject_download")
+            db = open()
+            val transport = RevisionPageClient(RevisionPageTransport(server::revision))
+            val assembler = RevisionGroupAssembler(10)
+            val credentials = SyncCredentials(AccountA, "token")
+            assertEquals(210L, (transport.read(AccountA, credentials, 10, 200, assembler) as RevisionReadResult.Page).result.readCursor)
+            val last = transport.read(AccountA, credentials, 210, 200, assembler) as RevisionReadResult.Page
+            RoomRevisionDownload(db, FixedClock()).apply(DownloadProfile(AccountA, WorkspaceA), 10, last.result)
+            // Simulate process loss after Room commits and before the assembler is acknowledged.
+            assertNotNull(assembler.pendingCommit())
+            db.close()
+
+            db = open()
+            server.revisionRequests.clear()
+            assertEquals(BoardDownloadResult.UpToDate(216), db.downloader(server).download())
+            assertEquals(listOf(216L), server.revisionRequests)
+            assertEquals(205, db.syncDownloadDao().cardsInColumn("later").size)
+            assertNotNull(db.syncDownloadDao().column("custom")?.deletedAt)
+            assertTrue(db.boardDao().operationsFor("card-1").isEmpty())
+            assertTrue(db.syncQueueDao().forWorkspace(AccountA, WorkspaceA).isEmpty())
+        } finally {
+            db.close()
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun expiredCursorReplacesServerRowsAndReplaysEditsMadeDuringTheSnapshot() = runTest {
+        val dir = Files.createTempDirectory("assister-y04-snapshot")
+        val file = dir.resolve("profile.db").toString()
+        fun open() = buildAssisterDatabase(file, Dispatchers.IO)
+        val server = DownloadTestServer()
+        val kept = remoteCard("kept", "custom")
+        val removed = remoteCard("removed", "custom")
+        val missing = remoteCard("missing", "custom")
+        server.seedBoard(listOf(kept, removed, missing))
+        var db = open()
+        try {
+            val legacyProject = db.repo(DatabaseProfile.Local).createProject("Старый проект")
+            val localBoard = db.repo(DatabaseProfile.Local)
+            localBoard.addCard(localBoard.observeBoard(legacyProject).first()!!.columns.first().id, "Локальная карточка")
+            assertEquals(BoardDownloadResult.UpToDate(10), db.downloader(server).download())
+            val repo = db.repo()
+            assertTrue(repo.setCardDescription(CardId("removed"), "Неотправленный черновик"))
+            assertTrue(repo.setCardTitle(CardId("kept"), "Первый текст"))
+            assertTrue(repo.setCardTitle(CardId("kept"), "Последний текст"))
+            assertNotNull(repo.addInboxCard("Локальная запись", CardSource.Manual))
+            assertTrue(repo.setCardTitle(CardId("missing"), "Текст пропавшей карточки"))
+
+            server.floor = 12
+            server.head = 12
+            server.set(DownloadEntity.CARD, kept.copy(columnId = "later", description = "Удалённое описание"))
+            server.set(DownloadEntity.CARD, removed.copy(deletedAt = 12))
+            server.remove(DownloadEntity.CARD, "missing")
+            var editedDuringRead = false
+            server.onSnapshot = { entity ->
+                if (entity == DownloadEntity.CARD && !editedDuringRead) {
+                    editedDuringRead = true
+                    assertEquals("10", db.boardDao().meta(RoomRevisionDownload.CURSOR))
+                    assertTrue(repo.setCardDescription(CardId("kept"), "Правка во время загрузки"))
+                    server.head = 13
+                }
+            }
+
+            assertEquals(BoardDownloadResult.UpToDate(13), db.downloader(server).download())
+            assertEquals(1, server.changedSnapshots)
+            assertEquals(listOf(10L, 10L, 13L), server.revisionRequests)
+            val board = assertNotNull(repo.observeBoard(ProjectId("project")).first())
+            val card = board.columns.single { it.id.value == "later" }.cards.single()
+            assertEquals("Последний текст", card.title)
+            assertEquals("Правка во время загрузки", card.description)
+            assertTrue(board.columns.flatMap { it.cards }.none { it.id.value == "removed" })
+            assertTrue(board.columns.flatMap { it.cards }.none { it.id.value == "missing" })
+            assertTrue(repo.search("Правка").any { it.title == "Последний текст" })
+            assertTrue(repo.search("черновик").isEmpty())
+            assertNotNull(repo.observeBoard(legacyProject).first())
+            val packets = db.syncQueueDao().forWorkspace(AccountA, WorkspaceA)
+            assertEquals(6, packets.size)
+            assertTrue(packets.all { it.state == "pending" })
+            assertTrue(packets.first().payload.contains("Неотправленный черновик"))
+            val history = db.boardDao().operationsFor("removed")
+            assertEquals("Неотправленный черновик", history.single().value)
+
+            db.close()
+            db = open()
+            assertEquals(BoardDownloadResult.UpToDate(13), db.downloader(server).download())
+            assertEquals(packets, db.syncQueueDao().forWorkspace(AccountA, WorkspaceA))
+            assertEquals(history, db.boardDao().operationsFor("removed"))
+            assertNotNull(db.syncDownloadDao().card("removed")?.deletedAt)
+            assertNotNull(db.syncDownloadDao().card("missing")?.deletedAt)
+        } finally {
+            db.close()
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun incomingDeleteWinsOverAPendingEditAndInvalidWorkspaceRollsBackTheWholeGroup() = runTest {
+        val server = DownloadTestServer()
+        val card = remoteCard("test-card", "custom")
+        server.seedBoard(listOf(card))
+        val db = inMemoryDatabase()
+        try {
+            val download = db.downloader(server)
+            val repo = db.repo()
+            assertEquals(BoardDownloadResult.UpToDate(10), download.download())
+            assertTrue(repo.setCardTitle(CardId(card.id), "Локальный текст"))
+            val queued = db.syncQueueDao().forWorkspace(AccountA, WorkspaceA)
+            server.head = 12
+            server.events = listOf(
+                event(11, 0, 1, DownloadEntity.CARD, card.id, null),
+                event(12, 0, 1, DownloadEntity.CARD, "alien", null, workspace = WorkspaceB),
+            )
+            assertEquals(BoardDownloadResult.Failure.InvalidResponse, download.download())
+            assertEquals("10", db.boardDao().meta(RoomRevisionDownload.CURSOR))
+            assertEquals("Локальный текст", repo.observeBoard(ProjectId("project")).first()!!.columns.flatMap { it.cards }.single().title)
+
+            server.head = 11
+            server.events = server.events.take(1)
+            assertEquals(BoardDownloadResult.UpToDate(11), download.download())
+            assertTrue(repo.observeBoard(ProjectId("project")).first()!!.columns.flatMap { it.cards }.isEmpty())
+            assertEquals(queued, db.syncQueueDao().forWorkspace(AccountA, WorkspaceA))
+
+            server.head = 10
+            assertEquals(BoardDownloadResult.Failure.CursorAhead, download.download())
+            server.head = 12
+            assertEquals(BoardDownloadResult.Failure.RevisionGap, download.download())
+            assertEquals("11", db.boardDao().meta(RoomRevisionDownload.CURSOR))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun namedLabelCollisionReusesTheServerIdAndPreservesLegacyRowsAndThePacket() = runTest {
+        val server = DownloadTestServer()
+        val card = remoteCard("shared-card", "custom")
+        server.seedBoard(listOf(card))
+        val db = inMemoryDatabase()
+        try {
+            val legacy = card.copy(title = "Старый локальный текст")
+            db.syncDownloadDao().put(legacy)
+            val download = db.downloader(server)
+            assertEquals(BoardDownloadResult.UpToDate(10), download.download())
+            val backup = db.syncDownloadDao().row(SyncDownloadRow.LEGACY, DownloadEntity.CARD.wireName, card.id)?.data
+            assertEquals(legacy, downloadJson.decodeFromString<CardEntity>(assertNotNull(backup)))
+            val repo = db.repo()
+            assertTrue(repo.createAndAssignLabel(CardId(card.id), "Срочно"))
+            val packet = db.syncQueueDao().forWorkspace(AccountA, WorkspaceA).single()
+            val canonical = LabelEntity("canonical-label", "Срочно", "срочно", 1, 1, null)
+            server.set(DownloadEntity.LABEL, canonical)
+            server.floor = 11
+            server.head = 11
+
+            assertEquals(BoardDownloadResult.UpToDate(11), download.download())
+            val board = assertNotNull(repo.observeBoard(ProjectId("project")).first())
+            val visibleCard = board.columns.flatMap { it.cards }.single()
+            assertEquals(listOf(canonical.id), visibleCard.labelIds.map { it.value })
+            assertEquals(listOf(canonical.id), board.labels.map { it.id.value })
+            assertEquals(packet, db.syncQueueDao().forWorkspace(AccountA, WorkspaceA).single())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun snapshotReplaysReturningAnArchivedCardToTheCurrentWeekAsOpen() = runTest {
+        val server = DownloadTestServer()
+        val card = remoteCard("archived-card", "custom").copy(
+            isDone = true,
+            doneAt = 3,
+            archivedWeekStart = "2026-11-23",
+            archivedSortKey = "archived",
+        )
+        server.seedBoard(listOf(card))
+        server.set(DownloadEntity.COLUMN, ColumnEntity("current", "project", "Текущая", "current_week", "c", 1, 1, null))
+        val db = inMemoryDatabase()
+        try {
+            val download = db.downloader(server)
+            assertEquals(BoardDownloadResult.UpToDate(10), download.download())
+            assertEquals(ReturnArchivedCardResult.Returned, db.repo().returnArchivedCard(CardId(card.id)))
+            server.set(DownloadEntity.CARD, card.copy(title = "Название с сервера"))
+            server.floor = 11
+            server.head = 11
+            assertEquals(BoardDownloadResult.UpToDate(11), download.download())
+            val restored = assertNotNull(db.syncDownloadDao().card(card.id))
+            assertEquals("Название с сервера", restored.title)
+            assertEquals("current", restored.columnId)
+            assertFalse(restored.isDone)
+            assertNull(restored.doneAt)
+            assertNull(restored.archivedWeekStart)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun version17MigratesAndStopsAnInFlightDownloadWhenTheProfileEnds() = runTest {
+        val dir = Files.createTempDirectory("assister-y04-migration")
+        val file = dir.resolve("profile.db").toString()
+        fun open() = buildAssisterDatabase(file, Dispatchers.IO)
+        var db = open()
+        val profileJob = Job()
+        try {
+            val repo = db.repo()
+            val original = assertNotNull(repo.addInboxCard("Старая карточка", CardSource.Manual))
+            val queued = db.syncQueueDao().forWorkspace(AccountA, WorkspaceA)
+            val history = db.boardDao().operationsFor(original.value)
+            db.close()
+            DriverManager.getConnection("jdbc:sqlite:" + file).use { connection ->
+                connection.createStatement().use { sql ->
+                    sql.execute("DROP TABLE sync_download_rows")
+                    sql.execute("PRAGMA user_version = 17")
+                }
+            }
+            db = open()
+            assertEquals(queued, db.syncQueueDao().forWorkspace(AccountA, WorkspaceA))
+            assertEquals(history, db.boardDao().operationsFor(original.value))
+            assertEquals("Старая карточка", db.repo().observeInbox().first().single().title)
+            val server = DownloadTestServer()
+            val started = CompletableDeferred<Unit>()
+            server.onSnapshot = { started.complete(Unit); awaitCancellation() }
+            val run = async { db.downloader(server, profileJob = profileJob).download() }
+            started.await()
+            profileJob.cancelAndJoin()
+            assertFailsWith<CancellationException> { run.await() }
+            assertNull(db.boardDao().meta(RoomRevisionDownload.CURSOR))
+            assertEquals(queued, db.syncQueueDao().forWorkspace(AccountA, WorkspaceA))
+        } finally {
+            profileJob.cancelAndJoin()
+            db.close()
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun localAndUnconfirmedProfilesCannotFetchAndDifferentAccountsHaveSeparateCursors() = runTest {
+        val serverA = DownloadTestServer()
+        val serverB = DownloadTestServer(WorkspaceB, head = 25)
+        serverA.seedBoard(listOf(remoteCard("first", null)))
+        serverB.seedBoard(listOf(remoteCard("second", null)))
+        val first = inMemoryDatabase()
+        val second = inMemoryDatabase()
+        val local = inMemoryDatabase()
+        try {
+            assertEquals(BoardDownloadResult.Failure.ProfileUnavailable, local.downloader(serverA, DatabaseProfile.Local).download())
+            assertEquals(BoardDownloadResult.Failure.ProfileUnavailable, local.downloader(serverA, DatabaseProfile.Cloud(AccountA)).download())
+            assertFalse(serverA.snapshotWasRead)
+            assertEquals(BoardDownloadResult.UpToDate(10), first.downloader(serverA).download())
+            val cloudB = DatabaseProfile.Cloud(AccountB, WorkspaceB)
+            assertEquals(BoardDownloadResult.UpToDate(25), second.downloader(serverB, cloudB).download())
+            assertEquals("first", first.repo().observeInbox().first().single().id.value)
+            assertEquals("second", second.repo(cloudB).observeInbox().first().single().id.value)
+            assertEquals(BoardDownloadResult.Failure.LocalStorage, first.downloader(serverB, cloudB).download())
+            assertEquals("10", first.boardDao().meta(RoomRevisionDownload.CURSOR))
+        } finally {
+            first.close()
+            second.close()
+            local.close()
+        }
+    }
+}
+
+internal const val AccountA = "51000000-0000-4000-8000-000000000001"
+internal const val AccountB = "51000000-0000-4000-8000-000000000002"
+internal const val WorkspaceA = "61000000-0000-4000-8000-000000000001"
+internal const val WorkspaceB = "61000000-0000-4000-8000-000000000002"
+
+internal fun AssisterDatabase.repo(profile: DatabaseProfile = DatabaseProfile.Cloud(AccountA, WorkspaceA)) =
+    RoomBoardRepository(boardDao(), FixedClock(), checklistDao(), labelDao(), cardLinkDao(), commentDao(), profile)
+
+private fun AssisterDatabase.downloader(
+    server: DownloadTestServer,
+    profile: DatabaseProfile = DatabaseProfile.Cloud(AccountA, WorkspaceA),
+    profileJob: Job? = null,
+) = ProfileRevisionDownload(
+    profile, this, FixedClock(), downloadDispatchers(profileJob), AccountSyncAccess { "token" },
+    RevisionPageClient(RevisionPageTransport(server::revision)), SnapshotPageClient(SnapshotPageTransport(server::snapshot)),
+)
+
+internal fun downloadDispatchers(job: Job? = null) = object : AppDispatchers {
+    override val main = Dispatchers.Default
+    override val mainImmediate = Dispatchers.Default
+    override val io = Dispatchers.IO
+    override val default = Dispatchers.Default
+    override val profileJob = job
+}
+
+private fun remoteCard(id: String, column: String?) = CardEntity(
+    id, column, "Server card " + id, "", "s-" + id, false, null, null, 0, null, 1, 1, null,
+)
+
+private inline fun <reified T> json(row: T): JsonObject = downloadJson.decodeFromString(downloadJson.encodeToString(row))
+
+private fun event(
+    revision: Long, index: Int, count: Int, type: DownloadEntity, id: String, data: JsonObject?,
+    workspace: String = WorkspaceA,
+) = buildJsonObject {
+    put("revision", revision)
+    put("workspace_id", workspace)
+    put("operation_id", "71000000-0000-4000-8000-000000000001")
+    put("event_index", index)
+    put("event_count", count)
+    put("entity_type", type.wireName)
+    put("entity_id", id)
+    put("action", if (data == null) "delete" else "upsert")
+    put("data", data ?: JsonNull)
+}
+
+private class DownloadTestServer(private val workspace: String = WorkspaceA, var head: Long = 10) {
+    var floor = 0L
+    var events = emptyList<JsonObject>()
+    var disconnectAfter: Long? = null
+    val revisionRequests = mutableListOf<Long>()
+    var snapshotWasRead = false
+    var changedSnapshots = 0
+    var onSnapshot: suspend (DownloadEntity) -> Unit = {}
+    private val rows = mutableMapOf<DownloadEntity, MutableMap<String, JsonObject>>()
+
+    init {
+        set(DownloadEntity.WORKSPACE, buildJsonObject {
+            put("id", workspace)
+            put("time_zone", "Europe/Minsk")
+            put("pending_time_zone", JsonNull)
+            put("pending_time_zone_from", JsonNull)
+        })
+    }
+
+    fun seedBoard(cards: List<CardEntity>) {
+        set(DownloadEntity.PROJECT, ProjectEntity("project", "Удалённый проект", "p", false, "green", 1, 1, null))
+        set(DownloadEntity.COLUMN, ColumnEntity("custom", "project", "На сейчас", "custom", "a", 1, 1, null))
+        set(DownloadEntity.COLUMN, ColumnEntity("later", "project", "Позже", "later", "b", 1, 1, null))
+        cards.forEach { set(DownloadEntity.CARD, it) }
+    }
+
+    inline fun <reified T> set(entity: DownloadEntity, value: T) {
+        val data = json(value)
+        rows.getOrPut(entity) { mutableMapOf() }[data.text("id")] = data
+    }
+
+    fun remove(entity: DownloadEntity, id: String) {
+        rows[entity]?.remove(id)
+    }
+
+    fun revision(body: String, token: String): SyncRpcResponse {
+        assertEquals("token", token)
+        val request = downloadJson.decodeFromString<JsonObject>(body)
+        val after = request.number("p_after")
+        revisionRequests.add(after)
+        if (after == disconnectAfter) error("network connection interrupted")
+        if (after < floor) return errorResponse(410, "revision_cursor_expired")
+        if (after > head) return errorResponse(409, "revision_cursor_ahead")
+        val selected = events.filter { it.number("revision") > after }.take(request.number("p_limit").toInt())
+        if (after < head && selected.firstOrNull()?.number("revision") != after + 1) return errorResponse(409, "revision_gap")
+        return SyncRpcResponse(200, JsonArray(selected).toString())
+    }
+
+    suspend fun snapshot(body: String, token: String): SyncRpcResponse {
+        assertEquals("token", token)
+        snapshotWasRead = true
+        val request = downloadJson.decodeFromString<JsonObject>(body)
+        assertEquals(workspace, request.text("p_workspace"))
+        val entity = DownloadEntity.fromWire(request.text("p_entity_type"))
+        onSnapshot(entity)
+        val expected = request.optionalLong("p_revision")
+        if (expected != null && expected != head) {
+            changedSnapshots++
+            return errorResponse(409, "snapshot_revision_changed")
+        }
+        val after = request.optionalText("p_after_id")
+        val selected = rows[entity].orEmpty().toSortedMap().entries
+            .filter { after == null || it.key > after }
+            .take(request.number("p_limit").toInt())
+        return SyncRpcResponse(200, buildJsonObject {
+            put("version", 1)
+            put("workspace_id", workspace)
+            put("revision", head)
+            put("rows", JsonArray(selected.map { row ->
+                buildJsonObject {
+                    put("id", row.key)
+                    put("data", row.value)
+                    put("delete_operation_id", JsonNull)
+                }
+            }))
+        }.toString())
+    }
+
+    private fun errorResponse(status: Int, message: String) = SyncRpcResponse(status, buildJsonObject {
+        put("code", "PT" + status)
+        put("message", message)
+    }.toString())
+}
+
+class ProfileSyncCoordinatorTest {
+    private val cloud = DatabaseProfile.Cloud(AccountA, WorkspaceA)
+    private val server = DownloadTestServer().apply {
+        seedBoard(listOf(remoteCard("one", "custom"), remoteCard("two", "custom")))
+    }
+
+    private fun AssisterDatabase.sync(job: Job? = null, sender: OperationTransport) =
+        ProfileSyncCoordinator(cloud, this, FixedClock(), downloader(server, cloud, job), AccountSyncAccess { "token" }, sender)
+
+    @Test
+    fun rejectsOneDefersItsSuccessorAndRetriesInOriginalOrder() = runTest {
+        val db = inMemoryDatabase()
+        try {
+            val attempts = mutableListOf<String>()
+            val sync = db.sync { _, body, _ ->
+                attempts.add(downloadJson.decodeFromString<JsonObject>(body).text("p_value"))
+                if (attempts.size == 1) SyncRpcResponse(200, "\"conflict\"") else SyncRpcResponse(200, "\"accepted\"")
+            }
+            assertEquals(10L, sync.synchronize().revision)
+            val repo = db.repo()
+            assertTrue(repo.setCardDescription(CardId("one"), "first"))
+            assertTrue(repo.setCardDescription(CardId("one"), "second"))
+            assertTrue(repo.setCardDescription(CardId("two"), "other"))
+            val packets = db.syncQueueDao().forWorkspace(AccountA, WorkspaceA)
+            val error = SyncRejection(packets.first().operationId, "conflict")
+            assertEquals(SyncReport(1, 1, 1, 10, deferred = 1, firstRejections = listOf(error)), sync.synchronize())
+            assertEquals(listOf("first", "other"), attempts)
+            assertEquals("conflict", db.syncQueueDao().forWorkspace(AccountA, WorkspaceA).first().failureCode)
+            assertEquals(SyncReport(accepted = 2, revision = 10), sync.retry(packets.first().operationId))
+            assertEquals(listOf("first", "other", "first", "second"), attempts)
+            assertTrue(sync.retry(packets.first().operationId).retryUnavailable)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun competingClickAndLateEditDoNotExtendSessionAndProfileCloseCancelsUpload() = runTest {
+        val db = inMemoryDatabase()
+        val job = Job()
+        try {
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val sync = db.sync(job) { _, _, _ ->
+                started.complete(Unit)
+                release.await()
+                SyncRpcResponse(200, "\"accepted\"")
+            }
+            assertEquals(10L, sync.synchronize().revision)
+            val repo = db.repo()
+            assertTrue(repo.setCardDescription(CardId("one"), "first"))
+            val first = async { sync.synchronize() }
+            started.await()
+            assertTrue(sync.synchronize().busy)
+            assertTrue(repo.setCardDescription(CardId("one"), "later"))
+            release.complete(Unit)
+            assertEquals(SyncReport(accepted = 1, pending = 1, revision = 10), first.await())
+            assertEquals("later", db.syncDownloadDao().card("one")?.description)
+            val sending = CompletableDeferred<Unit>()
+            val next = db.sync(job) { _, _, _ ->
+                sending.complete(Unit)
+                awaitCancellation()
+            }
+            val request = async { next.synchronize() }
+            sending.await()
+            job.cancelAndJoin()
+            assertFailsWith<CancellationException> { request.await() }
+            assertEquals(1, db.syncQueueDao().countState(AccountA, WorkspaceA, "pending"))
+        } finally {
+            job.cancelAndJoin()
+            db.close()
+        }
+    }
+
+    @Test
+    fun finalReadFailureKeepsUuidAcrossRestart() = runTest {
+        val dir = Files.createTempDirectory("assister-y05")
+        fun open() = buildAssisterDatabase(dir.resolve("profile.db").toString(), Dispatchers.IO)
+        var db = open()
+        val bodies = mutableListOf<String>()
+        val sender = OperationTransport { _, body, _ ->
+            bodies.add(body)
+            if (bodies.size == 1) server.disconnectAfter = 10
+            SyncRpcResponse(200, "\"accepted\"")
+        }
+        try {
+            val sync = db.sync(sender = sender)
+            assertEquals(10L, sync.synchronize().revision)
+            assertTrue(db.repo().setCardDescription(CardId("one"), "saved"))
+            assertEquals(BoardDownloadResult.Failure.RetryLater, sync.synchronize().failure)
+            db.close()
+            db = open()
+            assertEquals("saved", db.syncDownloadDao().card("one")?.description)
+            server.disconnectAfter = null
+            assertEquals(SyncReport(accepted = 1, revision = 10), db.sync(sender = sender).synchronize())
+            assertEquals(listOf(bodies.first(), bodies.first()), bodies)
+        } finally {
+            db.close()
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun sendsAtMost500AndResumesOnlyOnAnotherCall() = runTest {
+        val db = inMemoryDatabase()
+        try {
+            var sent = 0
+            val sync = db.sync { _, body, _ ->
+                assertEquals((sent++).toString(), downloadJson.decodeFromString<JsonObject>(body).text("p_value"))
+                SyncRpcResponse(200, "\"accepted\"")
+            }
+            assertEquals(10L, sync.synchronize().revision)
+            val repo = db.repo()
+            assertTrue(repo.setCardDescription(CardId("one"), "0"))
+            val original = db.syncQueueDao().forWorkspace(AccountA, WorkspaceA).single()
+            db.syncDownloadDao().write {
+                for (i in 1..500) {
+                    val id = java.util.UUID.randomUUID().toString()
+                    db.syncQueueDao().enqueue(original.copy(
+                        sequence = 0, operationId = id,
+                        payload = original.payload.replace(original.operationId, id).replace("\"0\"", "\"$i\""),
+                    ))
+                }
+            }
+            assertEquals(SyncReport(accepted = 500, pending = 1, revision = 10, limitReached = true), sync.synchronize())
+            assertEquals(500, sent)
+            assertEquals(SyncReport(accepted = 1, revision = 10), sync.synchronize())
+            assertEquals(501, sent)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun unavailableProfilesAndUnknownResponsesNeverConfirmPackets() = runTest {
+        val db = inMemoryDatabase()
+        try {
+            val offline = OperationTransport { _, _, _ -> error("unexpected upload") }
+            fun client(profile: DatabaseProfile) = ProfileSyncCoordinator(
+                profile, db, FixedClock(), db.downloader(server, profile), AccountSyncAccess { null }, offline,
+            )
+            assertEquals(BoardDownloadResult.Failure.ProfileUnavailable, client(DatabaseProfile.Local).synchronize().failure)
+            assertEquals(BoardDownloadResult.Failure.NeedsAuthentication, client(cloud).synchronize().failure)
+            assertFalse(server.snapshotWasRead)
+            assertEquals(10L, db.sync(sender = offline).synchronize().revision)
+            assertTrue(db.repo().setCardDescription(CardId("one"), "keep"))
+            for ((response, failure) in listOf(
+                SyncRpcResponse(401, "{}") to BoardDownloadResult.Failure.NeedsAuthentication,
+                SyncRpcResponse(503, "{}") to BoardDownloadResult.Failure.RetryLater,
+                SyncRpcResponse(200, "{}") to BoardDownloadResult.Failure.InvalidResponse,
+            )) {
+                val sync = db.sync { _, _, _ -> response }
+                assertEquals(SyncReport(pending = 1, revision = 10, failure = failure), sync.synchronize())
+            }
+            val missing = db.sync { _, _, _ -> SyncRpcResponse(404, """{"code":"P0002"}""") }
+            assertEquals(SyncReport(pending = 1, revision = 10, deferred = 1), missing.synchronize())
+            val oversized = db.sync { _, _, _ -> SyncRpcResponse(500, """{"code":"54000"}""") }
+            assertEquals("payload_too_large", oversized.synchronize().firstRejections.single().code)
+        } finally {
+            db.close()
+        }
+    }
+}

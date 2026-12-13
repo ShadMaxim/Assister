@@ -1,5 +1,6 @@
 package app.assister.data.board
 
+import app.assister.core.database.DatabaseProfile
 import app.assister.core.database.dao.BoardDao
 import app.assister.core.database.dao.CardClosingUpdate
 import app.assister.core.database.dao.WeekClosingSnapshot
@@ -96,7 +97,10 @@ class RoomBoardRepository(
     private val labelDao: LabelDao,
     private val cardLinkDao: CardLinkDao,
     private val commentDao: CommentDao,
+    private val profile: DatabaseProfile = DatabaseProfile.Local,
 ) : BoardRepository {
+    private val queue = BoardQueue(dao, profile)
+
 
     override fun observeLatestUndo(): Flow<UndoAction?> = dao.observeLatestUndoDisplay().map { row ->
         row?.let { display ->
@@ -106,33 +110,43 @@ class RoomBoardRepository(
         }
     }
 
-    override suspend fun undoAction(id: Long): UndoResult = when (dao.undoAction(id, clock.now().toEpochMilliseconds())) {
-        "applied" -> UndoResult.Applied
-        "already_undone" -> UndoResult.AlreadyUndone
-        "conflict" -> UndoResult.Conflict("Карточка или её прежнее место изменились после действия.")
-        else -> UndoResult.Unavailable("Карточка, проект или прежняя колонка недоступны.")
+    override suspend fun undoAction(id: Long): UndoResult = queue.write {
+        when (dao.undoAction(id, clock.now().toEpochMilliseconds())) {
+            "applied" -> UndoResult.Applied
+            "already_undone" -> UndoResult.AlreadyUndone
+            "conflict" -> UndoResult.Conflict("Карточка или её прежнее место изменились после действия.")
+            else -> UndoResult.Unavailable("Карточка, проект или прежняя колонка недоступны.")
+        }
     }
 
-    override suspend fun addVoiceCard(columnId: ColumnId, title: String): CardId? {
+    override suspend fun addVoiceCard(columnId: ColumnId, title: String): CardId? = queue.write {
         val value = title.trim()
-        if (value.isEmpty()) return null
+        if (value.isEmpty()) return@write null
         val id = newId()
-        return if (dao.addVoiceCard(id, columnId.value, value, clock.now().toEpochMilliseconds(), SortKeys::after)) CardId(id) else null
+        return@write if (dao.addVoiceCard(id, columnId.value, value, clock.now().toEpochMilliseconds(), SortKeys::after)) CardId(id) else null
     }
 
-    override suspend fun setCardWeeklyRecurrence(cardId: CardId, enabled: Boolean): Boolean =
+    override suspend fun setCardWeeklyRecurrence(cardId: CardId, enabled: Boolean): Boolean = queue.write {
         dao.setCardWeeklyRecurrence(cardId.value, enabled, clock.now().toEpochMilliseconds())
+    }
 
     override suspend fun materializeRecurringCards(weekStart: LocalDate): Int =
-        dao.materializeRecurringCards(weekStart.toString(), clock.now().toEpochMilliseconds())
+        queue.compound { scope ->
+            if (scope == null) dao.materializeRecurringCards(weekStart.toString(), clock.now().toEpochMilliseconds())
+            else recurringPackets(weekStart, scope.first, scope.second)
+        }
 
     /** Internal seam: the local instance and its immutable upload packet commit together. */
     internal suspend fun materializeRecurringCardsWithSyncPackets(
         weekStart: LocalDate, accountId: String, workspaceId: String,
     ): Int {
-        require(weekStart.year in 1..9999 && weekStart.dayOfWeek.isoDayNumber == 1)
         val account = Uuid.parse(accountId).toString()
         val workspace = Uuid.parse(workspaceId).toString()
+        return recurringPackets(weekStart, account, workspace)
+    }
+
+    private suspend fun recurringPackets(weekStart: LocalDate, account: String, workspace: String): Int {
+        require(weekStart.year in 1..9999 && weekStart.dayOfWeek.isoDayNumber == 1)
         val now = clock.now().toEpochMilliseconds()
         return dao.materializeRecurringCards(weekStart.toString(), now) { card, items ->
             val operationId = newId()
@@ -205,7 +219,7 @@ class RoomBoardRepository(
         }
 
     override suspend fun returnArchivedCard(cardId: CardId): app.assister.domain.api.model.week.ReturnArchivedCardResult =
-        returnArchivedCardInternal(cardId, null)
+        queue.compound { returnArchivedCardInternal(cardId, it) }
 
     /** Internal seam: a returned card and its upload packet commit or roll back together. */
     internal suspend fun returnArchivedCardWithSyncPacket(
@@ -294,7 +308,7 @@ class RoomBoardRepository(
             },
         )
 
-    override suspend fun createProject(name: String, color: ProjectColor, isPinned: Boolean): ProjectId {
+    override suspend fun createProject(name: String, color: ProjectColor, isPinned: Boolean): ProjectId = queue.write {
         val now = clock.now().toEpochMilliseconds()
         val project = ProjectEntity(
             id = newId(),
@@ -325,10 +339,10 @@ class RoomBoardRepository(
         ) +
             columns.map { createOperation(EntityType.COLUMN, it.id, it.title, now) }
         dao.createProject(project, columns, operations)
-        return ProjectId(project.id)
+        return@write ProjectId(project.id)
     }
 
-    override suspend fun deleteArchivedProject(projectId: ProjectId): Boolean {
+    override suspend fun deleteArchivedProject(projectId: ProjectId): Boolean = queue.write {
         val now = clock.now().toEpochMilliseconds()
         val operation = OperationEntity(
             id = newId(),
@@ -340,36 +354,36 @@ class RoomBoardRepository(
             createdAt = now,
             syncedAt = null,
         )
-        return dao.deleteArchivedProject(projectId.value, now, operation)
+        return@write dao.deleteArchivedProject(projectId.value, now, operation)
     }
 
-    override suspend fun archiveProject(projectId: ProjectId) {
+    override suspend fun archiveProject(projectId: ProjectId) = queue.write {
         val now = clock.now().toEpochMilliseconds()
         dao.setProjectArchive(projectId.value, now, now, projectOperation(projectId, "archived_at", now.toString(), now))
     }
 
-    override suspend fun restoreProject(projectId: ProjectId) {
+    override suspend fun restoreProject(projectId: ProjectId) = queue.write {
         val now = clock.now().toEpochMilliseconds()
         dao.setProjectArchive(projectId.value, null, now, projectOperation(projectId, "archived_at", null, now))
     }
 
-    override suspend fun setProjectColor(projectId: ProjectId, color: ProjectColor) {
+    override suspend fun setProjectColor(projectId: ProjectId, color: ProjectColor) = queue.write {
         val now = clock.now().toEpochMilliseconds()
         val value = color.name.lowercase()
         dao.setProjectColor(projectId.value, value, now, projectOperation(projectId, "color", value, now))
     }
 
-    override suspend fun setProjectPinned(projectId: ProjectId, isPinned: Boolean) {
+    override suspend fun setProjectPinned(projectId: ProjectId, isPinned: Boolean) = queue.write {
         val now = clock.now().toEpochMilliseconds()
         dao.setProjectPinned(projectId.value, isPinned, now, projectOperation(projectId, "is_pinned", isPinned.toString(), now))
     }
 
-    override suspend fun addInboxCard(title: String, source: app.assister.domain.api.model.CardSource): CardId? {
+    override suspend fun addInboxCard(title: String, source: app.assister.domain.api.model.CardSource): CardId? = queue.write {
         val value = title.trim()
-        if (value.isEmpty()) return null
+        if (value.isEmpty()) return@write null
         val stored = if (source == app.assister.domain.api.model.CardSource.Voice) app.assister.core.database.entity.CardSourceValue.VOICE
         else app.assister.core.database.entity.CardSourceValue.MANUAL
-        return dao.addInboxCard(newId(), value, stored, clock.now().toEpochMilliseconds(), SortKeys::after)?.let { CardId(it.id) }
+        return@write dao.addInboxCard(newId(), value, stored, clock.now().toEpochMilliseconds(), SortKeys::after)?.let { CardId(it.id) }
     }
 
     override fun observeInbox(): Flow<List<app.assister.domain.api.model.InboxCard>> = dao.observeInbox().map { cards -> cards.map { it.toInboxCard() } }
@@ -381,12 +395,13 @@ class RoomBoardRepository(
             columns.map { InboxColumn(ColumnId(it.id), it.title, it.kind.toColumnKind()) }
         }
 
-    override suspend fun setInboxCardDeadline(cardId: CardId, deadline: LocalDate?): Boolean =
+    override suspend fun setInboxCardDeadline(cardId: CardId, deadline: LocalDate?): Boolean = queue.write {
         dao.setInboxCardDeadline(cardId.value, deadline?.toString(), clock.now().toEpochMilliseconds())
+    }
 
-    override suspend fun setInboxCardDeadlineWithTime(cardId: CardId, deadline: LocalDate?, time: kotlinx.datetime.LocalTime?): Boolean {
+    override suspend fun setInboxCardDeadlineWithTime(cardId: CardId, deadline: LocalDate?, time: kotlinx.datetime.LocalTime?): Boolean = queue.write {
         require(deadline != null || time == null)
-        return dao.setInboxCardDeadlineWithTime(cardId.value, deadline?.toString(), time?.toString(), clock.now().toEpochMilliseconds())
+        return@write dao.setInboxCardDeadlineWithTime(cardId.value, deadline?.toString(), time?.toString(), clock.now().toEpochMilliseconds())
     }
 
     override suspend fun moveInboxCard(
@@ -394,16 +409,18 @@ class RoomBoardRepository(
         projectId: ProjectId,
         columnId: ColumnId,
         deadline: InboxDeadlineChange,
-    ): Long? = dao.moveInboxCard(
-        cardId = cardId.value,
-        projectId = projectId.value,
-        columnId = columnId.value,
-        updateDeadline = deadline is InboxDeadlineChange.Set,
-        deadline = (deadline as? InboxDeadlineChange.Set)?.date?.toString(),
-        deadlineTime = (deadline as? InboxDeadlineChange.Set)?.time?.toString(),
-        now = clock.now().toEpochMilliseconds(),
-        nextKey = SortKeys::after,
-    )
+    ): Long? = queue.write(inboxDeadline = deadline is InboxDeadlineChange.Set) {
+        dao.moveInboxCard(
+            cardId = cardId.value,
+            projectId = projectId.value,
+            columnId = columnId.value,
+            updateDeadline = deadline is InboxDeadlineChange.Set,
+            deadline = (deadline as? InboxDeadlineChange.Set)?.date?.toString(),
+            deadlineTime = (deadline as? InboxDeadlineChange.Set)?.time?.toString(),
+            now = clock.now().toEpochMilliseconds(),
+            nextKey = SortKeys::after,
+        )
+    }
 
     private fun CardEntity.toInboxCard() = app.assister.domain.api.model.InboxCard(
         id = CardId(id),
@@ -525,9 +542,9 @@ class RoomBoardRepository(
         syncedAt = null,
     )
 
-    override suspend fun moveCustomColumn(columnId: ColumnId, beforeColumnId: ColumnId?): Boolean {
+    override suspend fun moveCustomColumn(columnId: ColumnId, beforeColumnId: ColumnId?): Boolean = queue.write {
         val now = clock.now().toEpochMilliseconds()
-        return dao.moveCustomColumn(columnId.value, beforeColumnId?.value, now, SortKeys::between) { key ->
+        return@write dao.moveCustomColumn(columnId.value, beforeColumnId?.value, now, SortKeys::between) { key ->
             OperationEntity(
                 id = newId(),
                 entityType = EntityType.COLUMN,
@@ -542,9 +559,8 @@ class RoomBoardRepository(
     }
 
     override suspend fun deleteCustomColumn(columnId: ColumnId): Boolean =
-        deleteCustomColumnInternal(columnId, null)
+        queue.compound { deleteCustomColumnInternal(columnId, it) }
 
-    /** Explicit integration seam; not enabled for real profiles before initial sync is defined. */
     internal suspend fun deleteCustomColumnWithSyncPacket(
         columnId: ColumnId, accountId: String, workspaceId: String,
     ): Boolean {
@@ -604,7 +620,7 @@ class RoomBoardRepository(
         )
     }
 
-    override suspend fun renameColumn(columnId: ColumnId, title: String): Boolean {
+    override suspend fun renameColumn(columnId: ColumnId, title: String): Boolean = queue.write {
         val now = clock.now().toEpochMilliseconds()
         val operation = OperationEntity(
             id = newId(),
@@ -616,10 +632,10 @@ class RoomBoardRepository(
             createdAt = now,
             syncedAt = null,
         )
-        return dao.renameColumn(columnId.value, title, now, operation)
+        return@write dao.renameColumn(columnId.value, title, now, operation)
     }
 
-    override suspend fun addColumn(projectId: ProjectId, title: String) {
+    override suspend fun addColumn(projectId: ProjectId, title: String) = queue.write {
         val now = clock.now().toEpochMilliseconds()
         val column = ColumnEntity(
             id = newId(),
@@ -636,7 +652,7 @@ class RoomBoardRepository(
 
     override suspend fun moveCardWithUndo(
         cardId: CardId, targetColumnId: ColumnId, beforeCardId: CardId?, requireNextColumn: Boolean,
-    ): CardChange? {
+    ): CardChange? = queue.write {
         val now = clock.now().toEpochMilliseconds()
         fun operation(field: String, value: String) = OperationEntity(
             id = newId(),
@@ -648,7 +664,7 @@ class RoomBoardRepository(
             createdAt = now,
             syncedAt = null,
         )
-        return dao.moveCard(cardId.value, targetColumnId.value, beforeCardId?.value, now, SortKeys::between, requireNextColumn) { card, target, key ->
+        return@write dao.moveCard(cardId.value, targetColumnId.value, beforeCardId?.value, now, SortKeys::between, requireNextColumn) { card, target, key ->
             buildList {
                 if (card.columnId != target) add(operation("column_id", target))
                 add(operation("sort_key", key))
@@ -656,7 +672,7 @@ class RoomBoardRepository(
         }?.let { CardChange(it.undoId) }
     }
 
-    override suspend fun addCard(columnId: ColumnId, title: String) {
+    override suspend fun addCard(columnId: ColumnId, title: String) = queue.write {
         val now = clock.now().toEpochMilliseconds()
         val card = CardEntity(
             id = newId(),
@@ -676,67 +692,80 @@ class RoomBoardRepository(
         dao.addCard(card, createOperation(EntityType.CARD, card.id, title, now))
     }
 
-    override suspend fun addCommandCard(columnId: ColumnId, title: String, deadline: LocalDate?, source: CardSource): CommandCardCreation? {
+    override suspend fun addCommandCard(columnId: ColumnId, title: String, deadline: LocalDate?, source: CardSource): CommandCardCreation? = queue.write {
         val id = newId()
         val undoId = dao.addCommandCard(id, columnId.value, title.trim(), deadline?.toString(), source.toStorageValue(), clock.now().toEpochMilliseconds(), SortKeys::after)
-            ?: return null
-        return CommandCardCreation(CardId(id), undoId)
+            ?: return@write null
+        return@write CommandCardCreation(CardId(id), undoId)
     }
 
-    override suspend fun addCommandCardWithTime(columnId: ColumnId, title: String, deadline: LocalDate?, time: kotlinx.datetime.LocalTime?, source: CardSource): CommandCardCreation? {
+    override suspend fun addCommandCardWithTime(columnId: ColumnId, title: String, deadline: LocalDate?, time: kotlinx.datetime.LocalTime?, source: CardSource): CommandCardCreation? = queue.write {
         require(deadline != null || time == null)
         val id = newId()
         val undoId = dao.addCommandCard(id, columnId.value, title.trim(), deadline?.toString(), source.toStorageValue(), clock.now().toEpochMilliseconds(), SortKeys::after, time?.toString())
-        return undoId?.let { CommandCardCreation(CardId(id), it) }
+        return@write undoId?.let { CommandCardCreation(CardId(id), it) }
     }
 
-    override suspend fun addCommandInboxCardWithTime(title: String, deadline: LocalDate?, time: kotlinx.datetime.LocalTime?, source: CardSource): CommandCardCreation? {
+    override suspend fun addCommandInboxCardWithTime(title: String, deadline: LocalDate?, time: kotlinx.datetime.LocalTime?, source: CardSource): CommandCardCreation? = queue.write {
         require(deadline != null || time == null)
         val id = newId()
         val undoId = dao.addCommandCard(id, null, title.trim(), deadline?.toString(), source.toStorageValue(), clock.now().toEpochMilliseconds(), SortKeys::after, time?.toString())
-        return undoId?.let { CommandCardCreation(CardId(id), it) }
+        return@write undoId?.let { CommandCardCreation(CardId(id), it) }
     }
 
-    override suspend fun addCommandInboxCard(title: String, deadline: LocalDate?, source: CardSource): CommandCardCreation? {
+    override suspend fun addCommandInboxCard(title: String, deadline: LocalDate?, source: CardSource): CommandCardCreation? = queue.write {
         val id = newId()
         val undoId = dao.addCommandCard(id, null, title.trim(), deadline?.toString(), source.toStorageValue(), clock.now().toEpochMilliseconds(), SortKeys::after)
-            ?: return null
-        return CommandCardCreation(CardId(id), undoId)
+            ?: return@write null
+        return@write CommandCardCreation(CardId(id), undoId)
     }
 
-    override suspend fun addCardComment(cardId: CardId, text: String): Boolean {
+    override suspend fun addCardComment(cardId: CardId, text: String): Boolean = queue.write {
         val value = text.trim()
-        if (value.isEmpty()) return false
+        if (value.isEmpty()) return@write false
         val now = clock.now().toEpochMilliseconds()
-        return commentDao.add(CardCommentEntity(newId(), cardId.value, value, "local", now, now, null))
+        return@write commentDao.add(CardCommentEntity(newId(), cardId.value, value, "local", now, now, null))
     }
 
-    override suspend fun addCardLink(cardId: CardId, title: String, url: String): Boolean {
+    override suspend fun addCardLink(cardId: CardId, title: String, url: String): Boolean = queue.write {
         val cleanTitle = title.trim(); val cleanUrl = url.trim()
-        return cleanTitle.isNotEmpty() && isValidWebAddress(cleanUrl) && cardLinkDao.append(newId(), cardId.value, cleanTitle, cleanUrl, clock.now().toEpochMilliseconds(), SortKeys::after)
+        return@write cleanTitle.isNotEmpty() && isValidWebAddress(cleanUrl) && cardLinkDao.append(newId(), cardId.value, cleanTitle, cleanUrl, clock.now().toEpochMilliseconds(), SortKeys::after)
     }
-    override suspend fun editCardLink(id: CardLinkId, title: String, url: String): Boolean {
-        val cleanTitle = title.trim(); val cleanUrl = url.trim()
-        return cleanTitle.isNotEmpty() && isValidWebAddress(cleanUrl) && cardLinkDao.edit(id.value, cleanTitle, cleanUrl, clock.now().toEpochMilliseconds())
-    }
-    override suspend fun deleteCardLink(id: CardLinkId): Boolean = cardLinkDao.delete(id.value, clock.now().toEpochMilliseconds())
 
-    override suspend fun createAndAssignLabel(cardId: CardId, name: String): Boolean =
+    override suspend fun editCardLink(id: CardLinkId, title: String, url: String): Boolean = queue.write {
+        val cleanTitle = title.trim(); val cleanUrl = url.trim()
+        return@write cleanTitle.isNotEmpty() && isValidWebAddress(cleanUrl) && cardLinkDao.edit(id.value, cleanTitle, cleanUrl, clock.now().toEpochMilliseconds())
+    }
+
+    override suspend fun deleteCardLink(id: CardLinkId): Boolean = queue.write {
+        cardLinkDao.delete(id.value, clock.now().toEpochMilliseconds())
+    }
+
+    override suspend fun createAndAssignLabel(cardId: CardId, name: String): Boolean = queue.write {
         labelDao.createAndAssign(cardId.value, name, clock.now().toEpochMilliseconds())
-    override suspend fun setLabelAssigned(cardId: CardId, labelId: LabelId, assigned: Boolean): Boolean =
-        labelDao.setAssigned(cardId.value, labelId.value, assigned, clock.now().toEpochMilliseconds())
-
-    override suspend fun addChecklistItem(cardId: CardId, title: String): Boolean {
-        val value = title.trim()
-        if (value.isEmpty()) return false
-        return checklistDao.appendItem(newId(), cardId.value, value, clock.now().toEpochMilliseconds(), SortKeys::after)
     }
-    override suspend fun renameChecklistItem(id: ChecklistItemId, title: String): Boolean =
+
+    override suspend fun setLabelAssigned(cardId: CardId, labelId: LabelId, assigned: Boolean): Boolean = queue.write {
+        labelDao.setAssigned(cardId.value, labelId.value, assigned, clock.now().toEpochMilliseconds())
+    }
+
+    override suspend fun addChecklistItem(cardId: CardId, title: String): Boolean = queue.write {
+        val value = title.trim()
+        if (value.isEmpty()) return@write false
+        return@write checklistDao.appendItem(newId(), cardId.value, value, clock.now().toEpochMilliseconds(), SortKeys::after)
+    }
+
+    override suspend fun renameChecklistItem(id: ChecklistItemId, title: String): Boolean = queue.write {
         title.trim().let { it.isNotEmpty() && checklistDao.setTitle(id.value, it, clock.now().toEpochMilliseconds()) }
-    override suspend fun setChecklistItemDone(id: ChecklistItemId, isDone: Boolean): Boolean =
+    }
+
+    override suspend fun setChecklistItemDone(id: ChecklistItemId, isDone: Boolean): Boolean = queue.write {
         checklistDao.setDone(id.value, isDone, clock.now().toEpochMilliseconds())
-    override suspend fun deleteChecklistItem(id: ChecklistItemId): Boolean =
+    }
+
+    override suspend fun deleteChecklistItem(id: ChecklistItemId): Boolean = queue.write {
         checklistDao.deleteItem(id.value, clock.now().toEpochMilliseconds())
+    }
 
     private fun cardFieldOperation(cardId: CardId, field: String, value: String, now: Long) = OperationEntity(
         id = newId(),
@@ -749,19 +778,19 @@ class RoomBoardRepository(
         syncedAt = null,
     )
 
-    override suspend fun setCardTitle(cardId: CardId, title: String): Boolean {
+    override suspend fun setCardTitle(cardId: CardId, title: String): Boolean = queue.write {
         val value = title.trim()
-        if (value.isEmpty()) return false
+        if (value.isEmpty()) return@write false
         val now = clock.now().toEpochMilliseconds()
-        return dao.setCardTitle(cardId.value, value, now, cardFieldOperation(cardId, "title", value, now))
+        return@write dao.setCardTitle(cardId.value, value, now, cardFieldOperation(cardId, "title", value, now))
     }
 
-    override suspend fun setCardDescription(cardId: CardId, description: String): Boolean {
+    override suspend fun setCardDescription(cardId: CardId, description: String): Boolean = queue.write {
         val now = clock.now().toEpochMilliseconds()
-        return dao.setCardDescription(cardId.value, description, now, cardFieldOperation(cardId, "description", description, now))
+        return@write dao.setCardDescription(cardId.value, description, now, cardFieldOperation(cardId, "description", description, now))
     }
 
-    override suspend fun setCardDeadline(cardId: CardId, deadline: LocalDate?): Boolean {
+    override suspend fun setCardDeadline(cardId: CardId, deadline: LocalDate?): Boolean = queue.write {
         val now = clock.now().toEpochMilliseconds()
         val value = deadline?.toString()
         val operation = OperationEntity(
@@ -774,21 +803,21 @@ class RoomBoardRepository(
             createdAt = now,
             syncedAt = null,
         )
-        return dao.setCardDeadline(cardId.value, value, now, operation)
+        return@write dao.setCardDeadline(cardId.value, value, now, operation)
     }
 
-    override suspend fun setCardDeadlineWithTime(cardId: CardId, deadline: LocalDate?, time: kotlinx.datetime.LocalTime?): Boolean {
+    override suspend fun setCardDeadlineWithTime(cardId: CardId, deadline: LocalDate?, time: kotlinx.datetime.LocalTime?): Boolean = queue.write {
         require(deadline != null || time == null)
-        return dao.setCardDeadlineWithTime(cardId.value, deadline?.toString(), time?.toString(), clock.now().toEpochMilliseconds())
+        return@write dao.setCardDeadlineWithTime(cardId.value, deadline?.toString(), time?.toString(), clock.now().toEpochMilliseconds())
     }
 
-    override suspend fun deleteCard(cardId: CardId): Boolean {
+    override suspend fun deleteCard(cardId: CardId): Boolean = queue.write {
         val now = clock.now().toEpochMilliseconds()
         val operation = OperationEntity(newId(), EntityType.CARD, cardId.value, OperationAction.DELETE, null, null, now, null)
-        return dao.deleteCard(cardId.value, now, operation)
+        return@write dao.deleteCard(cardId.value, now, operation)
     }
 
-    override suspend fun setCardDoneWithUndo(cardId: CardId, isDone: Boolean): CardChange? {
+    override suspend fun setCardDoneWithUndo(cardId: CardId, isDone: Boolean): CardChange? = queue.write {
         val now = clock.now().toEpochMilliseconds()
         val operation = OperationEntity(
             id = newId(),
@@ -800,7 +829,7 @@ class RoomBoardRepository(
             createdAt = now,
             syncedAt = null,
         )
-        return dao.setCardDone(cardId.value, isDone, doneAt = if (isDone) now else null, updatedAt = now, operation = operation)
+        return@write dao.setCardDone(cardId.value, isDone, doneAt = if (isDone) now else null, updatedAt = now, operation = operation)
             ?.let { CardChange(it.undoId) }
     }
 
@@ -842,12 +871,22 @@ class RoomBoardRepository(
         }
 
     override suspend fun initAccountTimeZone(settings: app.assister.core.time.AccountTimeZoneSettings): app.assister.core.time.AccountTimeZoneSettings {
-        accountTimeZone()?.let { return it }
-        saveAccountTimeZone(settings)
-        return requireNotNull(accountTimeZone())
+        return queue.compound {
+            accountTimeZone() ?: run {
+                val zone = (profile as? DatabaseProfile.Cloud)?.initialTimeZone
+                val initial = zone?.let { runCatching { kotlinx.datetime.TimeZone.of(it) }.getOrNull() }
+                // Loading a device default must not overwrite an existing account's zone.
+                storeTimeZone(initial?.let { app.assister.core.time.AccountTimeZoneSettings(it) } ?: settings)
+                requireNotNull(accountTimeZone())
+            }
+        }
     }
 
-    override suspend fun saveAccountTimeZone(settings: app.assister.core.time.AccountTimeZoneSettings) {
+    override suspend fun saveAccountTimeZone(settings: app.assister.core.time.AccountTimeZoneSettings) = queue.write {
+        storeTimeZone(settings)
+    }
+
+    private suspend fun storeTimeZone(settings: app.assister.core.time.AccountTimeZoneSettings) {
         val now = clock.now().toEpochMilliseconds()
         val values = mapOf(
             ZONE to settings.current.id,

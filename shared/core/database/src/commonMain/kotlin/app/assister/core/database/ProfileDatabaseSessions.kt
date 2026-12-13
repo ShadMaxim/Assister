@@ -25,7 +25,7 @@ sealed interface ProfileDatabaseState {
 
 sealed interface DatabaseProfile {
     data object Local : DatabaseProfile
-    data class Cloud(val accountId: String) : DatabaseProfile
+    data class Cloud(val accountId: String, val workspaceId: String? = null, val initialTimeZone: String? = null) : DatabaseProfile
 }
 
 /** Доступен только до следующего переключения; наблюдения запускаются в [scope]. */
