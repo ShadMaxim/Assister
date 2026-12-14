@@ -74,7 +74,7 @@ class ProfileSyncCoordinator internal constructor(
             }
             val initial = pull()
             if (initial is BoardDownloadResult.Failure) return report(initial)
-            upload()?.let { return report(it) }
+            upload(retryId)?.let { return report(it) }
             val final = pull()
             if (final is BoardDownloadResult.Failure) return report(final)
             val revision = (final as BoardDownloadResult.UpToDate).revision
@@ -82,7 +82,7 @@ class ProfileSyncCoordinator internal constructor(
             return report().copy(accepted = confirmed.size)
         }
 
-        private suspend fun upload(): BoardDownloadResult.Failure? {
+        private suspend fun upload(retryId: String?): BoardDownloadResult.Failure? {
             var after = 0L
             var sent = 0
             while (after < end) {
@@ -97,6 +97,8 @@ class ProfileSyncCoordinator internal constructor(
                     } catch (_: IllegalArgumentException) {
                         return BoardDownloadResult.Failure.InvalidResponse
                     }
+                    // Retrying an unrelated edit is not consent to send a staged import.
+                    if (operation.isImport && retryId != null && packet.operationId != retryId) continue
                     if (packet.state == "rejected" || operation.blockedBy(blocked)) {
                         if (packet.state == "pending") deferred++
                         blocked.addAll(operation.targets)
@@ -153,6 +155,8 @@ class ProfileSyncCoordinator internal constructor(
                 for (id in confirmed) check(queue.markAccepted(account, workspace, id) == 1)
                 val projection = DownloadProjection(dao, database.boardDao(), workspace, clock.now().toEpochMilliseconds())
                 // A lost response may have let the first pull read and overlay an already committed edit.
+                val board = database.boardDao()
+                if (board.meta(IMPORT_KEY) in confirmed) board.upsertMeta(IMPORT_KEY, "accepted")
                 val chunks = targets.chunked(100)
                 for (entity in DownloadEntity.entries) {
                     for (ids in chunks) {

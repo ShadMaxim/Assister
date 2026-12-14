@@ -16,6 +16,10 @@ enum class SyncPlacement { Status, Settings, Dialog }
 interface SyncUi : RendererWithOptions<SyncComponent, SyncPlacement>
 
 sealed interface SyncIntent {
+    data object PreviewImport : SyncIntent
+    data object ConfirmImport : SyncIntent
+    data object DiscardRejectedImport : SyncIntent
+    data object CancelImport : SyncIntent
     data object Open : SyncIntent
     data object Close : SyncIntent
     data object History : SyncIntent
@@ -35,6 +39,7 @@ data class ChangeItem(val id: String, val title: String, val action: String, val
 data class WeekItem(val original: String, val destination: String, val monday: String, val seen: Boolean)
 data class ConflictItem(val text: String?, val deleted: String, val seen: Boolean, val created: Boolean)
 data class SessionItem(val id: Long, val time: String, val result: String, val counts: String)
+data class ImportPreview(val names: List<String>, val cards: Int, val weeks: Int)
 data class SyncUiState(
     val label: String = "Проверка синхронизации…",
     val tone: SyncTone = SyncTone.Neutral,
@@ -54,4 +59,10 @@ data class SyncUiState(
     val resolving: Boolean = false,
     val confirmInbox: Boolean = false,
     val conflictError: String? = null,
+    val canImport: Boolean = false,
+    val canDiscardImport: Boolean = false,
+    val importBusy: Boolean = false,
+    val preview: ImportPreview? = null,
+    val importMessage: String? = null,
+    val importNotice: String? = null,
 )

@@ -41,6 +41,7 @@ internal class PendingDownloadEdits(
         require(params.text("p_workspace") == workspace && params.text("p_operation") == packet.operationId)
         val at = packet.createdAt
         when (val rpc = body.text("rpc")) {
+            IMPORT_RPC -> Unit // Only confirmed server rows may enter the cloud board.
             "y01_create_project" -> createProject(params, at)
             "y01_set_project_field", "y01_set_project_archive", "y01_delete_project" -> changeProject(rpc, params, at)
             "y01_create_column" -> createColumn(params, at)

@@ -97,8 +97,49 @@ private fun SettingsSection(
                 Action("Подробнее", Modifier.focusRequester(focus), onClick = open)
                 SendAction(state, send)
             }
+            ProfileImportSection(state, send)
         },
     )
+}
+
+@Composable
+private fun ImportText(text: String) {
+    Text(text, style = AssisterTheme.typography.meta, color = AssisterTheme.colors.textSecondary)
+}
+
+@Composable
+internal fun ProfileImportSection(state: SyncUiState, send: (SyncIntent) -> Unit) {
+    state.importNotice?.let { ImportText(it) }
+    if (state.busy) return
+    state.importMessage?.let { ImportText(it) }
+    if (state.canDiscardImport && !state.importBusy) {
+        Action("Убрать отклонённую копию из очереди") { send(SyncIntent.DiscardRejectedImport) }
+    }
+    if (!state.canImport) return
+    val preview = state.preview
+    when {
+        state.importBusy -> ImportText("Подготовка копии…")
+        preview == null -> Action("Добавить локальные проекты") { send(SyncIntent.PreviewImport) }
+        else -> Column(
+            modifier = Modifier.fillMaxWidth().background(AssisterTheme.colors.surfaceMuted, AssisterTheme.shapes.control)
+                .padding(AssisterSpacing.m),
+            verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s),
+            content = {
+                Text(
+                    text = "Добавить в аккаунт ${state.email}",
+                    style = AssisterTheme.typography.bodyStrong,
+                    color = AssisterTheme.colors.textPrimary,
+                )
+                if (preview.names.isNotEmpty()) ImportText(preview.names.joinToString())
+                ImportText("Проектов — ${preview.names.size}, карточек — ${preview.cards}, архивных недель — ${preview.weeks}.")
+                ImportText("Оригинал останется на устройстве. Копия отправится при ручной синхронизации. Если ID или недели совпадут, перенос отменится.")
+                Row(horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
+                    Action("Подготовить копию", primary = true) { send(SyncIntent.ConfirmImport) }
+                    Action("Отмена") { send(SyncIntent.CancelImport) }
+                }
+            },
+        )
+    }
 }
 
 @Composable

@@ -21,8 +21,10 @@ class DefaultCatchUpWeeksUseCase(
 ) : CatchUpWeeksUseCase {
     override suspend fun invoke(): List<CloseWeekResult.Closed> {
         val current = AccountWeekCalendar.periodAt(timeZone.settings(), clock.now()).start
-        // Без закрытых недель отсчёт идёт с сохранённой точки старта; первый запуск только записывает её.
-        var week = repository.lastClosedWeek()?.plus(WEEK) ?: repository.weekTrackingStart(current)
+        // Импорт старого архива не должен запускать перенос за недели до начала учёта.
+        val next = repository.lastClosedWeek()?.plus(WEEK)
+        val start = repository.weekTrackingStart(next ?: current)
+        var week = maxOf(next ?: start, start)
         val closed = mutableListOf<CloseWeekResult.Closed>()
         // Каждая неделя — своя транзакция: прерванный догон продолжится с первой незакрытой.
         while (week < current) {

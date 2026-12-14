@@ -430,6 +430,7 @@ class RevisionDownloadLiveTest {
                 }
             }
             verifyOfflineClosing()
+            verifyImportThroughHttps(transport, second, a2)
         } finally {
             first.close()
             second.close()

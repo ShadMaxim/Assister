@@ -67,6 +67,13 @@ abstract class BoardDao {
     @Insert
     abstract suspend fun insertActionPacket(packet: SyncQueueEntity)
 
+    @Query("""
+        DELETE FROM sync_queue WHERE operation_id = :operation AND account_id = :account
+        AND workspace_id = :workspace AND state = 'rejected'
+        AND operation_id = (SELECT value FROM meta WHERE key = 'sync.h07.operation')
+    """)
+    abstract suspend fun discardRejectedImport(account: String, workspace: String, operation: String): Int
+
     @Query("SELECT EXISTS(SELECT 1 FROM sync_queue WHERE account_id != :account OR (workspace_id != :workspace AND workspace_id != 'unresolved'))")
     abstract suspend fun hasForeignPackets(account: String, workspace: String): Boolean
 
@@ -1002,9 +1009,9 @@ abstract class BoardDao {
     abstract suspend fun lastClosedWeek(): String?
 
     @Query("""
-        SELECT COALESCE(
-            (SELECT date(MAX(week_start), '+7 days') FROM closed_weeks),
-            (SELECT value FROM meta WHERE key = :trackingKey)
+        SELECT MAX(boundary) FROM (
+            SELECT date(MAX(week_start), '+7 days') AS boundary FROM closed_weeks
+            UNION ALL SELECT value AS boundary FROM meta WHERE key = :trackingKey
         )
     """)
     abstract fun observeActiveWeekStart(trackingKey: String): Flow<String?>

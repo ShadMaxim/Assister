@@ -45,9 +45,10 @@ class RoomSyncRepository(
 
     override fun status(): Flow<SyncStatus> {
         if (account == null) return flowOf(SyncStatus(local = true))
-        return combine(controller.status, spaces, dao.observeMeta("sync.download_revision")) { state, space, revision ->
+        val revisions = dao.observeMeta("sync.download_revision")
+        return combine(controller.status, spaces, revisions, dao.observeMeta(IMPORT_KEY)) { state, space, revision, transfer ->
             val session = (state as? AccountStatus.SignedIn)?.takeIf { it.userId.equals(account, true) }
-            SyncStatus(false, session?.email, space != "unresolved", revision?.toLongOrNull())
+            SyncStatus(false, session?.email, space != "unresolved", revision?.toLongOrNull(), transfer)
         }.distinctUntilChanged()
     }
 
@@ -251,8 +252,9 @@ private fun SyncQueueEntity.summary(): PacketSummary {
     val target = param("p_card") ?: param("p_id") ?: param("p_column") ?: param("p_project")
         ?: ((params?.get("p_payload") as? JsonObject)?.get("card_id") as? JsonPrimitive)?.contentOrNull
     val column = if (rpc == "y01_move_card" || rpc == "y01_move_inbox_card") param("p_column") else null
-    val title = param("p_title") ?: param("p_name") ?: "Правка №$sequence"
+    val title = if (rpc == IMPORT_RPC) "Локальный профиль" else param("p_title") ?: param("p_name") ?: "Правка №$sequence"
     val action = when (rpc) {
+        IMPORT_RPC -> "Перенос локальных проектов"
         "y01_create_project" -> "Создание проекта"
         "y01_create_card" -> "Создание карточки"
         "y01_create_column" -> "Создание колонки"

@@ -5,6 +5,7 @@ data class SyncStatus(
     val email: String? = null,
     val workspaceReady: Boolean = false,
     val revision: Long? = null,
+    val importOperation: String? = null,
 )
 
 data class UnsentChange(

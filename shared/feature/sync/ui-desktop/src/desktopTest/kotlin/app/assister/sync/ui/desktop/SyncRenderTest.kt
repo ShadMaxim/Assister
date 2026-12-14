@@ -16,6 +16,34 @@ import org.jetbrains.skia.EncodedImageFormat
 
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class SyncRenderTest {
+    @Test fun importPreview() {
+        val intents = mutableListOf<SyncIntent>()
+        val component = object : SyncComponent {
+            override val uiState = MutableStateFlow(SyncUiState(
+                label = "В очереди 0", email = "test@example.org", sendLabel = "Синхронизировать",
+                canImport = true, preview = ImportPreview(listOf("Android", "Дом", "Здоровье"), 41, 3),
+            ))
+            override fun onIntent(intent: SyncIntent) { intents.add(intent) }
+        }
+        val scene = ImageComposeScene(width = 480, height = 400, density = Density(1f)) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
+                DesktopSyncUi().Content(component, SyncPlacement.Settings)
+            }
+        }
+        try {
+            repeat(4) { scene.render() }
+            val dir = File(requireNotNull(System.getProperty("assister.renderDir"))).apply { mkdirs() }
+            File(dir, "h07.png").writeBytes(requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG)).bytes)
+            fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
+            val button = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
+                .single { it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == "Подготовить копию" }
+            requireNotNull(button.config[SemanticsActions.OnClick].action)()
+            assertEquals(listOf<SyncIntent>(SyncIntent.ConfirmImport), intents)
+        } finally {
+            scene.close()
+        }
+    }
+
     @Test fun closingRestoresKeyboardFocusToOpener() {
         for (placement in listOf(SyncPlacement.Status, SyncPlacement.Settings)) {
             val component = object : SyncComponent {

@@ -107,7 +107,7 @@ shared/feature/weekarchive/{api,impl,ui-*} архив закрытых неде�
 - Платформенный код — в `desktopMain` и `androidMain`; `commonMain` не использует API только одной платформы (например, `onPointerEvent`).
 - Платформенная возможность — пара модулей `shared/core/<x>/api` (интерфейс в `commonMain`) и `shared/core/<x>/impl` (реализации в `desktopMain` и `androidMain`), как в android-native. Фичи и домен зависят только от `api`, приложения подключают `impl`.
 - Подготовка профиля при запуске — шаги `StartupStep` с `@ContributesIntoSet(AppScope::class)` рядом со своим кодом; `AppStartup` выполняет их по `StartupOrder` на обеих платформах. Новый шаг запуска не пишется в `Main.kt` или `Application`. Недели на границе, пока приложение открыто, закрывает `WeekBoundaryMonitor`.
-- ОС определяется один раз — внедряемым `HostOs`. macOS и Windows различаются привязкой в `desktopMain` по `HostOs`, а не проверками `os.name`; подписи сочетаний — `AssisterTheme.shortcuts`. Синхронизация и речь на Android ещё не подключены: открытые решения этапа 0 перечислены в `PRODUCT_SPEC.md`, без решения пользователя их не выбирай.
+- ОС определяется один раз — внедряемым `HostOs`. macOS и Windows различаются привязкой в `desktopMain` по `HostOs`, а не проверками `os.name`; подписи сочетаний — `AssisterTheme.shortcuts`. На Android подключён системный адаптер речи (A16). Не считай версию API и предпочтение офлайн-режима подтверждением наличия модели ru-RU. Выбор движков описан в T14 в `PRODUCT_SPEC.md`. Синхронизация на Android ещё не подключена, открытые решения этапа 0 перечислены в `PRODUCT_SPEC.md`, без решения пользователя их не выбирай.
 
 ## Проверка
 

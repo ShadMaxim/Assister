@@ -77,6 +77,7 @@ async function setup() {
     await db.exec(await readFile(join(migrations, "20261213110000_y10_week_moves.sql"), "utf8"));
     await db.exec(await readFile(join(migrations, "20261213120000_y11_close_weeks.sql"), "utf8"));
     await db.exec(await readFile(join(migrations, "20261213130000_y12_week_confirmation.sql"), "utf8"));
+    await db.exec(await readFile(join(migrations, "20261214150000_h07_import_profile.sql"), "utf8"));
     const op = randomUUID();
     const move = (week) => asAccount(a,
         "SELECT public.y01_move_card($1,$2,'card-205','current','s',$3) AS receipt", [workspaceA, op, week]);
@@ -180,7 +181,10 @@ try {
             for await (const chunk of request) body += chunk;
             const p = JSON.parse(body);
             let result;
-            if (request.url === "/rest/v1/rpc/y04_read_snapshot") {
+            if (request.url === "/rest/v1/rpc/h07_import_profile") {
+                result = (await asAccount(account, "SELECT public.h07_import_profile($1,$2,$3) AS result",
+                    [p.p_workspace, p.p_operation, JSON.stringify(p.p_snapshot)]))[0].result;
+            } else if (request.url === "/rest/v1/rpc/y04_read_snapshot") {
                 const [{ result: page }] = await asAccount(account, snapshotCall,
                     [p.p_workspace, p.p_revision, p.p_entity_type, p.p_after_id, p.p_limit]);
                 result = page;
@@ -258,7 +262,11 @@ try {
         assert.deepEqual(data.projects, []);
         assert.equal(Object.hasOwn(data, "owner_id"), false);
     }
-    assert.equal((await db.query("SELECT count(*)::int AS n FROM public.closed_weeks WHERE owner_id=$1", [a])).rows[0].n, Number(weeks));
+    const periods = (await db.query("SELECT week_start FROM public.closed_weeks WHERE owner_id=$1", [a])).rows;
+    assert.equal(periods.filter(row => row.week_start === "2024-01-01").length, 1);
+    assert.equal(periods.filter(row => row.week_start !== "2024-01-01").length, Number(weeks));
+    await db.exec(await readFile(join(repo, "docs/h07-import-test.sql"), "utf8"));
+    console.log("H07_POSTGRES_TLS_OK");
     console.log("T06_POSTGRES_TLS_OK weeks=" + weeks);
     console.log("Y12_POSTGRES_TLS_OK");
 } finally {

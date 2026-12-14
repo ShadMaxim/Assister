@@ -31,9 +31,23 @@ class SyncStoreTest {
         var repeated: String? = null
         val store = SyncStoreFactory(DefaultStoreFactory(), dispatchers, AccountTimeZoneProvider { TimeZone.UTC },
             { flowOf(SyncStatus(false, "test@example.org", true)) }, { queue }, { flowOf(emptyList()) },
-            { attempts++; gate.await() }, { repeated = it }, { _, action -> decision = action; ConflictResult.Finished }).create()
+            { attempts++; gate.await() }, { repeated = it }, { _, action -> decision = action; ConflictResult.Finished },
+            { action ->
+                when (action) {
+                    ImportAction.Preview -> ImportResult.Preview(listOf("Дом"), 2, 1)
+                    ImportAction.Confirm -> ImportResult.Queued
+                    else -> ImportResult.Cancelled
+                }
+            }).create()
         try {
             runCurrent()
+            store.accept(SyncIntent.PreviewImport)
+            assertEquals(2, store.state.preview?.cards)
+            store.accept(SyncIntent.CancelImport)
+            assertNull(store.state.preview)
+            store.accept(SyncIntent.PreviewImport)
+            store.accept(SyncIntent.ConfirmImport)
+            assertNull(store.state.preview)
             assertEquals(0, attempts)
             assertEquals("В очереди 1", store.state.label)
             store.accept(SyncIntent.Open)

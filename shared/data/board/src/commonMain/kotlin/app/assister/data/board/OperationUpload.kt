@@ -13,6 +13,7 @@ internal fun interface OperationTransport {
 
 // Only public v1 RPCs and their exact argument sets may leave the profile.
 private val signatures = mapOf(
+    IMPORT_RPC to setOf("p_workspace", "p_operation", "p_snapshot"),
     "y01_set_card_text" to setOf("p_workspace", "p_operation", "p_card", "p_field", "p_value"),
     "y01_create_project" to setOf("p_workspace", "p_operation", "p_id", "p_name", "p_sort", "p_color", "p_pinned", "p_created", "p_columns"),
     "y01_create_card" to setOf("p_workspace", "p_operation", "p_card", "p_column", "p_title", "p_sort", "p_source", "p_created", "p_date", "p_time"),
@@ -51,6 +52,7 @@ internal sealed interface UploadResult {
 internal class OperationUpload(private val packet: SyncQueueEntity) {
     private val envelope = Json.decodeFromString<JsonObject>(packet.payload)
     private val rpc = envelope.text("rpc")
+    val isImport: Boolean get() = rpc == IMPORT_RPC
     private val params = envelope.objectAt("params")
 
     init {

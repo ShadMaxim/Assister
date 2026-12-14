@@ -49,6 +49,7 @@ internal class SyncStoreFactory(
     private val synchronize: SynchronizeUseCase,
     private val retry: RetrySyncOperationUseCase,
     private val resolve: ResolveCardConflictUseCase,
+    private val prepareImport: PrepareProfileImportUseCase,
 ) {
     fun create(): SyncStore = object : SyncStore, Store<SyncIntent, SyncUiState, Nothing> by factory.create(
         name = "SyncStore",
@@ -97,6 +98,9 @@ internal class SyncStoreFactory(
                 !sending && (it.week?.seen == false || (it.conflict?.seen == false && it.conflict?.text != null))
             }
             val current = latest.copy(
+                importBusy = old.importBusy,
+                preview = old.preview.takeIf { latest.canImport },
+                importMessage = old.importMessage.takeIf { latest.canImport },
                 open = old.open,
                 history = old.history,
                 selected = selected,
@@ -148,8 +152,35 @@ internal class SyncStoreFactory(
             }
         }
 
+        private fun prepare(action: ImportAction) {
+            if (sending || state().importBusy) return
+            if (action == ImportAction.DiscardRejected) {
+                if (!state().canDiscardImport) return
+            } else {
+                if (!state().canImport || (action == ImportAction.Preview) != (state().preview == null)) return
+            }
+            dispatch(state().copy(importBusy = true, importMessage = null))
+            scope.launch {
+                try {
+                    val result = prepareImport(action)
+                    val preview = (result as? ImportResult.Preview)?.let { ImportPreview(it.names, it.cards, it.weeks) }
+                    val message = if (result == ImportResult.Empty) "Нет локальных проектов и карточек для переноса." else null
+                    dispatch(state().copy(importBusy = false, preview = preview, importMessage = message))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    val message = "Не удалось обновить копию. Проверьте профиль и повторите попытку."
+                    dispatch(state().copy(importBusy = false, preview = null, importMessage = message))
+                }
+            }
+        }
+
         override fun executeIntent(intent: SyncIntent) {
             when (intent) {
+                SyncIntent.PreviewImport -> prepare(ImportAction.Preview)
+                SyncIntent.DiscardRejectedImport -> prepare(ImportAction.DiscardRejected)
+                SyncIntent.CancelImport -> prepare(ImportAction.Cancel)
+                SyncIntent.ConfirmImport -> prepare(ImportAction.Confirm)
                 is SyncIntent.DecideWeek -> if (state().selected?.id == intent.operationId) finish(false, intent.move)
                 SyncIntent.DismissConflict -> finish(false)
                 is SyncIntent.CreateCard -> if (state().selected?.id == intent.operationId) finish(true)
@@ -161,7 +192,7 @@ internal class SyncStoreFactory(
                 SyncIntent.History -> dispatch(state().copy(history = true))
                 SyncIntent.Close, SyncIntent.Settings -> dispatch(state().copy(open = false, history = false))
                 is SyncIntent.Send -> {
-                    if (sending || latest.sendLabel == null) return
+                    if (sending || state().importBusy || latest.sendLabel == null) return
                     if (latest.refreshOnly) return observe()
                     val id = intent.operation
                     if (id != null && latest.changes.none { it.id == id && it.retry }) return

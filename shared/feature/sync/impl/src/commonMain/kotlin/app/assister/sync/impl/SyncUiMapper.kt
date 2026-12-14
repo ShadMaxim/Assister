@@ -55,7 +55,7 @@ internal fun syncUiState(profile: SyncStatus, rows: List<UnsentChange>, sessions
                 action = it.action,
                 time = time(it.created),
                 error = it.rejection?.let(::rejection),
-                retry = it.rejection != null && it.rejection !in setOf("unsupported_inbox_return", "card_deleted", "week_closed"),
+                retry = it.id != profile.importOperation && it.rejection != null && it.rejection !in setOf("unsupported_inbox_return", "card_deleted", "week_closed"),
                 week = it.week?.let { w ->
                     WeekItem(range(w.target), "«${w.column}» · ${range(w.suggested)}", w.suggested, w.seen)
                 },
@@ -76,6 +76,17 @@ internal fun syncUiState(profile: SyncStatus, rows: List<UnsentChange>, sessions
             else -> "Синхронизировать"
         },
         needsLogin = login,
+        canImport = !login && profile.workspaceReady && profile.importOperation == null,
+        canDiscardImport = !login && rows.any { it.id == profile.importOperation && it.rejection != null },
+        importNotice = when (val id = profile.importOperation) {
+            null -> null
+            "accepted" -> "Локальные проекты перенесены. Исходная копия осталась на устройстве."
+            else -> when (val code = rows.find { it.id == id }?.rejection) {
+                null -> "Копия подготовлена. Нажмите «Синхронизировать», чтобы отправить её."
+                "conflict" -> "Перенос отменён. В аккаунте уже есть совпадающие записи или архивные недели. Данные не перезаписаны."
+                else -> "Перенос отклонён. ${rejection(code)}"
+            }
+        },
     )
 }
 

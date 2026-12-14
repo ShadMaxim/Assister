@@ -14,6 +14,7 @@ import app.assister.domain.impl.usecase.DefaultObserveCurrentWeekUseCase
 import java.nio.file.Files
 import java.sql.DriverManager
 import kotlin.test.Test
+import kotlin.test.assertTrue
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
@@ -47,6 +48,26 @@ class WeekCatchUpTest {
         val (current, next) = assertNotNull(observeBoard(project).first()).columns.map { it.id }
         addCard(current, "A"); addCard(next, "N")
         return project
+    }
+
+    @Test fun importedArchiveDoesNotMoveTrackingBackwards() = runTest {
+        val clock = MutableClock(Instant.parse("2026-11-26T12:00:00Z"))
+        val db = inMemoryDatabase()
+        try {
+            val board = repo(db, clock)
+            board.seed()
+            catchUp(db, clock)()
+            db.boardDao().confirmWeek(
+                app.assister.core.database.entity.ClosedWeekEntity("2024-01-01", 100, 0, 0, 0),
+                emptyList(), emptyList(),
+            )
+            assertEquals(LocalDate(2026, 11, 23), board.observeActiveWeekStart().first())
+            assertTrue(catchUp(db, clock)().isEmpty())
+            clock.instant = Instant.parse("2026-11-30T12:00:00Z")
+            assertEquals(1, catchUp(db, clock)().size)
+        } finally {
+            db.close()
+        }
     }
 
     @Test fun firstLaunchOnlyRemembersCurrentWeek() = runTest {
