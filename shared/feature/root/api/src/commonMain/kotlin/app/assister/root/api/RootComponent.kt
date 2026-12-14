@@ -27,6 +27,7 @@ enum class RootLayout { Desktop, Mobile }
  * экраны вызывают одни и те же методы на обеих платформах.
  */
 interface RootComponent {
+    val sync: app.assister.sync.api.SyncComponent? get() = null
     val stack: Value<ChildStack<*, Child>>
 
     /** Доска лежит на дне стека: её состояние нужно боковой панели, строке меню и телефонным экранам. */

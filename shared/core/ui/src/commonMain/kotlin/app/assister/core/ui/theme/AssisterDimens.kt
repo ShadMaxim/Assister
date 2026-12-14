@@ -21,6 +21,10 @@ object AssisterSpacing {
 /** Размеры элементов по платформам. Источник значений — группа `size` в `design/tokens.json`. */
 object AssisterSizes {
     object Desktop {
+        val conflictDialogWidth = 520.dp
+        val conflictDialogHeight = 340.dp
+        val syncDialogWidth = 400.dp
+        val syncDialogHeight = 420.dp
         val projectDialogWidth = 520.dp
         val projectDialogHeight = 480.dp
         val projectInputHeight = 38.dp

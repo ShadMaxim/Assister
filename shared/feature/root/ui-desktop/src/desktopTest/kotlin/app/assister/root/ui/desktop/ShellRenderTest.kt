@@ -1,5 +1,12 @@
 package app.assister.root.ui.desktop
 
+import app.assister.root.ui.preview.previewRootComponent
+import app.assister.root.ui.preview.previewRootBoard
+import app.assister.settings.ui.preview.previewSettingsComponent
+import app.assister.settings.ui.preview.previewSettings
+import app.assister.sync.api.*
+import app.assister.sync.ui.desktop.DesktopSyncUi
+
 import app.assister.root.ui.*
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -60,9 +67,39 @@ import org.jetbrains.skia.EncodedImageFormat
 
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class ShellRenderTest {
+    @Test fun settingsAndStatusUseSameSyncComponent() {
+        val actions = mutableListOf<SyncIntent>()
+        val component = object : SyncComponent {
+            override val uiState = MutableStateFlow(SyncUiState("В очереди 3", SyncTone.Waiting,
+                "Запустите обмен вручную.", "test@example.org", sendLabel = "Синхронизировать"))
+            override fun onIntent(intent: SyncIntent) { actions.add(intent) }
+        }
+        val preview = previewRootComponent(previewRootBoard)
+        val root = object : PreviewRootComponent(preview.board, preview.inbox) {
+            override val sync = component
+            override val stack = MutableValue(ChildStack(active = Child.Created<String, RootComponent.Child>(
+                "settings", RootComponent.Child.Settings(previewSettingsComponent(previewSettings.copy(accountEmail = "test@example.org"))))))
+        }
+        val scene = ImageComposeScene(width = 1440, height = 960, density = Density(1f)) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) { RootContent(root, testRootUi, Modifier.fillMaxSize()) }
+        }
+        try {
+            repeat(4) { scene.render() }
+            fun matching(label: String) = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
+                .filter { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == label } == true }
+            val dir = File(requireNotNull(System.getProperty("assister.renderDir"))).apply { mkdirs() }
+            File(dir, "sync-settings.png").writeBytes(requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG)).bytes)
+            assertEquals(2, matching("В очереди 3").size)
+            requireNotNull(matching("Синхронизировать").single().config[SemanticsActions.OnClick].action)()
+            val badge = matching("В очереди 3").single { it.config.getOrNull(SemanticsActions.OnClick) != null }
+            requireNotNull(badge.config[SemanticsActions.OnClick].action)()
+            assertEquals(listOf<SyncIntent>(SyncIntent.Send(), SyncIntent.Open), actions)
+        } finally { scene.close() }
+    }
+
     private val testRootUi = DesktopRootUi(
         DesktopBoardUi(), DefaultArchiveUi(), DesktopMyWeekUi(), DesktopInboxUi(),
-        DesktopSearchUi(), DesktopSettingsUi(), DesktopVoiceUi(), DesktopWeekArchiveUi(),
+        DesktopSearchUi(), DesktopSettingsUi(), DesktopVoiceUi(), DesktopWeekArchiveUi(), DesktopSyncUi(),
     )
 
     @Test

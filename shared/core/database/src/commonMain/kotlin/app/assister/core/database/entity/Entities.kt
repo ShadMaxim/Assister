@@ -165,6 +165,7 @@ data class UndoActionEntity(
 
 /** Закрытая неделя аккаунта. Закрытие по дате начала недели выполняется один раз. */
 @Entity(tableName = "closed_weeks")
+@Serializable
 data class ClosedWeekEntity(
     @PrimaryKey @ColumnInfo(name = "week_start") val weekStart: String,
     @ColumnInfo(name = "closed_at") val closedAt: Long,
@@ -174,10 +175,12 @@ data class ClosedWeekEntity(
     @ColumnInfo(name = "inbox_archived", defaultValue = "0") val inboxArchived: Int = 0,
     /** Карточки с наибольшим счётчиком переносов — JSON-массив id в порядке доски. */
     @ColumnInfo(name = "most_carried", defaultValue = "[]") val mostCarried: String = "[]",
+    @ColumnInfo(defaultValue = "1") val confirmed: Boolean = true,
 )
 
 /** Итоги закрытой недели по проекту. */
 @Entity(tableName = "closed_week_projects", primaryKeys = ["week_start", "project_id"])
+@Serializable
 data class ClosedWeekProjectEntity(
     @ColumnInfo(name = "week_start") val weekStart: String,
     @ColumnInfo(name = "project_id") val projectId: String,
@@ -188,6 +191,7 @@ data class ClosedWeekProjectEntity(
 
 /** Снимок карточек сводки на момент закрытия недели. */
 @Entity(tableName = "week_summary_cards", primaryKeys = ["week_start", "card_id"])
+@Serializable
 data class WeekSummaryCardEntity(
     @ColumnInfo(name = "week_start") val weekStart: String,
     @ColumnInfo(name = "card_id") val cardId: String,

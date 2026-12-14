@@ -3,6 +3,8 @@ package app.assister.board.impl
 import app.assister.board.api.BoardUiState
 import app.assister.board.api.UndoNoticeItem
 import app.assister.board.impl.mapper.BoardUiStateMapper
+import app.assister.board.api.WeekSummaryStatus
+import app.assister.domain.api.model.week.PendingWeekSummary
 import app.assister.board.impl.store.BoardStore
 import app.assister.board.impl.store.BoardStoreFactory
 import app.assister.core.coroutines.AppDispatchers
@@ -84,6 +86,7 @@ class BoardStoreTest {
     private var renameHandler: (suspend (ColumnId, String) -> Boolean)? = null
     private var creationGate: CompletableDeferred<Unit>? = null
     private var weekSource: Flow<CurrentWeekState>? = null
+    private val summarySource = MutableStateFlow<PendingWeekSummary?>(null)
     private val latestUndo = MutableStateFlow<UndoAction?>(null)
     private var undoHandler: (suspend (Long) -> UndoResult)? = null
 
@@ -95,6 +98,24 @@ class BoardStoreTest {
     @AfterTest
     fun tearDown() {
         isAssertOnMainThreadEnabled = true
+    }
+
+    @Test
+    fun summaryUpdatesInPlaceWhenServerConfirmsTheSameWeek() {
+        val store = createStore()
+        fun summary() = requireNotNull(assertIs<BoardUiState.Content>(mapper.map(store.state)).weekSummary)
+        try {
+            val local = PendingWeekSummary(LocalDate(2026, 11, 23), 2, 3, 4)
+            summarySource.value = local
+            assertEquals(WeekSummaryStatus.Local, summary().status)
+            summarySource.value = local.copy(cloud = true, confirmed = false)
+            assertEquals(WeekSummaryStatus.Pending, summary().status)
+            summarySource.value = local.copy(cloud = true, archived = 5, carried = 1, raised = 0)
+            assertEquals(WeekSummaryStatus.Confirmed, summary().status)
+            assertEquals(listOf(5, 1, 0), summary().let { listOf(it.archived, it.carried, it.raised) })
+        } finally {
+            store.dispose()
+        }
     }
 
     @Test
@@ -288,6 +309,15 @@ class BoardStoreTest {
         repository.boards.update { boards -> boards.map { board -> board.copy(columns = board.columns.map { col ->
             col.copy(cards = col.cards.map { card -> if (card.id.value == "c2") card.copy(comments = listOf(
                 app.assister.domain.api.model.CardComment(app.assister.domain.api.model.CardCommentId("comment"), "Текст", "local", Instant.parse("2026-11-29T21:05:00Z"))), carryCount = 3, history = listOf(
+                app.assister.domain.api.model.CardHistoryEvent(
+                    "h4", Instant.parse("2026-11-29T20:59:00Z"), app.assister.domain.api.model.CardHistoryKind.Changed,
+                    weekStart = kotlinx.datetime.LocalDate(2026, 11, 30),
+                    change = app.assister.domain.api.model.CardFieldChange("is_done", "false", "true", null),
+                ),
+                app.assister.domain.api.model.CardHistoryEvent(
+                    "h3", Instant.parse("2026-11-29T21:06:00Z"), app.assister.domain.api.model.CardHistoryKind.Changed,
+                    change = app.assister.domain.api.model.CardFieldChange("description", "Черновик", "Готово", null),
+                ),
                 app.assister.domain.api.model.CardHistoryEvent("h1", Instant.parse("2026-11-29T21:05:00Z"), app.assister.domain.api.model.CardHistoryKind.Done),
                 app.assister.domain.api.model.CardHistoryEvent("h0", Instant.parse("2026-11-23T00:00:00Z"), app.assister.domain.api.model.CardHistoryKind.Carried, isSystem = true, carryCount = 2),
                 app.assister.domain.api.model.CardHistoryEvent("h2", Instant.parse("2026-11-29T22:00:00Z"), app.assister.domain.api.model.CardHistoryKind.Archived, isSystem = true, weekStart = kotlinx.datetime.LocalDate(2026, 11, 23)))) else card })
@@ -301,8 +331,10 @@ class BoardStoreTest {
         assertEquals(3, content().board!!.columns.first().cards.last().carryCount)
         assertEquals("Вы", content().selectedCard!!.comments.single().author)
         assertEquals("30.11.2026 00:05", content().selectedCard!!.comments.single().date)
-        assertEquals(listOf("Система · Перенесена на следующую неделю (×2)", "Вы · Выполнено", "Вы · Текст", "Система · В архиве недели 23–29.11"),
+        assertEquals(listOf("Система · Перенесена на следующую неделю (×2)",
+            "Вы · Статус · В работе → Выполнено · Принято за неделю 30.11–06.12", "Вы · Выполнено", "Вы · Текст", "Вы · Описание · Черновик → Готово", "Система · В архиве недели 23–29.11"),
             content().selectedCard!!.timeline.map { "${it.source} · ${it.text}" })
+        assertEquals("29.11.2026 23:59", content().selectedCard!!.timeline[1].date)
         assertEquals("23.11.2026 03:00", content().selectedCard!!.timeline.first().date)
         store.accept(BoardStore.Intent.AddCardComment(CardId("c2"), "   "))
         assertEquals(0, attempts)
@@ -773,7 +805,7 @@ class BoardStoreTest {
         setCardDeadline = object : app.assister.domain.api.usecase.SetCardDeadlineUseCase { override suspend fun invoke(cardId: CardId, deadline: LocalDate?) = deadlineHandler?.invoke(cardId, deadline) ?: true },
         storeFactory = DefaultStoreFactory(),
         dispatchers = TestDispatchers(dispatcher),
-        observePendingWeekSummary = ObservePendingWeekSummaryUseCase { flowOf(null) },
+        observePendingWeekSummary = ObservePendingWeekSummaryUseCase { summarySource },
         dismissWeekSummary = DismissWeekSummaryUseCase {},
         observeCurrentWeek = ObserveCurrentWeekUseCase {
             weekSource ?: flowOf(

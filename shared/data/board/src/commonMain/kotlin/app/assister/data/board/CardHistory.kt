@@ -5,7 +5,11 @@ import app.assister.core.database.entity.OperationAction
 import app.assister.core.database.entity.OperationEntity
 import app.assister.domain.api.model.CardHistoryEvent
 import app.assister.domain.api.model.CardHistoryKind
+import app.assister.domain.api.model.CardFieldChange
 import kotlin.time.Instant
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.datetime.LocalDate
 
 /**
@@ -22,10 +26,56 @@ internal object CardHistory {
         val closings = operations.filter { it.entityType == EntityType.WEEK && it.action == OperationAction.CREATE }.map { it.createdAt }.toSet()
         val byCard = operations.filter { it.entityType == EntityType.CARD }.groupBy { it.entityId }
         return createdAt.mapValues { (cardId, created) ->
-            val events = byCard[cardId].orEmpty().groupBy { it.createdAt }.flatMap { (at, group) -> events(group, at, at in closings, columnTitles) }
+            val (accepted, local) = byCard[cardId].orEmpty().partition { it.field == "server_history" }
+            val confirmed = accepted.map { it.id.substringAfter(':').substringBefore(':') }.toSet()
+            val events = local.filterNot { it.id in confirmed && it.action == OperationAction.SET }
+                .groupBy { it.createdAt }.flatMap { (at, group) -> events(group, at, at in closings, columnTitles) } +
+                accepted.sortedBy { it.id.substringAfterLast(':').toLong() }.flatMap { changes(it, columnTitles) }
             val withCreation = if (events.any { it.kind == CardHistoryKind.Created }) events
             else listOf(CardHistoryEvent("$cardId:created", Instant.fromEpochMilliseconds(created), CardHistoryKind.Created)) + events
             withCreation.sortedWith(compareBy({ it.at }, { it.kind != CardHistoryKind.Created }))
+        }
+    }
+
+    private fun changes(row: OperationEntity, columns: Map<String, String>): List<CardHistoryEvent> {
+        val data = downloadJson.decodeFromString<JsonObject>(requireNotNull(row.value))
+        val closing = data["closing"] as? JsonObject
+        if (closing != null) {
+            val kind = when (closing.text("kind")) {
+                "carry" -> CardHistoryKind.Carried
+                "raise" -> CardHistoryKind.Raised
+                "archive" -> CardHistoryKind.Archived
+                else -> error("Unknown closing action")
+            }
+            return listOf(CardHistoryEvent(
+                id = row.id,
+                at = Instant.fromEpochMilliseconds(row.createdAt),
+                kind = kind,
+                isSystem = true,
+                columnTitle = closing.optionalText("column")?.let(columns::get),
+                weekStart = LocalDate.parse(closing.text("week")),
+                carryCount = closing.number("count").toInt(),
+            ))
+        }
+        val fields = data.objectAt("changes")
+        val item = data.text("object").takeIf { data.text("kind") == "checklist_item" }
+        return fields.keys.sorted().mapNotNull { field ->
+            if (field == "sort_key" && "column_id" in fields) return@mapNotNull null
+            val pair = fields.arrayAt(field)
+            fun value(index: Int): String? {
+                val raw = pair[index].jsonPrimitive.contentOrNull ?: return null
+                return if (field == "column_id") columns[raw] ?: raw else raw
+            }
+            val accepted = if (field == "is_done" && item == null) {
+                data["accepted_week"]?.jsonPrimitive?.contentOrNull?.let(LocalDate::parse)
+            } else null
+            CardHistoryEvent(
+                id = "${row.id}:$field",
+                at = Instant.fromEpochMilliseconds(if (accepted == null) row.createdAt else data.number("device_at")),
+                weekStart = accepted,
+                kind = CardHistoryKind.Changed,
+                change = CardFieldChange(field, value(0), value(1), item),
+            )
         }
     }
 

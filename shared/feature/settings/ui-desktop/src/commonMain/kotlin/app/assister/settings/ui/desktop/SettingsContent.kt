@@ -54,7 +54,8 @@ fun SettingsContent(component: SettingsComponent) {
             Text("Приложение", Modifier.fillMaxWidth().background(if (appSelected) colors.surfaceSelected else colors.bgBase, AssisterTheme.shapes.item).clickable { appSelected = true; voiceSelected = false }.padding(AssisterSpacing.s), color = colors.textPrimary, style = type.body)
         }
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(AssisterSpacing.xxl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.toast)) {
-            AccountSettings(state, component::signIn, component::signOut)
+            AccountSettings(state, component::signIn, component::signOut, manualSync = true)
+            app.assister.settings.api.LocalSyncSection.current?.invoke()
             if (appSelected) {
                 Text("ПРИЛОЖЕНИЕ", style = type.label, color = colors.textMuted)
                 Column(Modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.popover).border(AssisterSizes.Stroke.hairline, colors.borderDefault, AssisterTheme.shapes.popover)) {

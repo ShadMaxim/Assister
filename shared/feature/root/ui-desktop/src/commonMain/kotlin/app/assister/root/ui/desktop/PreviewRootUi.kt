@@ -22,6 +22,9 @@ import app.assister.weekarchive.api.WeekArchiveUi
 
 /** Оболочка для превью: экраны фич живут в своих модулях, здесь на их месте пустые области. */
 internal val previewDesktopRootUi = DesktopRootUi(
+    sync = object : app.assister.sync.api.SyncUi {
+        @Composable override fun Content(component: app.assister.sync.api.SyncComponent, options: app.assister.sync.api.SyncPlacement, modifier: Modifier) = Unit
+    },
     board = object : BoardUi { @Composable override fun Content(component: BoardComponent, modifier: Modifier) = Box(modifier) },
     archive = object : ArchiveUi { @Composable override fun Content(component: ArchiveComponent, options: String?, modifier: Modifier) = Box(modifier) },
     myWeek = object : MyWeekUi { @Composable override fun Content(component: MyWeekComponent, modifier: Modifier) = Box(modifier) },

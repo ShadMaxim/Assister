@@ -44,6 +44,8 @@ sealed interface BoardUiState {
     ) : BoardUiState
 }
 
+enum class WeekSummaryStatus { Local, Pending, Confirmed }
+
 @Immutable
 data class WeekSummaryItem(
     val weekStart: String,
@@ -55,6 +57,7 @@ data class WeekSummaryItem(
     val dismissFailed: Boolean = false,
     val projects: ImmutableList<WeekSummaryProjectItem> = persistentListOf(),
     val mostCarried: ImmutableList<WeekSummaryCardItem> = persistentListOf(),
+    val status: WeekSummaryStatus = WeekSummaryStatus.Local,
 )
 
 @Immutable

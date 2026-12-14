@@ -2,6 +2,7 @@ package app.assister.board.impl.mapper
 
 import app.assister.board.api.CardDetailsItem
 import app.assister.board.api.UndoNoticeItem
+import app.assister.board.api.WeekSummaryStatus
 import app.assister.board.api.WeekSummaryItem
 import app.assister.board.api.WeekSummaryProjectItem
 import app.assister.board.api.WeekSummaryCardItem
@@ -58,6 +59,11 @@ class BoardUiStateMapper(private val timeZoneProvider: AccountTimeZoneProvider) 
             weekSummary = state.weekSummary?.let { summary ->
                 WeekSummaryItem(
                     weekStart = summary.weekStart.toString(),
+                    status = when {
+                        !summary.cloud -> WeekSummaryStatus.Local
+                        summary.confirmed -> WeekSummaryStatus.Confirmed
+                        else -> WeekSummaryStatus.Pending
+                    },
                     dates = dateRange(summary.weekStart, summary.weekStart.plus(DatePeriod(days = 6))),
                     archived = summary.archived,
                     carried = summary.carried,
@@ -171,6 +177,28 @@ class BoardUiStateMapper(private val timeZoneProvider: AccountTimeZoneProvider) 
     }
 
     private fun historyText(event: CardHistoryEvent): String = when (event.kind) {
+        CardHistoryKind.Changed -> with(requireNotNull(event.change)) {
+            val label = when (field) {
+                "title" -> "Название"
+                "description" -> "Описание"
+                "column_id" -> "Колонка"
+                "sort_key" -> "Позиция"
+                "is_done" -> "Статус"
+                "deadline" -> "Срок"
+                "deadline_time" -> "Время"
+                "recurrence_id" -> "Повторение"
+                else -> field
+            }
+            fun display(value: String?) = when {
+                value.isNullOrEmpty() -> "—"
+                field == "is_done" -> if (value == "true") "Выполнено" else "В работе"
+                field == "recurrence_id" -> "Еженедельно"
+                else -> value
+            }
+            val prefix = if (item != null) "Пункт чек-листа · " else ""
+            val period = event.weekStart?.let { " · Принято за неделю " + dateRange(it, it.plus(DatePeriod(days = 6))) }.orEmpty()
+            "$prefix$label · ${display(previous)} → ${display(current)}$period"
+        }
         CardHistoryKind.Created -> "Создана"
         CardHistoryKind.Done -> "Выполнено"
         CardHistoryKind.Reopened -> "Снова в работе"

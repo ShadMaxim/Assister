@@ -49,11 +49,13 @@ import app.assister.core.database.entity.SearchIndexEntity
         ClosedWeekProjectEntity::class,
         OperationEntity::class,
         SyncQueueEntity::class,
+        CardConflictEntity::class,
         SyncDownloadRow::class,
+        app.assister.core.database.entity.SyncSessionEntity::class,
         MetaEntity::class,
         SearchIndexEntity::class,
     ],
-    version = 18,
+    version = 22,
 )
 @ConstructedBy(AssisterDatabaseConstructor::class)
 abstract class AssisterDatabase : RoomDatabase() {

@@ -7,6 +7,10 @@ import app.assister.core.database.entity.CardLabelEntity
 import app.assister.core.database.entity.LabelEntity
 import app.assister.core.database.entity.ProjectEntity
 import app.assister.core.database.entity.SyncDownloadRow
+import app.assister.core.database.entity.ClosedWeekEntity
+import app.assister.core.database.entity.ClosedWeekProjectEntity
+import app.assister.core.database.entity.WeekSummaryCardEntity
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.JsonObject
 
@@ -23,6 +27,21 @@ internal class DownloadProjection(
     suspend fun apply(row: SyncDownloadRow) {
         val preserve = dao.row(SyncDownloadRow.SERVER, row.entityType, row.entityId) == null
         when (DownloadEntity.fromWire(row.entityType)) {
+            DownloadEntity.CLOSED_WEEK -> {
+                require(!row.isDeleted)
+                val data = downloadJson.decodeFromString<JsonObject>(requireNotNull(row.data))
+                val week = kotlinx.datetime.LocalDate.parse(row.entityId).toString()
+                require(data.text("week_start") == week)
+                val projects = data.arrayAt("projects").map {
+                    require(it is JsonObject && it.text("week_start") == week)
+                    downloadJson.decodeFromJsonElement<ClosedWeekProjectEntity>(it)
+                }
+                val cards = data.arrayAt("cards").map {
+                    require(it is JsonObject && it.text("week_start") == week)
+                    downloadJson.decodeFromJsonElement<WeekSummaryCardEntity>(it)
+                }
+                board.confirmWeek(downloadJson.decodeFromJsonElement<ClosedWeekEntity>(data).copy(confirmed = true), projects, cards)
+            }
             DownloadEntity.WORKSPACE -> {
                 require(row.entityId == workspace && !row.isDeleted)
                 val data = downloadJson.decodeFromString<JsonObject>(requireNotNull(row.data))

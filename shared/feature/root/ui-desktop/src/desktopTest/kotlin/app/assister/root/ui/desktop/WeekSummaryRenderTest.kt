@@ -13,6 +13,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import app.assister.board.api.WeekSummaryItem
+import app.assister.board.api.WeekSummaryStatus
+import app.assister.sync.api.SyncUiState
+import app.assister.sync.api.SyncTone
+import androidx.compose.runtime.mutableStateOf
 import app.assister.board.api.WeekSummaryProjectItem
 import app.assister.board.api.WeekSummaryCardItem
 import app.assister.board.api.ProjectColor
@@ -60,6 +64,48 @@ class WeekSummaryRenderTest {
             }
             assertTrue(assertNotNull(archive.config.getOrNull(SemanticsActions.OnClick)?.action)())
             assertEquals(1, archivesOpened)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun cloudSummarySupportsRetryAndConfirmationInTheSameDialog() {
+        var sends = 0
+        val summary = mutableStateOf(WeekSummaryItem("2026-11-23", "23–29.11", 2, 3, 4,
+            status = WeekSummaryStatus.Pending))
+        val sync = mutableStateOf(SyncUiState(sendLabel = "Синхронизировать"))
+        val scene = ImageComposeScene(width = 640, height = 600, density = Density(1f)) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    WeekSummaryContent(summary.value, {}, sync.value, { sends++ }) {}
+                }
+            }
+        }
+        try {
+            fun render(name: String): Map<String, SemanticsNode> {
+                val data = assertNotNull(scene.render().encodeToData(EncodedImageFormat.PNG))
+                val dir = File(requireNotNull(System.getProperty("assister.renderDir"))).apply { mkdirs() }
+                File(dir, "week-summary-$name.png").writeBytes(data.bytes)
+                return scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
+                    .mapNotNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text?.let { it to node } }
+                    .toMap()
+            }
+            val pending = render("pending")
+            assertTrue("Ожидает подтверждения сервера" in pending && "К неделе" in pending)
+            assertTrue(assertNotNull(pending.getValue("Синхронизировать").config.getOrNull(SemanticsActions.OnClick)?.action)())
+            sync.value = sync.value.copy(busy = true)
+            val busy = render("busy")
+            assertTrue("Синхронизация…" in busy && "Синхронизировать" !in busy)
+            sync.value = SyncUiState(sendLabel = "Повторить отправку", tone = SyncTone.Error, detail = "Нет сети")
+            val retry = render("retry")
+            assertTrue("Нет сети" in retry && "Ожидает подтверждения сервера" in retry)
+            assertTrue(assertNotNull(retry.getValue("Повторить отправку").config.getOrNull(SemanticsActions.OnClick)?.action)())
+            assertEquals(2, sends)
+            summary.value = summary.value.copy(status = WeekSummaryStatus.Confirmed, archived = 9)
+            val confirmed = render("confirmed")
+            assertTrue("Подтверждено сервером" in confirmed && "9" in confirmed)
+            assertTrue("Повторить отправку" !in confirmed && "Нет сети" !in confirmed)
         } finally {
             scene.close()
         }

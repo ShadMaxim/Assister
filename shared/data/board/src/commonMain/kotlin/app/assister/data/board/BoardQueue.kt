@@ -8,6 +8,9 @@ import app.assister.core.database.entity.EntityType
 import app.assister.core.database.entity.OperationAction
 import app.assister.core.database.entity.OperationEntity
 import app.assister.core.database.entity.SyncQueueEntity
+import app.assister.core.database.entity.ColumnKindValue
+import kotlin.time.Instant
+import kotlinx.datetime.*
 import kotlin.uuid.Uuid
 import kotlinx.serialization.json.*
 
@@ -70,6 +73,16 @@ internal class BoardQueue(private val dao: BoardDao, profile: DatabaseProfile) {
                 check(dao.bindPacket(packet.sequence, workspace, payload.toString()) == 1)
             }
         }
+    }
+
+    suspend fun monday(at: Long): LocalDate {
+        val pendingFrom = dao.meta("account_time_zone_pending_from")?.toLongOrNull()
+        val pending = if (pendingFrom != null && at >= pendingFrom) dao.meta("account_time_zone_pending") else null
+        val zone = pending ?: dao.meta("account_time_zone") ?: cloud?.initialTimeZone
+        val date = Instant.fromEpochMilliseconds(at).toLocalDateTime(
+            zone?.let(TimeZone::of) ?: app.assister.core.time.SystemAccountTimeZoneProvider().current(),
+        ).date
+        return date.minus(DatePeriod(days = date.dayOfWeek.isoDayNumber - 1))
     }
 
     private suspend fun packet(
@@ -174,6 +187,11 @@ internal class BoardQueue(private val dao: BoardDao, profile: DatabaseProfile) {
                         op.field == "column_id" || op.field == "sort_key" -> {
                             put("p_column", card.columnId)
                             put("p_sort", card.sortKey)
+                            val kind = card.columnId?.let { dao.activeColumn(it)?.kind }
+                            when (kind) {
+                                ColumnKindValue.CURRENT_WEEK -> put("p_week", monday(op.createdAt).toString())
+                                ColumnKindValue.NEXT_WEEK -> put("p_week", monday(op.createdAt).plus(DatePeriod(days = 7)).toString())
+                            }
                             if (inboxDeadline != null) {
                                 put("p_change_deadline", inboxDeadline)
                                 put("p_date", card.deadline.takeIf { inboxDeadline })

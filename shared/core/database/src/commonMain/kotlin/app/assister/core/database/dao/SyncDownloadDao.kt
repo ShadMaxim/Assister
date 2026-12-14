@@ -6,6 +6,7 @@ import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Upsert
+import app.assister.core.database.entity.OperationEntity
 import app.assister.core.database.entity.ProjectEntity
 import app.assister.core.database.entity.ColumnEntity
 import app.assister.core.database.entity.CardEntity
@@ -19,6 +20,10 @@ import app.assister.core.database.entity.SyncQueueEntity
 
 @Dao
 abstract class SyncDownloadDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun appendHistory(rows: List<OperationEntity>)
+
+
     @Query("SELECT * FROM sync_download_rows WHERE source = 'server' AND entity_type = :type AND entity_id IN (:ids)")
     abstract suspend fun confirmedRows(type: String, ids: List<String>): List<SyncDownloadRow>
     /** All nested DAO calls share this transaction. Network requests run outside it. */

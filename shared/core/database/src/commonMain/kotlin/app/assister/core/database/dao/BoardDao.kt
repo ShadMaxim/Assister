@@ -122,7 +122,8 @@ abstract class BoardDao {
 
     /** Операции карточек доски проекта и закрытия недель — источник хронологии карточки (C09). */
     @Query(
-        "SELECT * FROM operations WHERE entity_type = 'week' OR (entity_type = 'card' AND entity_id IN (SELECT cards.id FROM cards " +
+        "SELECT * FROM operations WHERE entity_type = 'week' OR (entity_type = 'card' AND id NOT IN " +
+            "(SELECT operation_id FROM sync_queue WHERE failure_code='week_closed') AND entity_id IN (SELECT cards.id FROM cards " +
             "JOIN board_columns ON board_columns.id = cards.column_id WHERE board_columns.project_id = :projectId " +
             "AND cards.deleted_at IS NULL AND cards.archived_week_start IS NULL)) ORDER BY created_at, id",
     )
@@ -290,8 +291,8 @@ abstract class BoardDao {
     }
 
     @Transaction
-    open suspend fun setCardDescription(cardId: String, description: String, updatedAt: Long, operation: OperationEntity): Boolean {
-        val card = activeBoardCard(cardId) ?: return false
+    open suspend fun setCardDescription(cardId: String, description: String, updatedAt: Long, operation: OperationEntity, allowInbox: Boolean = false): Boolean {
+        val card = (activeBoardCard(cardId) ?: if (allowInbox) activeInboxCard(cardId) else null) ?: return false
         if (card.description == description) return true
         invalidateUndo(cardId, "voice_create", updatedAt)
         updateCardDescription(cardId, description, updatedAt)
@@ -1078,6 +1079,40 @@ abstract class BoardDao {
 
     @Query("UPDATE cards SET column_id = :columnId, sort_key = :sortKey, carry_count = :carryCount, archived_week_start = :archivedWeekStart, archived_sort_key = :archivedSortKey, updated_at = :now WHERE id = :cardId AND deleted_at IS NULL AND archived_week_start IS NULL")
     protected abstract suspend fun applyClosing(cardId: String, columnId: String?, sortKey: String, carryCount: Int, archivedWeekStart: String?, archivedSortKey: String?, now: Long): Int
+
+    @Query("DELETE FROM closed_week_projects WHERE week_start = :week")
+    protected abstract suspend fun clearWeekProjects(week: String)
+
+    @Query("DELETE FROM week_summary_cards WHERE week_start = :week")
+    protected abstract suspend fun clearWeekCards(week: String)
+
+    @Query("DELETE FROM operations WHERE id GLOB 'provisional:' || :week || ':*'")
+    protected abstract suspend fun clearProvisionalHistory(week: String)
+
+    @androidx.room3.Upsert
+    protected abstract suspend fun putWeek(week: ClosedWeekEntity)
+
+    // Сервер может закрыть первую отслеживаемую неделю раньше устройства.
+    // Более ранние недели из снимка остаются в архиве независимо от порядка загрузки.
+    @Query("""
+        INSERT OR IGNORE INTO meta (key, value)
+        SELECT 'last_dismissed_week_summary', date(value, '-1 day')
+        FROM meta WHERE key = 'week_tracking_start'
+    """)
+    protected abstract suspend fun enableCloudWeekSummaries()
+
+    @Transaction
+    open suspend fun confirmWeek(
+        week: ClosedWeekEntity, projects: List<ClosedWeekProjectEntity>, cards: List<WeekSummaryCardEntity>,
+    ) {
+        enableCloudWeekSummaries()
+        clearWeekProjects(week.weekStart)
+        clearWeekCards(week.weekStart)
+        clearProvisionalHistory(week.weekStart)
+        putWeek(week)
+        insertClosedWeekProjects(projects)
+        insertWeekSummaryCards(cards)
+    }
 
     @Insert protected abstract suspend fun insertClosedWeek(week: ClosedWeekEntity)
 

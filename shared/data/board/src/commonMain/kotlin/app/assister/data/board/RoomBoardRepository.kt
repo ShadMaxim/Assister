@@ -845,6 +845,8 @@ class RoomBoardRepository(
                 combine(dao.observeSummaryProjects(week.weekStart), dao.observeSummaryCarriedCards(week.weekStart)) { projects, cards ->
                     PendingWeekSummary(
                         weekStart = LocalDate.parse(week.weekStart),
+                        confirmed = week.confirmed,
+                        cloud = profile is DatabaseProfile.Cloud,
                         archived = week.archivedCount,
                         carried = week.carriedCount,
                         raised = week.raisedCount,
@@ -996,8 +998,12 @@ class RoomBoardRepository(
         operations += OperationEntity(newId(), EntityType.WEEK, week, OperationAction.CREATE, null, week, now, null)
         val write = WeekClosingWrite(
             cards = updates,
-            operations = operations,
+            // Provisional events are local history only. Replace them by period on confirmation.
+            operations = if (profile is DatabaseProfile.Cloud) operations.map {
+                it.copy(id = "provisional:$week:${it.id}", syncedAt = now)
+            } else operations,
             week = ClosedWeekEntity(
+                confirmed = profile !is DatabaseProfile.Cloud,
                 weekStart = week,
                 closedAt = now,
                 archivedCount = summary.archived,

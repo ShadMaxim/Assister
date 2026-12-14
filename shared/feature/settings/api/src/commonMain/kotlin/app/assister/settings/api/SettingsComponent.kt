@@ -39,3 +39,5 @@ interface SettingsComponent {
 
 /** Настройки. */
 interface SettingsUi : Renderer<SettingsComponent>
+
+val LocalSyncSection = androidx.compose.runtime.staticCompositionLocalOf<(@androidx.compose.runtime.Composable () -> Unit)?> { null }

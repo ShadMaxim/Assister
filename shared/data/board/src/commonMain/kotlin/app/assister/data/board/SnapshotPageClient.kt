@@ -24,6 +24,10 @@ internal class SnapshotPageClient(private val transport: SnapshotPageTransport) 
         entity: DownloadEntity,
         expected: Long?,
         after: String?,
+    ): SnapshotReadResult = readPage(profile, credentials, entity.wireName, expected, after)
+
+    suspend fun readPage(
+        profile: DownloadProfile, credentials: SyncCredentials, entity: String, expected: Long?, after: String?,
     ): SnapshotReadResult {
         if (credentials.accountId != profile.account || credentials.accessToken.isBlank()) {
             return SnapshotReadResult.Failed(BoardDownloadResult.Failure.NeedsAuthentication)
@@ -33,7 +37,7 @@ internal class SnapshotPageClient(private val transport: SnapshotPageTransport) 
             val body = buildJsonObject {
                 put("p_workspace", profile.workspace)
                 put("p_revision", expected)
-                put("p_entity_type", entity.wireName)
+                put("p_entity_type", entity)
                 put("p_after_id", after)
                 put("p_limit", limit)
             }
@@ -45,6 +49,8 @@ internal class SnapshotPageClient(private val transport: SnapshotPageTransport) 
             } catch (_: RevisionPageTooLarge) {
                 if (limit == 1) return SnapshotReadResult.Failed(BoardDownloadResult.Failure.PayloadTooLarge)
                 limit = (limit / 2).coerceAtLeast(1)
+            } catch (_: SyncConnectionFailure) {
+                return SnapshotReadResult.Failed(BoardDownloadResult.Failure.Offline)
             } catch (_: Exception) {
                 return SnapshotReadResult.Failed(BoardDownloadResult.Failure.RetryLater)
             }
@@ -53,7 +59,7 @@ internal class SnapshotPageClient(private val transport: SnapshotPageTransport) 
 
     private fun parse(
         profile: DownloadProfile,
-        entity: DownloadEntity,
+        entity: String,
         expected: Long?,
         after: String?,
         limit: Int,
@@ -74,7 +80,7 @@ internal class SnapshotPageClient(private val transport: SnapshotPageTransport) 
     }
 
     private fun readRows(
-        profile: DownloadProfile, entity: DownloadEntity, expected: Long?, after: String?, limit: Int, body: String,
+        profile: DownloadProfile, entity: String, expected: Long?, after: String?, limit: Int, body: String,
     ): SnapshotReadResult = try {
         val page = downloadJson.decodeFromString<JsonObject>(body)
         require(page.number("version") == 1L && page.text("workspace_id") == profile.workspace)
@@ -94,8 +100,8 @@ internal class SnapshotPageClient(private val transport: SnapshotPageTransport) 
                 DownloadSnapshotRow(id, data, row.optionalText("delete_operation_id"))
             }
             require(rows.map { it.id }.toSet().size == rows.size)
-            if (entity == DownloadEntity.WORKSPACE) require(rows.singleOrNull()?.id == profile.workspace)
-            SnapshotReadResult.Page(revision, rows, entity == DownloadEntity.WORKSPACE || rows.size < limit)
+            if (entity == DownloadEntity.WORKSPACE.wireName) require(rows.singleOrNull()?.id == profile.workspace)
+            SnapshotReadResult.Page(revision, rows, entity == DownloadEntity.WORKSPACE.wireName || rows.size < limit)
         }
     } catch (_: IllegalArgumentException) {
         SnapshotReadResult.Failed(BoardDownloadResult.Failure.InvalidResponse)

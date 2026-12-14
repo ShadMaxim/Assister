@@ -12,6 +12,7 @@ kotlin {
             api(projects.shared.feature.search.api)
             api(projects.shared.feature.settings.api)
             api(projects.shared.feature.voice.api)
+            api(projects.shared.feature.sync.api)
             api(projects.shared.feature.weekarchive.api)
         }
     }

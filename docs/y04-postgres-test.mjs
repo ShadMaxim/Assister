@@ -10,6 +10,8 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const { PGlite } = await import(pathToFileURL(resolve(process.argv[2])).href);
+const weeks = process.argv[3] ?? "1";
+assert.ok(["1", "3"].includes(weeks));
 const repo = fileURLToPath(new URL("../", import.meta.url));
 const db = new PGlite();
 const a = "51000000-0000-4000-8000-000000000001";
@@ -70,6 +72,35 @@ async function setup() {
                's' || lpad(n::text,3,'0'), false, 0, 1, 1
         FROM generate_series(1,205) n
     `, [workspaceA, a]);
+    await db.exec(await readFile(join(migrations, "20261213090000_y08_history.sql"), "utf8"));
+    await db.exec(await readFile(join(migrations, "20261213100000_y09_card_deleted.sql"), "utf8"));
+    await db.exec(await readFile(join(migrations, "20261213110000_y10_week_moves.sql"), "utf8"));
+    await db.exec(await readFile(join(migrations, "20261213120000_y11_close_weeks.sql"), "utf8"));
+    await db.exec(await readFile(join(migrations, "20261213130000_y12_week_confirmation.sql"), "utf8"));
+    const op = randomUUID();
+    const move = (week) => asAccount(a,
+        "SELECT public.y01_move_card($1,$2,'card-205','current','s',$3) AS receipt", [workspaceA, op, week]);
+    const [closed] = await move("2000-01-03");
+    assert.equal(JSON.parse(closed.receipt).status, "week_closed");
+    assert.deepEqual(await move("2000-01-03"), [closed]);
+    assert.equal((await move("2000-01-10"))[0].receipt, "conflict");
+    await assert.rejects(asAccount(b,
+        "SELECT public.y01_move_card($1,$2,'card-205','current','s',$3)",
+        [workspaceA, op, "2000-01-03"]), { code: "42501" });
+    // The destination is identified by its absolute week, even when it used to be "next".
+    await db.transaction(async (tx) => {
+        await tx.exec("SAVEPOINT week_test");
+        await tx.query("SELECT set_config('request.jwt.claim.sub', $1, true)", [a]);
+        const monday = JSON.parse(closed.receipt).suggested_week;
+        const [accepted] = (await tx.query(
+            "SELECT public.y01_move_card($1,$2,'card-205','next','s',$3) AS receipt",
+            [workspaceA, randomUUID(), monday])).rows;
+        assert.equal(accepted.receipt, "accepted");
+        assert.equal((await tx.query("SELECT column_id FROM public.cards WHERE id='card-205'")).rows[0].column_id, "current");
+        await tx.exec("ROLLBACK TO SAVEPOINT week_test");
+    });
+    console.log("Y10_RECEIPTS_OK");
+    await assert.rejects(asAccount(b, snapshotCall, [workspaceA, 10, "history", null, 1]), { code: "42501" });
     await asAccount(b, "SELECT public.y01_create_card($1,$2,'b-only',NULL,'B only','s','manual',1,NULL,NULL)", [workspaceB, randomUUID()]);
     await assert.rejects(asAccount(null, snapshotCall, [workspaceA, null, "card", null, 1]), { code: "42501" });
     await assert.rejects(asAccount(b, snapshotCall, [workspaceA, null, "card", null, 1]), { code: "42501" });
@@ -83,7 +114,15 @@ async function setup() {
 }
 
 async function transition(action, baseRevision) {
-    if (action === "/fixture/delete-column") {
+    if (action === "/fixture/week-boundary") {
+        await db.query(`
+            INSERT INTO public.cards
+              (workspace_id, owner_id, id, column_id, title, description, sort_key, is_done, done_at, carry_count, created_at, updated_at)
+            SELECT $1, $2, 'y11-' || col, col, col, '', 'V', col='later', CASE WHEN col='later' THEN 1 END, 0, 1, 1
+            FROM unnest(array['current','next','later']) col
+        `, [workspaceA, a]);
+        await db.query("UPDATE public.workspaces SET created_at=now()-$2::int * interval '7 days' WHERE id=$1", [workspaceA, weeks]);
+    } else if (action === "/fixture/delete-column") {
         const moves = Array.from({ length: 205 }, (_, i) => {
             const index = String(i + 1).padStart(3, "0");
             return { id: "card-" + index, sort_key: "m" + index };
@@ -95,6 +134,18 @@ async function transition(action, baseRevision) {
         await asAccount(a, "SELECT public.y01_delete_card($1,$2,'card-001')", [workspaceA, deletion]);
         const [{ result }] = await asAccount(a, snapshotCall, [workspaceA, null, "card", null, 1]);
         assert.equal(result.rows[0].delete_operation_id, deletion);
+        const operation = randomUUID();
+        const edit = (value) => asAccount(a,
+            "SELECT public.y01_set_card_text($1,$2,'card-001','description',$3) AS receipt",
+            [workspaceA, operation, value]);
+        const [row] = await edit("offline");
+        assert.equal(JSON.parse(row.receipt).status, "card_deleted");
+        assert.deepEqual(await edit("offline"), [row]);
+        assert.equal((await edit("other"))[0].receipt, "conflict");
+        const [comment] = await asAccount(a,
+            "SELECT public.y01_create_comment($1,$2,'comment','card-001','saved',1) AS receipt", [workspaceA, randomUUID()]);
+        assert.equal(JSON.parse(comment.receipt).status, "card_deleted");
+        console.log("Y09_RECEIPTS_OK");
         assert.equal(typeof result.rows[0].data.deleted_at, "number");
         await db.transaction(async (tx) => {
             await tx.query("DELETE FROM assister_private.y02_revision_events WHERE owner_id=$1", [a]);
@@ -120,7 +171,7 @@ try {
         const account = accounts[request.headers.authorization];
         try {
             if (request.method !== "POST") return response.writeHead(405).end();
-            if (["/fixture/delete-column", "/fixture/delete-card-and-prune"].includes(request.url)) {
+            if (["/fixture/week-boundary", "/fixture/delete-column", "/fixture/delete-card-and-prune"].includes(request.url)) {
                 await transition(request.url, baseRevision);
                 return response.writeHead(204).end();
             }
@@ -133,6 +184,30 @@ try {
                 const [{ result: page }] = await asAccount(account, snapshotCall,
                     [p.p_workspace, p.p_revision, p.p_entity_type, p.p_after_id, p.p_limit]);
                 result = page;
+            } else if (request.url === "/rest/v1/rpc/y01_move_inbox_card" && p.p_week) {
+                result = (await asAccount(account, "SELECT public.y01_move_inbox_card($1,$2,$3,$4,$5,$6,$7,$8,$9) AS result",
+                    [p.p_workspace,p.p_operation,p.p_card,p.p_column,p.p_sort,p.p_change_deadline,p.p_date,p.p_time,p.p_week]))[0].result;
+            } else if (request.url === "/rest/v1/rpc/y01_move_card" && p.p_week) {
+                result = (await asAccount(account, "SELECT public.y01_move_card($1,$2,$3,$4,$5,$6) AS result",
+                    [p.p_workspace,p.p_operation,p.p_card,p.p_column,p.p_sort,p.p_week]))[0].result;
+            } else if (request.url === "/rest/v1/rpc/y01_move_card") {
+                result = (await asAccount(account, "SELECT public.y01_move_card($1,$2,$3,$4,$5) AS result",
+                    [p.p_workspace,p.p_operation,p.p_card,p.p_column,p.p_sort]))[0].result;
+            } else if (request.url === "/rest/v1/rpc/y01_create_card") {
+                result = (await asAccount(account, "SELECT public.y01_create_card($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS result",
+                    [p.p_workspace,p.p_operation,p.p_card,p.p_column,p.p_title,p.p_sort,p.p_source,p.p_created,p.p_date,p.p_time]))[0].result;
+            } else if (request.url === "/rest/v1/rpc/y01_create_comment") {
+                result = (await asAccount(account, "SELECT public.y01_create_comment($1,$2,$3,$4,$5,$6) AS result",
+                    [p.p_workspace,p.p_operation,p.p_id,p.p_card,p.p_text,p.p_created]))[0].result;
+            } else if (request.url === "/rest/v1/rpc/y01_checklist") {
+                result = (await asAccount(account, "SELECT public.y01_checklist($1,$2,$3,$4,$5) AS result",
+                    [p.p_workspace,p.p_operation,p.p_item,p.p_action,JSON.stringify(p.p_payload)]))[0].result;
+            } else if (request.url === "/rest/v1/rpc/y01_set_card_status") {
+                result = (await asAccount(account, "SELECT public.y01_set_card_status($1,$2,$3,$4,$5) AS result",
+                    [p.p_workspace,p.p_operation,p.p_card,p.p_done,p.p_done_at]))[0].result;
+            } else if (request.url === "/rest/v1/rpc/y01_set_card_deadline") {
+                result = (await asAccount(account, "SELECT public.y01_set_card_deadline($1,$2,$3,$4,$5) AS result",
+                    [p.p_workspace,p.p_operation,p.p_card,p.p_date,p.p_time]))[0].result;
             } else if (request.url === "/rest/v1/rpc/y01_set_card_text") {
                 const [row] = await asAccount(account,
                     "SELECT public.y01_set_card_text($1,$2,$3,$4,$5) AS result",
@@ -153,12 +228,13 @@ try {
     });
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
-    const gradle = spawn("./gradlew", ["--console=plain", ":shared:data:board:desktopTest", "--tests", "*RevisionDownloadLiveTest"], {
+    const gradle = spawn("./gradlew", ["--console=plain", ":shared:data:board:desktopTest", "--rerun", "--tests", "*RevisionDownloadLiveTest"], {
         cwd: repo,
         env: {
             ...process.env,
             JAVA_HOME: java,
             JAVA_TOOL_OPTIONS: "-Djavax.net.ssl.trustStore=" + trust + " -Djavax.net.ssl.trustStorePassword=fixture-password",
+            ASSISTER_T06_WEEKS: weeks,
             ASSISTER_Y04_TEST_URL: "https://localhost:" + server.address().port,
         },
         stdio: "inherit",
@@ -167,6 +243,24 @@ try {
     assert.equal(exit, 0);
     console.log("Y04_POSTGRES_TLS_OK");
     console.log("Y05_POSTGRES_TLS_OK");
+    console.log("Y10_POSTGRES_TLS_OK");
+    console.log("Y11_POSTGRES_TLS_OK");
+    await assert.rejects(asAccount(b, snapshotCall, [workspaceA, null, "closed_week", null, 1]), { code: "42501" });
+    await db.query("UPDATE public.workspaces SET created_at=now()-interval '21 days' WHERE id=$1", [workspaceB]);
+    const [{ result: empty }] = await asAccount(b, snapshotCall, [workspaceB, null, "closed_week", null, 2]);
+    assert.equal(empty.rows.length, 2);
+    const [{ result: last }] = await asAccount(b, snapshotCall,
+        [workspaceB, empty.revision, "closed_week", empty.rows[1].id, 2]);
+    assert.equal(last.rows.length, 1);
+    for (const { data } of [...empty.rows, ...last.rows]) {
+        assert.equal(data.archived_count + data.raised_count + data.carried_count, 0);
+        assert.deepEqual(data.cards, []);
+        assert.deepEqual(data.projects, []);
+        assert.equal(Object.hasOwn(data, "owner_id"), false);
+    }
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM public.closed_weeks WHERE owner_id=$1", [a])).rows[0].n, Number(weeks));
+    console.log("T06_POSTGRES_TLS_OK weeks=" + weeks);
+    console.log("Y12_POSTGRES_TLS_OK");
 } finally {
     if (server) await new Promise((done) => server.close(done));
     await db.close();

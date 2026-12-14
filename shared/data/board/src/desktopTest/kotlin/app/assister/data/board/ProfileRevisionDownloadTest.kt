@@ -1,5 +1,12 @@
 package app.assister.data.board
 
+import app.assister.core.auth.AccountController
+import app.assister.core.auth.AccountStatus
+import app.assister.domain.api.model.SyncOutcome
+import app.assister.domain.api.model.ConflictAction
+import app.assister.domain.api.model.ConflictResult
+import kotlinx.coroutines.flow.MutableStateFlow
+
 import app.assister.core.auth.AccountSyncAccess
 import app.assister.core.coroutines.AppDispatchers
 import app.assister.core.database.AssisterDatabase
@@ -39,6 +46,43 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 class ProfileRevisionDownloadTest {
+    @Test
+    fun interruptedHistoryResumesAfterRestartWithoutMergingEqualTimestamps() = runTest {
+        val dir = Files.createTempDirectory("assister-y08-history")
+        val file = dir.resolve("profile.db").toString()
+        val server = DownloadTestServer(head = 201)
+        val requests = mutableListOf<Long>()
+        server.historyPage = { after ->
+            requests += after
+            if (after == 200L && requests.size == 2) {
+                SyncRpcResponse(503, "")
+            } else {
+                val rows = (after + 1..minOf(after + 200, 201L)).joinToString(",") { n ->
+                    """{"id":"$n","delete_operation_id":null,"data":{"id":"$n","card":"one","object":"one",
+                    "kind":"card","operation":"51000000-0000-4000-8000-${n.toString().padStart(12, '0')}","at":100,
+                    "changes":{"description":["${n - 1}","$n"]}}}"""
+                }
+                SyncRpcResponse(200, """{"version":1,"workspace_id":"$WorkspaceA","revision":201,"rows":[$rows]}""")
+            }
+        }
+        var db = buildAssisterDatabase(file, Dispatchers.IO)
+        try {
+            assertEquals(BoardDownloadResult.Failure.RetryLater, db.downloader(server).download())
+            assertEquals(200, db.boardDao().operationsFor("one").size)
+            db.close()
+            db = buildAssisterDatabase(file, Dispatchers.IO)
+            repeat(2) { assertEquals(BoardDownloadResult.UpToDate(201), db.downloader(server).download()) }
+            assertEquals(listOf(0L, 200L, 200L), requests)
+            val history = CardHistory.build(db.boardDao().operationsFor("one"), emptyMap(), mapOf("one" to 0L))
+            assertEquals((1..201).map { it.toString() }, history.getValue("one").mapNotNull { it.change?.current })
+            assertTrue(db.syncQueueDao().forWorkspace(AccountA, WorkspaceA).isEmpty())
+        } finally {
+            db.close()
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+
     @Test
     fun lossBetweenPagesAndFailureDuringApplyKeepTheOldCursor() = runTest {
         val dir = Files.createTempDirectory("assister-y04-group")
@@ -394,6 +438,7 @@ private class DownloadTestServer(private val workspace: String = WorkspaceA, var
     var events = emptyList<JsonObject>()
     var disconnectAfter: Long? = null
     val revisionRequests = mutableListOf<Long>()
+    var historyPage: ((Long) -> SyncRpcResponse)? = null
     var snapshotWasRead = false
     var changedSnapshots = 0
     var onSnapshot: suspend (DownloadEntity) -> Unit = {}
@@ -442,6 +487,10 @@ private class DownloadTestServer(private val workspace: String = WorkspaceA, var
         snapshotWasRead = true
         val request = downloadJson.decodeFromString<JsonObject>(body)
         assertEquals(workspace, request.text("p_workspace"))
+        if (request.text("p_entity_type") == "history") {
+            historyPage?.let { return it(request.text("p_after_id").toLong()) }
+            return SyncRpcResponse(200, """{"version":1,"workspace_id":"$workspace","revision":$head,"rows":[]}""")
+        }
         val entity = DownloadEntity.fromWire(request.text("p_entity_type"))
         onSnapshot(entity)
         val expected = request.optionalLong("p_revision")
@@ -481,6 +530,74 @@ class ProfileSyncCoordinatorTest {
 
     private fun AssisterDatabase.sync(job: Job? = null, sender: OperationTransport) =
         ProfileSyncCoordinator(cloud, this, FixedClock(), downloader(server, cloud, job), AccountSyncAccess { "token" }, sender)
+
+    @Test fun missingColumnRequiresConfirmationAndCreatesOneInboxCard() = runTest {
+        val db = inMemoryDatabase()
+        try {
+            val receipt = """{"status":"card_deleted","card_id":"one","column_id":"gone","title":"Title","deleted_at":3}"""
+            val sync = db.sync { _, _, _ -> SyncRpcResponse(200, kotlinx.serialization.json.JsonPrimitive(receipt).toString()) }
+            val repo = RoomSyncRepository(db, cloud, app.assister.core.auth.LocalOnlyAccountController,
+                sync, FixedClock(), downloadDispatchers())
+            repo.synchronize()
+            assertTrue(db.repo().setCardDescription(CardId("one"), "first\nsecond"))
+            repo.synchronize()
+            val id = repo.changes().first().single().id
+            assertEquals(ConflictResult.ConfirmInbox, repo.resolve(id, ConflictAction.Create))
+            assertTrue(db.boardDao().observeInbox().first().isEmpty())
+            repeat(2) { assertEquals(ConflictResult.Finished, repo.resolve(id, ConflictAction.CreateInInbox)) }
+            val card = db.boardDao().observeInbox().first().single()
+            assertEquals("Title", card.title)
+            assertEquals("first\nsecond", card.description)
+            assertEquals(2, db.syncQueueDao().countState(AccountA, WorkspaceA, "pending"))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun diagnosticsFollowOfflineRejectionRetryAndProfileIsolation() = runTest {
+        val db = inMemoryDatabase()
+        try {
+            var attempts = 0
+            val sync = db.sync { _, _, _ ->
+                when (++attempts) {
+                    1 -> throw SyncConnectionFailure()
+                    2 -> SyncRpcResponse(200, "\"conflict\"")
+                    else -> SyncRpcResponse(200, "\"accepted\"")
+                }
+            }
+            val controller = object : AccountController {
+                override val status = MutableStateFlow<AccountStatus>(AccountStatus.SignedIn(AccountA, "test@example.org"))
+                override fun signIn(email: String, password: String) = Unit
+                override fun signOut() = Unit
+            }
+            val repo = RoomSyncRepository(db, cloud, controller, sync, FixedClock(), downloadDispatchers())
+            assertNull(repo.status().first().revision)
+            repo.synchronize()
+            assertEquals(10L, repo.status().first().revision)
+            assertTrue(db.repo().setCardDescription(CardId("one"), "private body"))
+            val edit = repo.changes().first().single()
+            assertEquals("Изменение описания", edit.action)
+            repo.synchronize()
+            assertEquals(SyncOutcome.Offline, repo.history().first().first().outcome)
+            assertEquals(edit, repo.changes().first().single())
+            repo.synchronize()
+            assertEquals("conflict", repo.changes().first().single().rejection)
+            repo.retry(edit.id)
+            assertTrue(repo.changes().first().isEmpty())
+            val history = repo.history().first()
+            assertEquals(4, history.size)
+            assertEquals(1, history.first().accepted)
+            assertFalse(history.toString().contains("private body"))
+            controller.status.value = AccountStatus.SignedIn(AccountB, "foreign@example.org")
+            assertNull(repo.status().first().email)
+            val local = RoomSyncRepository(db, DatabaseProfile.Local, controller, sync, FixedClock(), downloadDispatchers())
+            assertTrue(local.status().first().local)
+            assertTrue(local.history().first().isEmpty())
+            assertTrue(local.changes().first().isEmpty())
+        } finally { db.close() }
+    }
+
 
     @Test
     fun rejectsOneDefersItsSuccessorAndRetriesInOriginalOrder() = runTest {

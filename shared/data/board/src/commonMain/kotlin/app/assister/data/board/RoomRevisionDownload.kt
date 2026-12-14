@@ -1,11 +1,15 @@
 package app.assister.data.board
 
 import app.assister.core.database.AssisterDatabase
+import app.assister.core.database.entity.EntityType
+import app.assister.core.database.entity.OperationAction
+import app.assister.core.database.entity.OperationEntity
 import app.assister.core.database.entity.SyncDownloadRow
 import kotlin.time.Clock
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 internal data class DownloadProfile(val account: String, val workspace: String)
 internal class DownloadPositionChanged : IllegalStateException()
@@ -46,6 +50,51 @@ internal class RoomRevisionDownload(database: AssisterDatabase, private val cloc
         }
         require(current > expected && current == batch.completeCursor)
         finish(profile, projection, current)
+    }
+
+    suspend fun historyCursor(): Long = board.meta(HISTORY)?.toLong() ?: 0L
+
+    suspend fun appendHistory(
+        profile: DownloadProfile, revision: Long, after: Long, page: SnapshotReadResult.Page,
+    ): Long {
+        var position = after
+        val rows = page.rows.map { row ->
+            val number = row.id.toLong()
+            require(number > position && number <= revision)
+            position = number
+            val data = row.data
+            val operation = data.text("operation")
+            require(operation.isNotBlank() && ':' !in operation)
+            val kind = data.text("kind")
+            require(kind == "card" || kind == "checklist_item")
+            val card = data.text("card")
+            require(card.isNotBlank() && data.text("object").isNotBlank())
+            require(kind != "card" || data.text("object") == card)
+            val changes = data.objectAt("changes")
+            for (key in changes.keys) {
+                val pair = changes.arrayAt(key)
+                require(pair.size == 2 && pair.all { it is JsonPrimitive })
+            }
+            val at = data.number("at")
+            OperationEntity(
+                id = "history:$operation:$number",
+                entityType = EntityType.CARD,
+                entityId = card,
+                action = OperationAction.SET,
+                field = "server_history",
+                value = data.toString(),
+                createdAt = at,
+                syncedAt = at,
+            )
+        }
+        if (page.lastPage) position = revision
+        dao.write {
+            checkPosition(profile, revision)
+            check(historyCursor() == after)
+            dao.appendHistory(rows)
+            board.upsertMeta(HISTORY, position.toString())
+        }
+        return position
     }
 
     suspend fun beginSnapshot(profile: DownloadProfile, expected: Long?, attempt: String) = dao.write {
@@ -93,7 +142,7 @@ internal class RoomRevisionDownload(database: AssisterDatabase, private val cloc
 
     private fun row(source: String, entity: DownloadEntity, id: String, data: JsonObject, operation: String?): SyncDownloadRow {
         require(id.isNotBlank() && data.text("id") == id && "owner_id" !in data && "workspace_id" !in data)
-        val deleted = entity != DownloadEntity.WORKSPACE && data.optionalLong("deleted_at") != null
+        val deleted = entity != DownloadEntity.WORKSPACE && entity != DownloadEntity.CLOSED_WEEK && data.optionalLong("deleted_at") != null
         return SyncDownloadRow(source, entity.wireName, id, data.toString(), deleted, operation)
     }
 
@@ -117,6 +166,7 @@ internal class RoomRevisionDownload(database: AssisterDatabase, private val cloc
     }
 
     companion object {
+        private const val HISTORY = "sync.history_revision"
         const val CURSOR = "sync.download_revision"
         private const val SNAPSHOT_ATTEMPT = "sync.snapshot_attempt"
     }

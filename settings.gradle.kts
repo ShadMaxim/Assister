@@ -92,9 +92,12 @@ include(":shared:feature:settings:ui-desktop")
 include(":shared:feature:settings:ui-mobile")
 
 include(":shared:feature:voice:api")
+include(":shared:feature:sync:api")
 include(":shared:feature:voice:impl")
+include(":shared:feature:sync:impl")
 include(":shared:feature:voice:ui-shared")
 include(":shared:feature:voice:ui-desktop")
+include(":shared:feature:sync:ui-desktop")
 include(":shared:feature:voice:ui-mobile")
 
 include(":shared:feature:weekarchive:api")

@@ -26,6 +26,7 @@ sealed interface BoardDownloadResult {
         ProfileUnavailable,
         NeedsAuthentication,
         RetryLater,
+        Offline,
         InvalidResponse,
         PayloadTooLarge,
         CursorAhead,
@@ -115,7 +116,7 @@ class ProfileRevisionDownload internal constructor(
                         cursor = batch.completeCursor
                         check(assembler.acknowledgeCommitted(cursor))
                     } else if (batch.readCursor == requested) {
-                        return if (requested == cursor) BoardDownloadResult.UpToDate(cursor)
+                        return if (requested == cursor) loadHistory(profile, credentials, cursor)
                         else BoardDownloadResult.Failure.InvalidResponse
                     }
                 }
@@ -131,10 +132,28 @@ class ProfileRevisionDownload internal constructor(
                 RevisionReadResult.RevisionGap -> return BoardDownloadResult.Failure.RevisionGap
                 RevisionReadResult.NeedsAuthentication -> return BoardDownloadResult.Failure.NeedsAuthentication
                 RevisionReadResult.RetryLater -> return BoardDownloadResult.Failure.RetryLater
+                RevisionReadResult.Offline -> return BoardDownloadResult.Failure.Offline
                 RevisionReadResult.GroupTooLarge, RevisionReadResult.EventTooLarge -> return BoardDownloadResult.Failure.PayloadTooLarge
                 RevisionReadResult.AwaitingCommit, RevisionReadResult.InvalidResponse -> return BoardDownloadResult.Failure.InvalidResponse
             }
         }
+    }
+
+    // A separate cursor lets upgraded profiles backfill history and resume a failed page.
+    private suspend fun loadHistory(
+        profile: DownloadProfile, credentials: SyncCredentials, revision: Long,
+    ): BoardDownloadResult {
+        var after = store.historyCursor()
+        while (after < revision) {
+            when (val page = snapshots.readPage(profile, credentials, "history", revision, after.toString())) {
+                is SnapshotReadResult.Failed -> return page.failure
+                SnapshotReadResult.RevisionChanged -> return BoardDownloadResult.Failure.RetryLater
+                is SnapshotReadResult.Page -> {
+                    after = store.appendHistory(profile, revision, after, page)
+                }
+            }
+        }
+        return BoardDownloadResult.UpToDate(revision)
     }
 
     private suspend fun snapshot(

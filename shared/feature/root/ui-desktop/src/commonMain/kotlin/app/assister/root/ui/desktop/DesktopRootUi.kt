@@ -26,6 +26,7 @@ class DesktopRootUi(
     internal val settings: SettingsUi,
     internal val voice: VoiceUi,
     internal val weekArchive: WeekArchiveUi,
+    internal val sync: app.assister.sync.api.SyncUi,
 ) : RootUi {
     @Composable
     override fun Content(component: RootComponent, modifier: Modifier) {

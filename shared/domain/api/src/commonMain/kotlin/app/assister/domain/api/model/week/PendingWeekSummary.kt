@@ -10,6 +10,8 @@ data class PendingWeekSummary(
     val raised: Int,
     val projects: List<PendingSummaryProject> = emptyList(),
     val mostCarried: List<PendingSummaryCard> = emptyList(),
+    val confirmed: Boolean = true,
+    val cloud: Boolean = false,
 )
 
 data class PendingSummaryProject(

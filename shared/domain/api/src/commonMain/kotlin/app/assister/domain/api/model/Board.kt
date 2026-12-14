@@ -71,9 +71,12 @@ data class CardHistoryEvent(
     val columnTitle: String? = null,
     val weekStart: LocalDate? = null,
     val carryCount: Int? = null,
+    val change: CardFieldChange? = null,
 )
 
-enum class CardHistoryKind { Created, Done, Reopened, Moved, Carried, Raised, Archived, Returned, Restored }
+data class CardFieldChange(val field: String, val previous: String?, val current: String?, val item: String?)
+
+enum class CardHistoryKind { Created, Done, Reopened, Moved, Carried, Raised, Archived, Returned, Restored, Changed }
 
 data class CardComment(val id: CardCommentId, val text: String, val authorId: String, val createdAt: Instant)
 

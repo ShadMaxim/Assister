@@ -47,6 +47,8 @@ internal class HttpsRevisionPageTransport(projectUrl: String, private val publis
                 }
             }
             SyncRpcResponse(status, bytes.toString(Charsets.UTF_8.name()))
+        } catch (_: java.io.IOException) {
+            throw SyncConnectionFailure()
         } finally {
             connection.disconnect()
         }

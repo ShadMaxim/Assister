@@ -1,8 +1,11 @@
 package app.assister.data.board
 
+import app.assister.core.database.CardConflictEntity
 import app.assister.core.database.entity.SyncQueueEntity
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.*
+
+internal class SyncConnectionFailure : Exception()
 
 internal fun interface OperationTransport {
     suspend fun postRpc(rpc: String, body: String, accessToken: String): SyncRpcResponse
@@ -39,17 +42,21 @@ private val signatures = mapOf(
 internal sealed interface UploadResult {
     data object Accepted : UploadResult
     data object Deferred : UploadResult
+    class ClosedWeek(val row: CardConflictEntity) : UploadResult
+    class Deleted(val row: CardConflictEntity) : UploadResult
     class Rejected(val code: String) : UploadResult
     class Stop(val failure: BoardDownloadResult.Failure) : UploadResult
 }
 
-internal class OperationUpload(packet: SyncQueueEntity) {
+internal class OperationUpload(private val packet: SyncQueueEntity) {
     private val envelope = Json.decodeFromString<JsonObject>(packet.payload)
     private val rpc = envelope.text("rpc")
     private val params = envelope.objectAt("params")
 
     init {
-        require(packet.protocolVersion == 1 && signatures[rpc] == params.keys)
+        val keys = requireNotNull(signatures[rpc])
+        val weekly = rpc in setOf("y01_move_card", "y01_move_inbox_card") && "p_week" in params
+        require(packet.protocolVersion == 1 && params.keys == if (weekly) keys + "p_week" else keys)
         require(params.text("p_workspace") == packet.workspaceId && params.text("p_operation") == packet.operationId)
         require(kotlin.uuid.Uuid.parse(packet.operationId).toString() == packet.operationId)
     }
@@ -88,6 +95,8 @@ internal class OperationUpload(packet: SyncQueueEntity) {
             transport.postRpc(rpc, params.toString(), token)
         } catch (e: CancellationException) {
             throw e
+        } catch (_: SyncConnectionFailure) {
+            return UploadResult.Stop(BoardDownloadResult.Failure.Offline)
         } catch (_: Exception) {
             return UploadResult.Stop(BoardDownloadResult.Failure.RetryLater)
         }
@@ -108,6 +117,63 @@ internal class OperationUpload(packet: SyncQueueEntity) {
             }
         }
         val structured = rpc in setOf("y01_assign_label", "y01_create_and_assign_label", "y01_create_recurring_instance")
+        // Text RPCs replay the JSON receipt as a string, label/recurrence RPCs as an object.
+        val receipt = if (structured) obj else (value as? JsonPrimitive)?.contentOrNull
+            ?.takeIf { it.startsWith("{") }?.let { runCatching { Json.decodeFromString<JsonObject>(it) }.getOrNull() }
+        if (receipt?.get("status") == JsonPrimitive("week_closed")) {
+            return try {
+                val target = receipt.text("target_week")
+                val suggested = receipt.text("suggested_week")
+                require(params.text("p_week") == target && params.text("p_card") == receipt.text("card_id"))
+                require(kotlinx.datetime.LocalDate.parse(target) < kotlinx.datetime.LocalDate.parse(suggested))
+                UploadResult.ClosedWeek(CardConflictEntity(
+                    operationId = packet.operationId,
+                    account = packet.accountId,
+                    workspace = packet.workspaceId,
+                    cardId = params.text("p_card"),
+                    title = receipt.text("title"),
+                    columnId = receipt.text("column_id"),
+                    deletedAt = 0,
+                    proposed = null,
+                    isTitle = false,
+                    targetWeek = target,
+                    suggestedWeek = suggested,
+                ))
+            } catch (_: Exception) {
+                invalid
+            }
+        }
+        if (receipt?.get("status") == JsonPrimitive("card_deleted")) {
+            return try {
+                val id = receipt.text("card_id")
+                val payload = params["p_payload"] as? JsonObject
+                val expected = params["p_card"] ?: params["p_template"] ?: payload?.get("card_id")
+                if (expected != null && expected != JsonPrimitive(id)) return invalid
+                val proposed = when (rpc) {
+                    "y01_set_card_text" -> params.text("p_value")
+                    "y01_create_comment" -> params.text("p_text")
+                    "y01_checklist" -> when (params.text("p_action")) {
+                        "create" -> params.objectAt("p_payload").text("title")
+                        "title" -> params.objectAt("p_payload").text("value")
+                        else -> null
+                    }
+                    else -> null
+                }
+                UploadResult.Deleted(CardConflictEntity(
+                    operationId = packet.operationId,
+                    account = packet.accountId,
+                    workspace = packet.workspaceId,
+                    cardId = id,
+                    title = receipt.text("title"),
+                    columnId = receipt.optionalText("column_id"),
+                    deletedAt = requireNotNull(receipt.optionalLong("deleted_at")),
+                    proposed = proposed,
+                    isTitle = params["p_field"] == JsonPrimitive("title"),
+                ))
+            } catch (_: Exception) {
+                invalid
+            }
+        }
         val status = if (structured) field("status") else (value as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
         return when (status) {
             "accepted" -> when {

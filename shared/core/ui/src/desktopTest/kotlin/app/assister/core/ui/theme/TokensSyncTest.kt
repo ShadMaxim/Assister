@@ -135,6 +135,10 @@ class TokensSyncTest {
     fun sizesMatchTokens() = assertDimens(
         "size",
         mapOf(
+            "desktop.conflictDialogWidth" to AssisterSizes.Desktop.conflictDialogWidth,
+            "desktop.conflictDialogHeight" to AssisterSizes.Desktop.conflictDialogHeight,
+            "desktop.syncDialogWidth" to AssisterSizes.Desktop.syncDialogWidth,
+            "desktop.syncDialogHeight" to AssisterSizes.Desktop.syncDialogHeight,
             "desktop.projectDialogWidth" to AssisterSizes.Desktop.projectDialogWidth,
             "desktop.projectDialogHeight" to AssisterSizes.Desktop.projectDialogHeight,
             "desktop.projectInputHeight" to AssisterSizes.Desktop.projectInputHeight,

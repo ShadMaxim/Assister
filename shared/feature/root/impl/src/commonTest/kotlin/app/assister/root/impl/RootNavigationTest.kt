@@ -140,6 +140,12 @@ class RootNavigationTest {
             inboxFactory = InboxComponent.Factory { _, _ -> inbox },
             searchFactory = SearchComponent.Factory { _, projectId, projectName, onOpen, _, _ -> searchProject = projectId; searchProjectName = projectName; searchOpen = onOpen; search },
             quickAddFactory = QuickAddComponent.Factory { _, projectId, _ -> quickAddProject = projectId; quickAdd },
+            syncFactory = app.assister.sync.api.SyncComponent.Factory { _, _ ->
+                object : app.assister.sync.api.SyncComponent {
+                    override val uiState = MutableStateFlow(app.assister.sync.api.SyncUiState())
+                    override fun onIntent(intent: app.assister.sync.api.SyncIntent) = Unit
+                }
+            },
             voiceFactory = VoiceComponent.Factory { _, projectId, _, _, _, onText -> voiceProject = projectId; voiceText = onText; voice },
             componentContext = DefaultComponentContext(LifecycleRegistry(), stateKeeper),
             layout = layout,

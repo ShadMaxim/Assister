@@ -27,14 +27,14 @@ import app.assister.settings.api.SettingsState
 
 /** Поля пароля не сохраняются при пересоздании экрана и не входят в состояние Store. */
 @Composable
-fun AccountSettings(state: SettingsState, onSignIn: (String, String) -> Unit, onSignOut: () -> Unit) {
+fun AccountSettings(state: SettingsState, onSignIn: (String, String) -> Unit, onSignOut: () -> Unit, manualSync: Boolean = false) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     val colors = AssisterTheme.colors
     val type = AssisterTheme.typography
     Column(Modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.card).padding(AssisterSpacing.m)) {
         Text("Аккаунт", color = colors.textPrimary, style = type.bodyStrong)
-        Text("Синхронизация пока не подключена. После перезапуска может потребоваться повторный вход.", color = colors.textSecondary, style = type.caption)
+        if (!manualSync) Text("Синхронизация пока не подключена. После перезапуска может потребоваться повторный вход.", color = colors.textSecondary, style = type.caption)
         val accountEmail = state.accountEmail
         if (accountEmail != null) {
             Text(accountEmail, color = colors.textSecondary, style = type.body)

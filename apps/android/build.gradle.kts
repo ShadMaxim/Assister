@@ -67,6 +67,7 @@ dependencies {
     implementation(projects.shared.feature.search.impl)
     implementation(projects.shared.feature.settings.impl)
     implementation(projects.shared.feature.voice.impl)
+    implementation(projects.shared.feature.sync.impl)
     implementation(projects.shared.feature.weekarchive.impl)
     implementation(projects.shared.feature.root.uiMobile)
     implementation(projects.shared.feature.board.uiMobile)

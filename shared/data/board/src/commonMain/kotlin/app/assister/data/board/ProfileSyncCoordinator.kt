@@ -91,6 +91,7 @@ class ProfileSyncCoordinator internal constructor(
                 for (packet in batch) {
                     currentCoroutineContext().ensureActive()
                     after = packet.sequence
+                    if (packet.failureCode == "card_deleted" || packet.failureCode == "week_closed") continue
                     val operation = try {
                         OperationUpload(packet)
                     } catch (_: IllegalArgumentException) {
@@ -119,6 +120,20 @@ class ProfileSyncCoordinator internal constructor(
                             blocked.addAll(operation.targets)
                             deferred++
                         }
+                        is UploadResult.ClosedWeek -> {
+                            // A refusal produces no revision. Remove the optimistic move even if the next pull fails.
+                            val dao = database.syncDownloadDao()
+                            dao.write {
+                                queue.rejectWeek(result.row)
+                                val projection = DownloadProjection(dao, database.boardDao(), workspace, clock.now().toEpochMilliseconds())
+                                for (row in dao.confirmedRows(DownloadEntity.CARD.wireName, listOf(result.row.cardId))) {
+                                    projection.apply(row)
+                                }
+                                PendingDownloadEdits(dao, projection, account, workspace).replay()
+                                projection.refreshSearch()
+                            }
+                        }
+                        is UploadResult.Deleted -> queue.rejectDeleted(result.row)
                         is UploadResult.Rejected -> {
                             check(queue.markRejected(account, workspace, packet.operationId, result.code) == 1)
                             blocked.addAll(operation.targets)

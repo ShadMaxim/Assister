@@ -24,6 +24,10 @@ val AssisterMigrations: List<Migration> = listOf(
     Migration15To16,
     Migration16To17,
     Migration17To18,
+    Migration18To19,
+    Migration19To20,
+    Migration20To21,
+    Migration21To22,
 )
 
 /** Открывает рабочую базу на bundled SQLite со всеми миграциями; запросы выполняются в [queryContext]. */

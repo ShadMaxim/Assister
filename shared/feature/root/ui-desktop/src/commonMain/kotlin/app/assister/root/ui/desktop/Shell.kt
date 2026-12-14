@@ -62,6 +62,8 @@ internal fun Shell(
     onShowInbox: () -> Unit = {},
     settingsSelected: Boolean = false,
     onShowSettings: () -> Unit = {},
+    summarySync: app.assister.sync.api.SyncComponent? = null,
+    syncStatus: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val colors = AssisterTheme.colors
@@ -105,7 +107,7 @@ internal fun Shell(
                 myWeekSelected -> "↑↓ — выбрать · ↵ — открыть в проекте"
                 else -> statusHints(state, archiveSelected)
             }
-            Status(hints, Modifier.fillMaxWidth())
+            Status(hints, Modifier.fillMaxWidth(), syncStatus)
         },
     )
     if (state is BoardUiState.Content && state.projectDialogOpen) {
@@ -113,6 +115,7 @@ internal fun Shell(
     } else if (state is BoardUiState.Content) {
         state.weekSummary?.let { summary ->
             WeekSummaryDialog(
+                sync = summarySync,
                 summary = summary,
                 onOpenArchive = onShowWeekArchive?.let { open -> {
                     onIntent(BoardIntent.DismissWeekSummary(summary.weekStart))

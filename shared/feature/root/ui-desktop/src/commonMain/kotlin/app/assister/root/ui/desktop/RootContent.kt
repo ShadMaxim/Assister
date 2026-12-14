@@ -1,6 +1,9 @@
 package app.assister.root.ui.desktop
 
 import app.assister.root.ui.*
+import androidx.compose.runtime.CompositionLocalProvider
+import app.assister.settings.api.LocalSyncSection
+import app.assister.sync.api.SyncPlacement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,7 +49,11 @@ internal fun RootContent(component: RootComponent, ui: DesktopRootUi, modifier: 
     val activeWeekArchive = (stack.active.instance as? RootComponent.Child.WeekArchive)?.component
     val activeMyWeek = (stack.active.instance as? RootComponent.Child.MyWeek)?.component
     val selectedProject = (state as? BoardUiState.Content)?.projects?.firstOrNull { it.isSelected }
+    val sync = component.sync
+    val syncSection: @Composable () -> Unit = { if (sync != null) ui.sync.Content(sync, SyncPlacement.Settings) }
     Shell(
+        summarySync = sync,
+        syncStatus = if (sync == null) null else ({ ui.sync.Content(sync, SyncPlacement.Status) }),
         state = state,
         onIntent = component::onBoardIntent,
         modifier = modifier.fillMaxSize(),
@@ -72,7 +79,9 @@ internal fun RootContent(component: RootComponent, ui: DesktopRootUi, modifier: 
             Children(stack = stack, modifier = Modifier.fillMaxSize()) { child ->
                 when (val instance = child.instance) {
                     RootComponent.Child.ProjectList, is RootComponent.Child.ProjectBoard -> Unit
-                    is RootComponent.Child.Settings -> ui.settings.Content(instance.component)
+                    is RootComponent.Child.Settings -> CompositionLocalProvider(LocalSyncSection provides syncSection) {
+                        ui.settings.Content(instance.component)
+                    }
                     is RootComponent.Child.Board -> Column(Modifier.fillMaxSize()) {
                         if (selectedProject != null) {
                             Text(
@@ -101,6 +110,7 @@ internal fun RootContent(component: RootComponent, ui: DesktopRootUi, modifier: 
             }
         },
     )
+    if (sync != null) ui.sync.Content(sync, SyncPlacement.Dialog)
     search.child?.instance?.let { searchComponent ->
         ui.search.Content(searchComponent)
     }

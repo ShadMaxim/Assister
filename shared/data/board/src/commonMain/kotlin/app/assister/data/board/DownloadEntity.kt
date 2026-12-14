@@ -20,7 +20,8 @@ internal enum class DownloadEntity(val wireName: String) {
     LABEL(EntityType.LABEL),
     CARD_LABEL(EntityType.CARD_LABEL),
     CARD_LINK(EntityType.CARD_LINK),
-    COMMENT("comment");
+    COMMENT("comment"),
+    CLOSED_WEEK("closed_week");
 
     companion object {
         fun fromWire(name: String): DownloadEntity = requireNotNull(entries.firstOrNull { it.wireName == name })

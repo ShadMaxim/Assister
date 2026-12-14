@@ -16,6 +16,8 @@ kotlin {
                 implementation(projects.shared.feature.inbox.uiDesktop)
                 implementation(projects.shared.feature.search.uiDesktop)
                 implementation(projects.shared.feature.settings.uiDesktop)
+                implementation(projects.shared.feature.settings.uiShared)
+                implementation(projects.shared.feature.sync.uiDesktop)
                 implementation(projects.shared.feature.voice.uiDesktop)
                 implementation(projects.shared.feature.weekarchive.uiDesktop)
             }

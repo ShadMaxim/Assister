@@ -56,6 +56,7 @@ class DefaultRootComponent(
     inboxFactory: InboxComponent.Factory,
     searchFactory: SearchComponent.Factory,
     quickAddFactory: QuickAddComponent.Factory,
+    syncFactory: app.assister.sync.api.SyncComponent.Factory,
     voiceFactory: VoiceComponent.Factory,
     @Assisted componentContext: ComponentContext,
     @Assisted private val layout: RootLayout,
@@ -96,6 +97,7 @@ class DefaultRootComponent(
         },
     )
 
+    override val sync = if (layout == RootLayout.Desktop) syncFactory(childContext("sync"), ::showSettings) else null
     override val inbox = inboxFactory(childContext(key = "inbox"), ::showInboxArchive)
     override val archive by lazy { archiveFactory(childContext(key = "archive"), ::closeArchive) }
 

@@ -23,6 +23,7 @@ internal sealed interface RevisionReadResult {
     class Page(val result: RevisionPageResult) : RevisionReadResult
     data object NeedsAuthentication : RevisionReadResult
     data object RetryLater : RevisionReadResult
+    data object Offline : RevisionReadResult
     data object InvalidResponse : RevisionReadResult
     data object EventTooLarge : RevisionReadResult
     data object GroupTooLarge : RevisionReadResult
@@ -53,6 +54,8 @@ internal class RevisionPageClient(private val transport: RevisionPageTransport) 
             } catch (_: RevisionPageTooLarge) {
                 if (pageLimit == 1) return RevisionReadResult.EventTooLarge
                 pageLimit = (pageLimit / 2).coerceAtLeast(1)
+            } catch (_: SyncConnectionFailure) {
+                return RevisionReadResult.Offline
             } catch (_: Exception) {
                 return RevisionReadResult.RetryLater
             }

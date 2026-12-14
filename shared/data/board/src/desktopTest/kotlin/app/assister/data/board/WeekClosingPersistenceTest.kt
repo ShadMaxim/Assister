@@ -72,6 +72,86 @@ class WeekClosingPersistenceTest {
         return project
     }
 
+    @Test fun serverSummaryRespectsTrackingAndDismissalAcrossRestart() = runTest {
+        val dir = Files.createTempDirectory("assister-y13")
+        val file = dir.resolve("db").toString()
+        val clock = FixedClock(Instant.parse("2026-12-14T00:00:00Z"))
+        try {
+            var db = open(file)
+            val server = app.assister.core.database.entity.ClosedWeekEntity(week1.toString(), 1, 2, 1, 0)
+            try {
+                val cloud = db.repo()
+                cloud.weekTrackingStart(week1)
+                val dao = db.boardDao()
+                dao.confirmWeek(server.copy(weekStart = "2026-11-16"), emptyList(), emptyList())
+                assertNull(cloud.observePendingWeekSummary().first())
+                dao.confirmWeek(server, emptyList(), emptyList())
+                val first = assertNotNull(cloud.observePendingWeekSummary().first())
+                assertTrue(first.cloud && first.confirmed)
+                cloud.dismissWeekSummary(week1)
+                cloud.seed()
+                useCase(cloud, clock)(week2)
+                val pending = assertNotNull(cloud.observePendingWeekSummary().first())
+                assertTrue(pending.cloud && !pending.confirmed)
+                assertTrue(pending.mostCarried.isNotEmpty())
+                val actual = server.copy(weekStart = week2.toString(), archivedCount = 8)
+                dao.confirmWeek(actual, emptyList(), emptyList())
+                val confirmed = assertNotNull(cloud.observePendingWeekSummary().first())
+                assertTrue(confirmed.confirmed)
+                assertEquals(8, confirmed.archived)
+                assertTrue(confirmed.projects.isEmpty() && confirmed.mostCarried.isEmpty())
+                cloud.dismissWeekSummary(week2)
+                val third = LocalDate(2026, 12, 7)
+                useCase(cloud, clock)(third)
+                cloud.dismissWeekSummary(third)
+                dao.confirmWeek(server.copy(weekStart = third.toString()), emptyList(), emptyList())
+                assertNull(cloud.observePendingWeekSummary().first())
+            } finally { db.close() }
+            db = open(file)
+            try {
+                assertNull(db.repo().observePendingWeekSummary().first())
+            } finally { db.close() }
+        } finally { dir.toFile().deleteRecursively() }
+    }
+
+    @Test fun version21PreservesLocalHistoryAndOfflineWeeksSurviveRestart() = runTest {
+        val dir = Files.createTempDirectory("assister-y12")
+        val file = dir.resolve("db").toString()
+        val clock = FixedClock(Instant.parse("2026-12-14T00:00:00Z"))
+        try {
+            var db = open(file)
+            val project = repo(db, clock).seed()
+            useCase(repo(db, clock), clock)(week1)
+            db.close()
+            DriverManager.getConnection("jdbc:sqlite:$file").use { connection ->
+                connection.createStatement().use { sql ->
+                    sql.execute("INSERT INTO meta(key,value) VALUES ('sync.download_revision','42')")
+                    sql.execute("ALTER TABLE closed_weeks DROP COLUMN confirmed")
+                    sql.execute("PRAGMA user_version = 21")
+                }
+            }
+            db = open(file)
+            val third = LocalDate(2026, 12, 7)
+            try {
+                assertNull(db.boardDao().meta("sync.download_revision"))
+                assertTrue(assertNotNull(db.boardDao().closedWeek(week1.toString())).confirmed)
+                val close = useCase(db.repo(), clock)
+                assertIs<CloseWeekResult.Closed>(close(week2))
+                assertIs<CloseWeekResult.Closed>(close(third))
+                assertEquals(0, db.syncQueueDao().countState(AccountA, WorkspaceA, "pending"))
+            } finally { db.close() }
+            db = open(file)
+            try {
+                for (week in listOf(week2, third)) {
+                    assertEquals(false, db.boardDao().closedWeek(week.toString())?.confirmed)
+                    assertEquals(CloseWeekResult.AlreadyClosed, useCase(db.repo(), clock)(week))
+                }
+                val current = db.repo().board(project).columns.first().cards
+                assertEquals(3, current.single { it.title == "A" }.carryCount)
+            } finally { db.close() }
+        } finally { dir.toFile().deleteRecursively() }
+    }
+
     @Test fun closesAtomicallyKeepsDataAcrossRestartAndCountsConsecutiveCarries() = runTest {
         val dir = Files.createTempDirectory("assister-week-closing")
         val path = dir.resolve("db").toString()

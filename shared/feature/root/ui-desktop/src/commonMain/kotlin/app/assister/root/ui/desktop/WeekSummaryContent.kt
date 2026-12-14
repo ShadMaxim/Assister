@@ -22,6 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import app.assister.board.api.WeekSummaryItem
+import app.assister.board.api.WeekSummaryStatus
+import app.assister.sync.api.SyncTone
+import app.assister.sync.api.SyncUiState
 import app.assister.core.ui.preview.AssisterPreview
 import app.assister.core.ui.theme.AssisterSizes
 import app.assister.core.ui.theme.AssisterSpacing
@@ -45,7 +48,43 @@ private object WeekSummaryContentDimens {
 }
 
 @Composable
-internal fun WeekSummaryContent(summary: WeekSummaryItem, onOpenArchive: (() -> Unit)? = null, onDismiss: () -> Unit) {
+private fun PendingClosing(sync: SyncUiState?, dismissing: Boolean, onSync: () -> Unit) {
+    val colors = AssisterTheme.colors
+    val typography = AssisterTheme.typography
+    Column(verticalArrangement = Arrangement.spacedBy(WeekSummaryContentDimens.spacingS)) {
+        Text("Ожидает подтверждения сервера", style = typography.meta, color = colors.warning)
+        Text(
+            text = "Неделя закрыта на устройстве. После синхронизации итоги могут измениться.",
+            style = typography.caption,
+            color = colors.textSecondary,
+        )
+        if (sync != null) {
+            when {
+                sync.busy -> Text("Синхронизация…", style = typography.body, color = colors.textSecondary)
+                sync.tone == SyncTone.Error || sync.sendLabel == null ->
+                    Text(sync.detail.ifBlank { sync.label }, style = typography.caption, color = colors.danger)
+            }
+            if (!sync.busy && sync.sendLabel != null) {
+                Text(
+                    text = requireNotNull(sync.sendLabel),
+                    modifier = Modifier.clickable(enabled = !dismissing, role = Role.Button, onClick = onSync)
+                        .padding(WeekSummaryContentDimens.spacingS),
+                    style = typography.bodyStrong,
+                    color = colors.accentText,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun WeekSummaryContent(
+    summary: WeekSummaryItem,
+    onOpenArchive: (() -> Unit)? = null,
+    syncState: SyncUiState? = null,
+    onSync: () -> Unit = {},
+    onDismiss: () -> Unit,
+) {
     val colors = AssisterTheme.colors
     val typography = AssisterTheme.typography
     val shapes = AssisterTheme.shapes
@@ -59,6 +98,12 @@ internal fun WeekSummaryContent(summary: WeekSummaryItem, onOpenArchive: (() -> 
         verticalArrangement = Arrangement.spacedBy(WeekSummaryContentDimens.spacingL),
         content = {
             Text("Неделя ${summary.dates} закрыта", style = typography.screenTitle, color = colors.textPrimary)
+            when (summary.status) {
+                WeekSummaryStatus.Local -> Unit
+                WeekSummaryStatus.Confirmed ->
+                    Text("Подтверждено сервером", style = typography.meta, color = colors.accentText)
+                WeekSummaryStatus.Pending -> PendingClosing(syncState, summary.dismissing, onSync)
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(WeekSummaryContentDimens.spacingS),

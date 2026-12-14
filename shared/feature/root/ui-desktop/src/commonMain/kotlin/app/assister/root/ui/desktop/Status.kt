@@ -28,12 +28,12 @@ private object StatusDimens {
 
 /** Локальный профиль не имеет статуса синхронизации. Подсказки описывают доступные действия. */
 @Composable
-internal fun Status(hints: String, modifier: Modifier = Modifier) {
+internal fun Status(hints: String, modifier: Modifier = Modifier, syncStatus: (@Composable () -> Unit)? = null) {
     val colors = AssisterTheme.colors
     Box(modifier.height(StatusDimens.statusBar).background(colors.bgSunken)) {
         Box(Modifier.fillMaxWidth().height(StatusDimens.hairlineStroke).background(colors.borderDefault))
         Row(Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = StatusDimens.spacingL), verticalAlignment = Alignment.CenterVertically) {
-            Text("Локальный режим", style = AssisterTheme.typography.meta, color = colors.textMuted, maxLines = 1)
+            if (syncStatus != null) syncStatus() else Text("Локальный режим", style = AssisterTheme.typography.meta, color = colors.textMuted, maxLines = 1)
             Text(
                 text = hints,
                 modifier = Modifier.weight(1f).padding(start = StatusDimens.spacingL),
