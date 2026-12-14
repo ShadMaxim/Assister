@@ -51,9 +51,9 @@ internal sealed interface UploadResult {
 
 internal class OperationUpload(private val packet: SyncQueueEntity) {
     private val envelope = Json.decodeFromString<JsonObject>(packet.payload)
-    private val rpc = envelope.text("rpc")
+    val rpc = envelope.text("rpc")
     val isImport: Boolean get() = rpc == IMPORT_RPC
-    private val params = envelope.objectAt("params")
+    val params = envelope.objectAt("params")
 
     init {
         val keys = requireNotNull(signatures[rpc])

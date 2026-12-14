@@ -45,6 +45,11 @@ abstract class BoardDao {
     @Query("SELECT id FROM operations ORDER BY rowid DESC LIMIT 1")
     abstract suspend fun latestHistoryId(): String?
 
+    // A single packet can represent multiple local history entries. Keep their exact IDs until acknowledgement.
+    open suspend fun rememberPacketHistory(operationId: String, rows: List<OperationEntity>) {
+        upsertMeta("sync.history.$operationId", rows.joinToString(",") { it.id })
+    }
+
     // rowid нужен только внутри одной транзакции. Для постоянной границы сохраняем ID.
     @Query("SELECT COALESCE(MAX(rowid), 0) FROM operations")
     abstract suspend fun historyBoundary(): Long
@@ -460,6 +465,7 @@ abstract class BoardDao {
         val source = activeCustomColumn(columnId) ?: return false
         val destination = laterColumns(source.projectId).singleOrNull() ?: return false
         val cards = allLiveCards(columnId)
+        val historyStart = if (syncPacket != null) historyBoundary() else null
         val moves = mutableListOf<ColumnDeletionMove>()
         var lastKey = lastCardSortKey(destination.id)
         for (card in cards) {
@@ -473,7 +479,11 @@ abstract class BoardDao {
         check(markCustomColumnDeleted(columnId, now) == 1)
         insertOperations(listOf(deleteOperation))
         // If packet construction or insertion fails Room rolls back the complete deletion.
-        if (syncPacket != null) insertColumnDeletePacket(syncPacket(destination.id, moves))
+        if (syncPacket != null) {
+            val packet = syncPacket(destination.id, moves)
+            insertColumnDeletePacket(packet)
+            rememberPacketHistory(packet.operationId, actionHistory(checkNotNull(historyStart)))
+        }
         return true
     }
 
@@ -968,6 +978,7 @@ abstract class BoardDao {
             (currentWeekColumn(project.id) ?: return "unavailable").id
         }
         val key = keyAfter(if (targetId == null) lastInboxSortKey() else lastCardSortKey(targetId))
+        val historyStart = if (syncPacket != null) historyBoundary() else null
         check(updateReturnedCard(cardId, targetId, key, now) == 1)
         invalidateAllUndo(cardId, now)
         insertOperations(listOf(
@@ -984,6 +995,7 @@ abstract class BoardDao {
             require(packet.operationId.isNotBlank() && packet.accountId.isNotBlank() && packet.workspaceId.isNotBlank())
             require(packet.protocolVersion > 0 && packet.payload.isNotBlank())
             insertArchivedReturnSyncPacket(packet)
+            rememberPacketHistory(packet.operationId, actionHistory(checkNotNull(historyStart)))
         }
         return "returned"
     }

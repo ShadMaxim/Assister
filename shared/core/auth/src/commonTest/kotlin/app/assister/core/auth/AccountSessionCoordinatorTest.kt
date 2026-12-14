@@ -5,12 +5,130 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
 class AccountSessionCoordinatorTest {
     private val sessionJson = """{"access_token":"access","refresh_token":"refresh","expires_in":3600,"user":{"id":"11111111-aaaa-4aaa-8aaa-111111111111","email":"user@example.com"}}"""
+
+    private class Client : AccountProfileSwitcher, ProtectedSessionStore {
+        var encoded: String? = null
+        var local = true
+        var pending = false
+        var failClear = false
+        var resumed = 0
+        override suspend fun read() = encoded?.let { ProtectedSessionRead.Found(it) } ?: ProtectedSessionRead.Missing
+        override suspend fun write(value: String): Boolean { encoded = value; return true }
+        override suspend fun clear(): Boolean {
+            if (failClear) return false
+            encoded = null
+            return true
+        }
+        override suspend fun openAccount(userId: String, workspace: PersonalWorkspace?) { local = false }
+        override suspend fun openLocal() { local = true }
+        override suspend fun hasUnsentChangesBeforeExit() = pending
+        override fun resumeAfterBlockedExit() { resumed++ }
+        override suspend fun matchesPendingIds(ids: Set<String>) = ids == setOf("edit")
+        override suspend fun discardBeforeExit(ids: Set<String>, clearCredentials: suspend () -> Boolean): Boolean {
+            if (!matchesPendingIds(ids) || !clearCredentials()) return false
+            pending = false
+            return true
+        }
+    }
+
+    @Test fun globalExitRequiresCurrentConsentAndServerConfirmationBeforeDiscard() = runBlocking {
+        val client = Client().apply { pending = true }
+        var code = 0
+        var calls = 0
+        val auth = SupabasePasswordAuth(object : AuthTransport {
+            override suspend fun post(path: String, body: String?, bearerToken: String?): AuthResponse {
+                if (!path.contains("logout")) return AuthResponse(200, sessionJson)
+                assertEquals("/auth/v1/logout?scope=global", path)
+                assertEquals("access", bearerToken)
+                assertEquals(true, client.pending && client.encoded != null && !client.local)
+                calls++
+                if (code == 0) error("offline")
+                return AuthResponse(code, "")
+            }
+        })
+        val manager = AccountSessionCoordinator(auth, client, client) { 5000 }
+        manager.signIn("user@example.com", "pass")
+        manager.signOut(scope = SignOutScope.Global)
+        manager.signOut(setOf("old"), SignOutScope.Global)
+        assertEquals(0, calls)
+        for ((status, error) in listOf(0 to AccountError.GlobalUnconfirmed, 403 to AccountError.GlobalRejected,
+            503 to AccountError.GlobalUnconfirmed)) {
+            code = status
+            manager.signOut(setOf("edit"), SignOutScope.Global)
+            assertEquals(error, assertIs<AccountStatus.SignedIn>(manager.status.value).error)
+            assertEquals(true, client.pending && client.encoded != null && !client.local)
+        }
+        assertEquals(5, client.resumed)
+        code = 204
+        manager.signOut(setOf("edit"), SignOutScope.Global)
+        assertEquals(4, calls)
+        assertEquals(AccountStatus.Local, manager.status.value)
+        assertEquals(true, !client.pending && client.encoded == null && client.local)
+    }
+
+    @Test fun globalExitLocksBothClientsEvenWhenFirstCannotClearAndSecondHasEdits() = runBlocking {
+        var revoked = false
+        val auth = SupabasePasswordAuth(object : AuthTransport {
+            override suspend fun post(path: String, body: String?, bearerToken: String?): AuthResponse {
+                if (path == "/auth/v1/logout?scope=global") {
+                    revoked = true
+                    return AuthResponse(204, "")
+                }
+                if (revoked && path.endsWith("grant_type=refresh_token")) {
+                    return AuthResponse(400, """{"error_code":"refresh_token_not_found"}""")
+                }
+                return AuthResponse(200, sessionJson.replace("3600", "2"))
+            }
+        })
+        val first = Client().apply { failClear = true }
+        val second = Client().apply { pending = true }
+        val a = AccountSessionCoordinator(auth, first, first) { 5000 }
+        val b = AccountSessionCoordinator(auth, second, second) { 5000 }
+        a.signIn("user@example.com", "pass")
+        b.signIn("user@example.com", "pass")
+        val observer = launch { b.monitorSession() }
+        try {
+            a.signOut(scope = SignOutScope.Global)
+            assertEquals(AccountStatus.LocalError(AccountError.GlobalCleanupFailed), a.status.value)
+            assertEquals(true, first.local)
+            withTimeout(5000) { b.status.first { it == AccountStatus.LocalError(AccountError.SessionExpired) } }
+            assertEquals(true, second.local && second.pending && second.encoded == null)
+            val restarted = AccountSessionCoordinator(auth, first, first) { 5000 }
+            restarted.restore()
+            assertEquals(AccountStatus.LocalError(AccountError.SessionExpired), restarted.status.value)
+            assertEquals(true, first.local)
+        } finally { observer.cancelAndJoin() }
+    }
+
+    @Test fun rejectedExitDoesNotExtendTokenLifetime() = runBlocking {
+        var now = 5000L
+        val client = Client()
+        val auth = SupabasePasswordAuth(object : AuthTransport {
+            override suspend fun post(path: String, body: String?, bearerToken: String?) = when {
+                path.contains("logout") -> AuthResponse(403, "")
+                path.endsWith("grant_type=refresh_token") -> AuthResponse(400, """{"error_code":"session_expired"}""")
+                else -> AuthResponse(200, sessionJson)
+            }
+        })
+        val manager = AccountSessionCoordinator(auth, client, client) { now }
+        manager.signIn("user@example.com", "pass")
+        now += 3599
+        manager.signOut(scope = SignOutScope.Global)
+        assertEquals(AccountError.GlobalRejected, assertIs<AccountStatus.SignedIn>(manager.status.value).error)
+        val observer = launch { manager.monitorSession() }
+        try {
+            withTimeout(5000) { manager.status.first { it == AccountStatus.LocalError(AccountError.SessionExpired) } }
+            assertEquals(true, client.local)
+        } finally { observer.cancelAndJoin() }
+    }
 
     @Test fun resolvesOnlyOneConfirmedPersonalWorkspace() = runBlocking {
         val id = "22222222-bbbb-4bbb-8bbb-222222222222"
@@ -115,6 +233,87 @@ class AccountSessionCoordinatorTest {
         assertEquals(listOf("clear", "local"), events)
         assertEquals(AccountStatus.Local, afterRestart.status.value)
         assertEquals(null, store.value)
+    }
+
+    @Test fun pendingOrUnreadableQueueKeepsCredentialsAndAllowsRetry() = runBlocking {
+        var attempts = 0
+        var resumed = 0
+        var cleared = 0
+        var local = false
+        var revoked = 0
+        val auth = SupabasePasswordAuth(object : AuthTransport {
+            override suspend fun post(path: String, body: String?, bearerToken: String?): AuthResponse {
+                if (path.contains("grant_type")) return AuthResponse(200, sessionJson)
+                if (path == "/auth/v1/logout?scope=local") revoked++
+                return AuthResponse(204, "")
+            }
+        })
+        val profiles = object : AccountProfileSwitcher {
+            override suspend fun openAccount(userId: String, workspace: PersonalWorkspace?) = Unit
+            override suspend fun openLocal() { local = true }
+            override suspend fun hasUnsentChangesBeforeExit(): Boolean = when (++attempts) {
+                1 -> true
+                2 -> error("Room unavailable")
+                else -> false
+            }
+            override fun resumeAfterBlockedExit() { resumed++ }
+        }
+        val store = object : ProtectedSessionStore {
+            override suspend fun read() = ProtectedSessionRead.Missing
+            override suspend fun write(value: String) = true
+            override suspend fun clear(): Boolean { cleared++; return true }
+        }
+        val manager = AccountSessionCoordinator(auth, profiles, store) { 5000 }
+        manager.signIn("user@example.com", "pass")
+        val controller = ScopedAccountController(manager, this)
+        for (error in listOf(AccountError.UnsentChanges, AccountError.QueueUnavailable)) {
+            controller.signOut()
+            controller.signOut()
+            withTimeout(5000) { manager.status.first { it is AccountStatus.SignedIn && it.error == error } }
+            assertEquals(0, cleared)
+            assertEquals(0, revoked)
+            assertEquals(false, local)
+        }
+        assertEquals(2, resumed)
+        manager.signOut()
+        assertEquals(AccountStatus.Local, manager.status.value)
+        assertEquals(1, cleared)
+        assertEquals(1, revoked)
+        assertEquals(true, local)
+    }
+
+    @Test fun changedConsentAndStorageFailureKeepTheSessionUntilConfirmedDiscard() = runBlocking {
+        var local = false
+        var allowClear = false
+        var clears = 0
+        val auth = SupabasePasswordAuth(object : AuthTransport {
+            override suspend fun post(path: String, body: String?, bearerToken: String?) =
+                if (path.contains("grant_type")) AuthResponse(200, sessionJson) else AuthResponse(204, "")
+        })
+        val profiles = object : AccountProfileSwitcher {
+            override suspend fun openAccount(userId: String, workspace: PersonalWorkspace?) = Unit
+            override suspend fun openLocal() { local = true }
+            override suspend fun hasUnsentChangesBeforeExit() = true
+            override suspend fun discardBeforeExit(ids: Set<String>, clearCredentials: suspend () -> Boolean) =
+                ids == setOf("current") && clearCredentials()
+        }
+        val store = object : ProtectedSessionStore {
+            override suspend fun read() = ProtectedSessionRead.Missing
+            override suspend fun write(value: String) = true
+            override suspend fun clear(): Boolean { clears++; return allowClear }
+        }
+        val manager = AccountSessionCoordinator(auth, profiles, store) { 5000 }
+        manager.signIn("user@example.com", "pass")
+        val controller = ScopedAccountController(manager, this, supportsDiscard = true)
+        assertEquals(DiscardResult.QueueChanged, controller.discardAndSignOut(setOf("old")))
+        assertEquals(0, clears)
+        assertEquals(DiscardResult.Blocked, controller.discardAndSignOut(setOf("current")))
+        assertEquals(AccountError.SecureStorageUnavailable, assertIs<AccountStatus.SignedIn>(manager.status.value).error)
+        assertEquals(false, local)
+        allowClear = true
+        assertEquals(DiscardResult.SignedOut, controller.discardAndSignOut(setOf("current")))
+        assertEquals(true, local)
+        assertEquals(AccountStatus.Local, manager.status.value)
     }
 
     @Test fun failedStorageNeverOpensAccountOrPretendsLogoutSucceeded() = runBlocking {

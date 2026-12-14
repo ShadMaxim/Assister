@@ -21,7 +21,9 @@ internal class DesktopProfileGraphSession(
     val profile: DatabaseProfile,
     val scope: CoroutineScope,
     internal val job: kotlinx.coroutines.Job,
-)
+) {
+    val startupFinished = kotlinx.coroutines.CompletableDeferred<Unit>()
+}
 
 /** Вызывающая оболочка скрывает и удаляет старый UI до возврата из hideUi. */
 internal class DesktopProfileGraphs(

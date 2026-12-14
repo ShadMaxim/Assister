@@ -27,6 +27,7 @@ import dev.zacsweers.metro.Provides
 interface DesktopAppGraph {
     val database: AssisterDatabase
     val syncCoordinator: ProfileSyncCoordinator
+    val unsentChanges: app.assister.domain.api.usecase.ObserveUnsentChangesUseCase
     val revisionDownload: ProfileRevisionDownload
 
     @DependencyGraph.Factory

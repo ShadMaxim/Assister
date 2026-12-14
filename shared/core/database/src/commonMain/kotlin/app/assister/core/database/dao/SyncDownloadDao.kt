@@ -136,6 +136,24 @@ abstract class SyncDownloadDao {
     @Query("UPDATE board_columns SET deleted_at = :at, updated_at = :at WHERE deleted_at IS NULL AND project_id = :project")
     abstract suspend fun deleteProjectColumns(project: String, at: Long)
 
+    @Query("SELECT id FROM board_columns WHERE project_id=:project UNION SELECT id FROM cards WHERE column_id IN (SELECT id FROM board_columns WHERE project_id=:project)")
+    abstract suspend fun projectChildren(project: String): List<String>
+
+    @Query("DELETE FROM projects WHERE id = :id")
+    abstract suspend fun removeProject(id: String)
+
+    @Query("DELETE FROM board_columns WHERE id = :id")
+    abstract suspend fun removeColumn(id: String)
+
+    @Query("DELETE FROM checklist_items WHERE id = :id")
+    abstract suspend fun removeItem(id: String)
+
+    @Query("DELETE FROM card_comments WHERE id = :id")
+    abstract suspend fun removeComment(id: String)
+
+    @Query("DELETE FROM card_links WHERE id = :id")
+    abstract suspend fun removeLink(id: String)
+
     @Query("DELETE FROM cards WHERE id = :id")
     abstract suspend fun removeCard(id: String)
 

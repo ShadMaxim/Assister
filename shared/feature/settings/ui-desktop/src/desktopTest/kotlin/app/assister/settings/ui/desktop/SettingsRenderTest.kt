@@ -21,7 +21,63 @@ import org.jetbrains.skia.EncodedImageFormat
 
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class SettingsRenderTest {
+    @Test fun logoutShowsTheReviewedQueueAndOnlyConfirmsVisibleIds() {
+        val rows = listOf(
+            app.assister.settings.api.LogoutChange("a", "Проверить авторизацию", "Статус → выполнена"),
+            app.assister.settings.api.LogoutChange("b", "Обновить зависимости", "Колонка → Текущая"),
+        )
+        var confirmed = emptySet<String>()
+        val scene = ImageComposeScene(width = 520, height = 320, density = Density(1f)) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
+                LogoutPanel(app.assister.settings.api.LogoutDialog(rows), {}, {}) { confirmed = it }
+            }
+        }
+        try {
+            val dir = File(System.getProperty("assister.renderDir")); dir.mkdirs()
+            File(dir, "d-logout.png").writeBytes(requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG)).bytes)
+            fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
+            val all = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
+            fun find(label: String) = all.single { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+            }
+            rows.forEach { find(it.title + " · " + it.action) }
+            find("Дождаться синхронизации")
+            val action = find("Выйти и потерять 2 правки")
+            requireNotNull(action.config[SemanticsActions.OnClick].action)()
+            assertEquals(setOf("a", "b"), confirmed)
+            assertEquals("21 правку", changeCount(21, true))
+            assertEquals("12 правок", changeCount(12))
+        } finally { scene.close() }
+    }
+
+    @Test fun globalConfirmationRequiresExplicitAction() {
+        var exits = 0
+        var cancelled = false
+        val scene = ImageComposeScene(width = 400, height = 300, density = Density(1f)) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
+                app.assister.settings.ui.account.GlobalExitPanel({ cancelled = true }, { exits++ })
+            }
+        }
+        try {
+            val dir = File(System.getProperty("assister.renderDir")); dir.mkdirs()
+            File(dir, "global-logout.png").writeBytes(requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG)).bytes)
+            fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
+            fun click(label: String) {
+                val node = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }.single {
+                    it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == label } == true
+                }
+                requireNotNull(node.config[SemanticsActions.OnClick].action)()
+            }
+            click("Отмена")
+            assertTrue(cancelled)
+            assertEquals(0, exits)
+            click("Выйти на всех устройствах")
+            assertEquals(1, exits)
+        } finally { scene.close() }
+    }
+
     @Test fun renderSettings() {
+        var exits = 0
         val component = object : SettingsComponent {
             override val uiState = MutableStateFlow(SettingsState(zone = "Europe/Minsk", pending = "Europe/Berlin", boundary = "2026-12-07 00:00", appliesFrom = "2026-12-07", zones = listOf("Europe/Minsk", "Europe/Berlin"), loading = false))
             override fun setZone(value: String) = Unit
@@ -31,12 +87,23 @@ class SettingsRenderTest {
             override fun setHotKeyEnabled(value: Boolean) = Unit
             override fun setBackgroundMode(value: Boolean) = Unit
             override fun setLaunchAtLogin(value: Boolean) = Unit
+            override fun signOut() { exits++ }
             override fun retry() = Unit
         }
         val scene = ImageComposeScene(width = 1100, height = 700, density = Density(1f)) { AssisterTheme(formFactor = AssisterFormFactor.Desktop) { SettingsContent(component) } }
         try {
             val dir = File(System.getProperty("assister.renderDir")); dir.mkdirs()
             File(dir, "settings.png").writeBytes(requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG)).bytes)
+            component.uiState.value = component.uiState.value.copy(accountEmail = "test@example.invalid",
+                accountError = "Есть неотправленные правки. Синхронизируйте данные и повторите выход.")
+            scene.render()
+            File(dir, "settings-logout.png").writeBytes(requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG)).bytes)
+            fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
+            val exit = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }.single {
+                it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Выйти" } == true
+            }
+            requireNotNull(exit.config[SemanticsActions.OnClick].action)()
+            assertEquals(1, exits)
         } finally { scene.close() }
     }
     @Test fun voiceSectionShowsStatusAndChangesPreference() {

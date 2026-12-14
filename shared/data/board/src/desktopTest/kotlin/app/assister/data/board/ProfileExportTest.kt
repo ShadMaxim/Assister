@@ -96,12 +96,20 @@ class ProfileExportTest {
             weeks = listOf(ClosedWeekEntity("2026-11-23", 5000, 1, 0, 0)),
             weekProjects = listOf(ClosedWeekProjectEntity("2026-11-23", "p1", 1, 0, 0)),
             weekCards = listOf(WeekSummaryCardEntity("2026-11-23", "k1", "Отчёт", "Работа", 2, 0)),
-            meta = listOf(MetaEntity("account_time_zone", "UTC"), MetaEntity("settings.board.hide_completed", "true")),
+            meta = listOf(
+                MetaEntity("account_time_zone", "UTC"),
+                MetaEntity("settings.board.hide_completed", "true"),
+                MetaEntity("settings.weekly.target", "12"),
+                MetaEntity("settings.speech.context_enabled", "false"),
+                MetaEntity("settings.auth.access_token", "marker-access"),
+                MetaEntity("settings.refresh_token", "marker-refresh"),
+                MetaEntity("settings.password", "marker-password"),
+            ),
         )
         val expected = Json.parseToJsonElement(
             """
             {"formatVersion":1,"exportedAt":"2026-12-02T09:30:00Z","appVersion":"1.0.0","accountTimeZone":"UTC",
-             "settings":{"board.hide_completed":true},"labels":[],
+             "settings":{"board.hide_completed":true,"weekly.target":"12","speech.context_enabled":false},"labels":[],
              "projects":[{"id":"p1","name":"Работа","color":"blue","isPinned":true,"createdAt":"1970-01-01T00:00:00Z","updatedAt":"1970-01-01T00:00:00Z","archivedAt":null,
                "columns":[{"id":"c1","title":"Текущая неделя","kind":"current_week","createdAt":"1970-01-01T00:00:00Z","updatedAt":"1970-01-01T00:00:00Z",
                  "cards":[{"id":"k1","title":"Отчёт","description":"","isDone":true,"doneAt":"1970-01-01T00:00:01Z","deadline":"2026-12-05","carryCount":2,

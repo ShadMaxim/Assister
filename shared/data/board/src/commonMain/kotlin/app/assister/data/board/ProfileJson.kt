@@ -19,6 +19,13 @@ import kotlinx.serialization.json.put
 /** Формат выгрузки профиля. Версию меняют при любом несовместимом изменении структуры. */
 const val PROFILE_EXPORT_FORMAT_VERSION = 1
 
+// Новые ключи meta не должны автоматически попадать в пользовательскую выгрузку.
+private val exportedSettings = setOf(
+    "settings.board.hide_completed",
+    "settings.weekly.target",
+    "settings.speech.context_enabled",
+)
+
 private val prettyJson = Json { prettyPrint = true; prettyPrintIndent = "  " }
 
 /**
@@ -73,7 +80,7 @@ internal fun buildProfileJson(data: ProfileExportData, exportedAt: Instant, appV
         put("appVersion", appVersion)
         put("accountTimeZone", zone.id)
         put("settings", buildJsonObject {
-            data.meta.filter { it.key.startsWith("settings.") }.forEach {
+            data.meta.filter { it.key in exportedSettings }.forEach {
                 val value = it.value
                 put(it.key.removePrefix("settings."), if (value == "true" || value == "false") JsonPrimitive(value.toBoolean()) else JsonPrimitive(value))
             }

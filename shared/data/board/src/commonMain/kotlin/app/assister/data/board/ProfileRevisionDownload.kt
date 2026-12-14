@@ -6,11 +6,18 @@ import app.assister.core.auth.AccountSyncAccess
 import app.assister.core.coroutines.AppDispatchers
 import app.assister.core.database.AssisterDatabase
 import app.assister.core.database.DatabaseProfile
+import app.assister.domain.api.model.UnsentChange
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
@@ -38,8 +45,8 @@ sealed interface BoardDownloadResult {
 /** An explicit, profile-scoped download. The caller decides when to run it. */
 class ProfileRevisionDownload internal constructor(
     private val profile: DatabaseProfile,
-    database: AssisterDatabase,
-    clock: Clock,
+    private val database: AssisterDatabase,
+    private val clock: Clock,
     private val dispatchers: AppDispatchers,
     private val access: AccountSyncAccess,
     private val revisions: RevisionPageClient,
@@ -49,14 +56,51 @@ class ProfileRevisionDownload internal constructor(
     private val store = RoomRevisionDownload(database, clock)
     private val mutex = Mutex()
 
+    private val requests = MutableStateFlow(emptySet<Job>())
+
+    suspend fun pauseAndCheckQueue(changes: Flow<List<UnsentChange>>): Boolean {
+        val cloud = profile as DatabaseProfile.Cloud
+        cloud.signingOut.value = true
+        val running = requests.value
+        running.forEach { it.cancel() }
+        running.forEach { it.join() }
+        // Дожидаемся транзакций, начавшихся до запрета записи, включая правки без workspace.
+        val dao = database.boardDao()
+        var staged = false
+        dao.writeWithQueue { staged = dao.unboundPackets(Uuid.parse(cloud.accountId).toString()).isNotEmpty() }
+        return staged || changes.first().isNotEmpty()
+    }
+
+    suspend fun discardBeforeExit(ids: Set<String>, clearCredentials: suspend () -> Boolean): Boolean =
+        withContext(dispatchers.io) {
+            val cloud = profile as DatabaseProfile.Cloud
+            check(cloud.signingOut.value && ids.isNotEmpty())
+            DiscardPendingEdits(database, clock).discard(cloud, ids, clearCredentials)
+        }
+
+    fun resumeAfterBlockedExit() {
+        (profile as? DatabaseProfile.Cloud)?.signingOut?.value = false
+    }
+
+    private suspend fun <T> tracked(action: suspend () -> T): T = kotlinx.coroutines.coroutineScope {
+        val request = coroutineContext.job
+        requests.update { it + request }
+        try {
+            if ((profile as? DatabaseProfile.Cloud)?.signingOut?.value == true) throw CancellationException("Profile signing out")
+            action()
+        } finally {
+            requests.update { it - request }
+        }
+    }
+
     suspend fun download(): BoardDownloadResult = inProfile { mutex.withLock { runDownload() } }
 
     internal suspend fun <T> inProfile(action: suspend () -> T): T {
         currentCoroutineContext().ensureActive()
         val job = dispatchers.profileJob
-        if (job == null) return withContext(dispatchers.io) { action() }
+        if (job == null) return withContext(dispatchers.io) { tracked(action) }
         // The graph host waits for this child before it closes the profile database.
-        val request = CoroutineScope(dispatchers.io + job).async { action() }
+        val request = CoroutineScope(dispatchers.io + job).async { tracked(action) }
         return try {
             request.await()
         } finally {

@@ -53,7 +53,7 @@ class DefaultSettingsComponent internal constructor(factory: SettingsStoreFactor
             busy = state.busy,
             error = state.error,
         )
-            .copy(exportBusy = state.exportBusy, exportPath = state.exportPath, exportError = state.exportError, accountEmail = state.accountEmail, accountBusy = state.accountBusy, accountError = state.accountError)
+            .copy(exportBusy = state.exportBusy, exportPath = state.exportPath, exportError = state.exportError, accountEmail = state.accountEmail, accountBusy = state.accountBusy, accountError = state.accountError, logout = state.logout)
     }
     override fun setZone(value: String) = store.accept(SettingsStore.Intent.Zone(value))
     override fun setHideCompleted(value: Boolean) = store.accept(SettingsStore.Intent.Filter(value))
@@ -65,6 +65,10 @@ class DefaultSettingsComponent internal constructor(factory: SettingsStoreFactor
     override fun exportProfile() = store.accept(SettingsStore.Intent.Export)
     override fun signIn(email: String, password: String) = store.accept(SettingsStore.Intent.SignIn(email, password))
     override fun signOut() = store.accept(SettingsStore.Intent.SignOut)
+    override fun signOutEverywhere() = store.accept(SettingsStore.Intent.SignOutEverywhere)
+    override fun cancelLogout() = store.accept(SettingsStore.Intent.CancelLogout)
+    override fun waitForSync() = store.accept(SettingsStore.Intent.WaitForSync)
+    override fun discardAndSignOut(ids: Set<String>) = store.accept(SettingsStore.Intent.Discard(ids))
     override fun retry() = store.accept(SettingsStore.Intent.Retry)
 }
 

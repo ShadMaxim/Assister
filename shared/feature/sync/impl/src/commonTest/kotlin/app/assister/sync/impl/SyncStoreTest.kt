@@ -31,7 +31,7 @@ class SyncStoreTest {
         var repeated: String? = null
         val store = SyncStoreFactory(DefaultStoreFactory(), dispatchers, AccountTimeZoneProvider { TimeZone.UTC },
             { flowOf(SyncStatus(false, "test@example.org", true)) }, { queue }, { flowOf(emptyList()) },
-            { attempts++; gate.await() }, { repeated = it }, { _, action -> decision = action; ConflictResult.Finished },
+            { attempts++; gate.await(); SyncOutcome.Success }, { repeated = it }, { _, action -> decision = action; ConflictResult.Finished },
             { action ->
                 when (action) {
                     ImportAction.Preview -> ImportResult.Preview(listOf("Дом"), 2, 1)

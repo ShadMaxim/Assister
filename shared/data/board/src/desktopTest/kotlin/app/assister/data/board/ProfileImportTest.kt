@@ -26,7 +26,7 @@ internal class ImportFixture : AutoCloseable {
     private val session = object : AccountController {
         override val status = this@ImportFixture.status
         override fun signIn(email: String, password: String) = Unit
-        override fun signOut() = Unit
+        override fun signOut(scope: app.assister.core.auth.SignOutScope) = Unit
     }
     val profile = DatabaseProfile.Cloud(AccountA, WorkspaceA)
     fun cloud() = buildAssisterDatabase(paths.cloudDatabaseFile(AccountA), downloadDispatchers().io)

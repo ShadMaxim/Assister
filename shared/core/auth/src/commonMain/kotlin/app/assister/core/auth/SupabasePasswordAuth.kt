@@ -32,7 +32,8 @@ sealed interface SignInResult {
     data object InvalidResponse : SignInResult
 }
 
-enum class RemoteSignOutResult { SignedOut, Unavailable }
+enum class SignOutScope(val wire: String) { Local("local"), Global("global") }
+enum class RemoteSignOutResult { SignedOut, Rejected, Unavailable }
 
 sealed interface RefreshResult {
     class Success(val session: AuthSession) : RefreshResult {
@@ -127,14 +128,13 @@ class SupabasePasswordAuth(
         )) RefreshResult.SessionExpired else RefreshResult.Unavailable
     }
 
-    /** Завершает только текущую серверную сессию; локальный выход выполняется отдельно. */
-    suspend fun signOut(accessToken: String): RemoteSignOutResult {
+    suspend fun signOut(accessToken: String, scope: SignOutScope = SignOutScope.Local): RemoteSignOutResult {
         if (accessToken.isBlank()) return RemoteSignOutResult.Unavailable
         return try {
-            val response = transport.post("/auth/v1/logout?scope=local", null, accessToken)
+            val response = transport.post("/auth/v1/logout?scope=${scope.wire}", null, accessToken)
             if (response.status in 200..299) {
                 RemoteSignOutResult.SignedOut
-            } else RemoteSignOutResult.Unavailable
+            } else if (response.status in 400..499) RemoteSignOutResult.Rejected else RemoteSignOutResult.Unavailable
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

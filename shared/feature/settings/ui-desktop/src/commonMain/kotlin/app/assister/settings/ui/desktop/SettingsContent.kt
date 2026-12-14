@@ -38,6 +38,20 @@ import app.assister.settings.ui.preview.previewSettingsComponent
 @Composable
 fun SettingsContent(component: SettingsComponent) {
     val state by component.uiState.collectAsState()
+    state.logout?.let { dialog ->
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = component::cancelLogout,
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+            content = {
+                LogoutPanel(
+                    dialog = dialog,
+                    cancel = component::cancelLogout,
+                    waitForSync = component::waitForSync,
+                    discard = component::discardAndSignOut,
+                )
+            },
+        )
+    }
     var query by remember(state.zone, state.pending) { mutableStateOf(state.pending ?: state.zone) }
     var weeklyTarget by remember(state.weeklyTarget) { mutableStateOf(state.weeklyTarget?.toString().orEmpty()) }
     var choosing by remember { mutableStateOf(false) }
@@ -54,7 +68,7 @@ fun SettingsContent(component: SettingsComponent) {
             Text("Приложение", Modifier.fillMaxWidth().background(if (appSelected) colors.surfaceSelected else colors.bgBase, AssisterTheme.shapes.item).clickable { appSelected = true; voiceSelected = false }.padding(AssisterSpacing.s), color = colors.textPrimary, style = type.body)
         }
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(AssisterSpacing.xxl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.toast)) {
-            AccountSettings(state, component::signIn, component::signOut, manualSync = true)
+            AccountSettings(state, component::signIn, component::signOut, manualSync = true, onGlobalExit = component::signOutEverywhere)
             app.assister.settings.api.LocalSyncSection.current?.invoke()
             if (appSelected) {
                 Text("ПРИЛОЖЕНИЕ", style = type.label, color = colors.textMuted)

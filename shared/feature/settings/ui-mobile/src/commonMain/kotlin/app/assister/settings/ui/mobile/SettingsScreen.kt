@@ -29,13 +29,13 @@ import app.assister.settings.ui.preview.previewSettingsExported
 import app.assister.settings.ui.preview.previewSettingsErrors
 
 @Composable
-internal fun SettingsScreen(state: SettingsState, onZone: (String) -> Unit, onFilter: (Boolean) -> Unit, onSpeechContext: (Boolean) -> Unit, onExport: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier, onSignIn: (String, String) -> Unit = { _, _ -> }, onSignOut: () -> Unit = {}) {
+internal fun SettingsScreen(state: SettingsState, onZone: (String) -> Unit, onFilter: (Boolean) -> Unit, onSpeechContext: (Boolean) -> Unit, onExport: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier, onSignIn: (String, String) -> Unit = { _, _ -> }, onSignOut: () -> Unit = {}, onGlobalExit: () -> Unit = {}) {
     val colors = AssisterTheme.colors
     val type = AssisterTheme.typography
     var zonesOpen by remember { mutableStateOf(false) }
     LazyColumn(modifier.fillMaxSize().background(colors.bgBase).padding(horizontal = AssisterSpacing.xl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s), contentPadding = PaddingValues(vertical = AssisterSpacing.l)) {
         item { Text("Настройки", style = type.screenTitle, color = colors.textPrimary) }
-        item { AccountSettings(state, onSignIn, onSignOut) }
+        item { AccountSettings(state, onSignIn, onSignOut, onGlobalExit = onGlobalExit) }
         item { SettingsGroupTitle("ВРЕМЯ") }
         item { SettingRow("Часовой пояс", state.pending?.let { "$it · запланирован" } ?: state.zone, enabled = !state.busy) { zonesOpen = !zonesOpen } }
         if (zonesOpen) items(state.zones.take(100), key = { it }) { zone -> Text(zone, Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget).clickable { onZone(zone); zonesOpen = false }.padding(vertical = AssisterSpacing.s), style = type.body, color = colors.textPrimary) }

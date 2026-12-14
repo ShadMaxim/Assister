@@ -15,6 +15,27 @@ data class SyncObjectName(val id: String, val title: String)
 /** Хранилище пакетов. Транспорт и преобразование старой истории сюда не подключены. */
 @Dao
 abstract class SyncQueueDao {
+    @Query("SELECT * FROM sync_queue WHERE account_id=:owner AND state IN ('pending','rejected') ORDER BY sequence")
+    abstract suspend fun outstandingForExit(owner: String): List<SyncQueueEntity>
+
+    @Query("DELETE FROM sync_queue WHERE account_id=:owner AND workspace_id=:space AND operation_id=:id AND state IN ('pending','rejected')")
+    abstract suspend fun discardPacket(owner: String, space: String, id: String): Int
+
+    @Query("DELETE FROM card_conflicts WHERE account=:owner AND workspace=:space AND operationId=:id")
+    abstract suspend fun discardConflict(owner: String, space: String, id: String)
+
+    @Query("DELETE FROM operations WHERE entity_id=:entity AND synced_at IS NULL AND id NOT LIKE 'provisional:%'")
+    abstract suspend fun discardCreatedHistory(entity: String)
+
+    @Query("DELETE FROM undo_actions WHERE card_id=:card AND created_at=:created")
+    abstract suspend fun discardUndo(card: String, created: Long)
+
+    @Query("DELETE FROM meta WHERE key='sync.history.' || :id")
+    abstract suspend fun forgetPacketHistory(id: String)
+
+    @Query("DELETE FROM operations WHERE id=:id AND synced_at IS NULL")
+    abstract suspend fun discardHistory(id: String)
+
     @Insert
     protected abstract suspend fun insertConflict(row: CardConflictEntity)
 

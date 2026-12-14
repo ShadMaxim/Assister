@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -135,6 +136,12 @@ open class AssisterApplication : Application() {
         val auth = SupabasePasswordAuth(createAuthTransport()) { app.assister.core.time.SystemAccountTimeZoneProvider().current().id }
         val coordinator = AccountSessionCoordinator(auth, object : AccountProfileSwitcher {
             override suspend fun openAccount(userId: String, workspace: app.assister.core.auth.PersonalWorkspace?) { switchProfile(DatabaseProfile.Cloud(userId, workspace?.id, workspace?.timeZone)) }
+            override suspend fun hasUnsentChangesBeforeExit(): Boolean {
+                kotlinx.coroutines.withTimeout(30_000) { profileReady.first { it } }
+                val active = this@AssisterApplication.graph
+                return active.revisionDownload.pauseAndCheckQueue(active.unsentChanges())
+            }
+            override fun resumeAfterBlockedExit() { this@AssisterApplication.graph.revisionDownload.resumeAfterBlockedExit() }
             override suspend fun openLocal() { switchProfile(DatabaseProfile.Local) }
         }, createSessionStore()) { System.currentTimeMillis() / 1000 }
         accountCoordinator = coordinator
@@ -145,6 +152,7 @@ open class AssisterApplication : Application() {
         // При первом запуске профиль готовится после онбординга, чтобы не записать пояс устройства раньше выбранного.
         if (!firstLaunch.shouldShowWelcome()) prepareProfile()
         accountScope.launch { coordinator.restore() }
+        accountScope.launch { coordinator.monitorSession() }
     }
 
     /** Запускает подготовку профиля один раз за процесс. Ошибка шага не мешает работе: шаг повторится при следующем запуске. */

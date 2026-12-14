@@ -51,6 +51,7 @@ import javax.swing.SwingUtilities
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 
 fun main() {
     System.getProperty("assister.loginItemCommand")?.let { command ->
@@ -77,13 +78,28 @@ internal fun startApplication(
         auth = auth,
         profiles = object : AccountProfileSwitcher {
             override suspend fun openAccount(userId: String, workspace: app.assister.core.auth.PersonalWorkspace?) { host.switchTo(DatabaseProfile.Cloud(userId, workspace?.id, workspace?.timeZone)) }
+            override suspend fun hasUnsentChangesBeforeExit(): Boolean {
+                val session = checkNotNull(host.session.value)
+                // При быстром выходе Compose ещё может выполнять стартовые записи в Room.
+                kotlinx.coroutines.withTimeout(30_000) { session.startupFinished.await() }
+                val active = session.graph
+                return active.revisionDownload.pauseAndCheckQueue(active.unsentChanges())
+            }
+            override suspend fun matchesPendingIds(ids: Set<String>): Boolean =
+                checkNotNull(host.session.value).graph.unsentChanges().first().map { it.id }.toSet() == ids
+
+            override suspend fun discardBeforeExit(ids: Set<String>, clearCredentials: suspend () -> Boolean): Boolean =
+                checkNotNull(host.session.value).graph.revisionDownload.discardBeforeExit(ids, clearCredentials)
+
+            override fun resumeAfterBlockedExit() { checkNotNull(host.session.value).graph.revisionDownload.resumeAfterBlockedExit() }
             override suspend fun openLocal() { host.switchTo(DatabaseProfile.Local) }
         },
         store = sessionStore,
         epochSeconds = { System.currentTimeMillis() / 1000 },
     )
-    host = DesktopProfileHost(createGraphFactory<DesktopAppGraph.Factory>(), ScopedAccountController(coordinator, accountScope))
+    host = DesktopProfileHost(createGraphFactory<DesktopAppGraph.Factory>(), ScopedAccountController(coordinator, accountScope, supportsDiscard = true))
     runBlocking { host.switchTo(DatabaseProfile.Local) }
+    accountScope.launch { coordinator.monitorSession() }
     try {
         onAccountCoordinatorReady(coordinator)
         onProfileHostReady(host)
@@ -134,6 +150,7 @@ private class DesktopProfileRuntime(
         root = runOnUiThread {
             graph.rootComponentFactory(DefaultComponentContext(lifecycle = lifecycle), RootLayout.Desktop)
         }
+        session.startupFinished.complete(Unit)
     }
 }
 

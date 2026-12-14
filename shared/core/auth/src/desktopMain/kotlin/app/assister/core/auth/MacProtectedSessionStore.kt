@@ -45,7 +45,13 @@ internal class MacKeychain(private val testKeychain: Pointer? = null) {
                         val size = cf.CFDataGetLength(data)
                         if (size < 1 || size > MAX_BYTES) return@usingQuery ProtectedSessionRead.Unavailable
                         val bytes = cf.CFDataGetBytePtr(data).getByteArray(0, size.toInt())
-                        ProtectedSessionRead.Found(bytes.toString(Charsets.UTF_8))
+                        try {
+                            ProtectedSessionRead.Found(bytes.decodeToString(throwOnInvalidSequence = true))
+                        } catch (_: CharacterCodingException) {
+                            ProtectedSessionRead.Unavailable
+                        } finally {
+                            bytes.fill(0)
+                        }
                     } finally { cf.CFRelease(data) }
                 }
                 else -> ProtectedSessionRead.Unavailable

@@ -4,7 +4,16 @@ import app.assister.core.render.Renderer
 import com.arkivanov.decompose.ComponentContext
 import kotlinx.coroutines.flow.StateFlow
 
+data class LogoutChange(val id: String, val title: String, val action: String)
+data class LogoutDialog(
+    val changes: List<LogoutChange>,
+    val global: Boolean = false,
+    val waiting: Boolean = false,
+    val error: String? = null,
+)
+
 data class SettingsState(
+    val logout: LogoutDialog? = null,
     val zone: String = "", val pending: String? = null, val boundary: String = "",
     val appliesFrom: String? = null, val hideCompleted: Boolean = false,
     val weeklyTarget: Int? = null,
@@ -33,6 +42,10 @@ interface SettingsComponent {
     fun exportProfile() = Unit
     fun signIn(email: String, password: String) = Unit
     fun signOut() = Unit
+    fun signOutEverywhere() = Unit
+    fun cancelLogout() = Unit
+    fun waitForSync() = Unit
+    fun discardAndSignOut(ids: Set<String>) = Unit
     fun retry()
     fun interface Factory { operator fun invoke(context: ComponentContext): SettingsComponent }
 }

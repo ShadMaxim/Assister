@@ -152,7 +152,10 @@ class ProfileSyncCoordinator internal constructor(
             val dao = database.syncDownloadDao()
             dao.write {
                 check(store.cursor(owner) == revision)
-                for (id in confirmed) check(queue.markAccepted(account, workspace, id) == 1)
+                for (id in confirmed) {
+                    check(queue.markAccepted(account, workspace, id) == 1)
+                    queue.forgetPacketHistory(id)
+                }
                 val projection = DownloadProjection(dao, database.boardDao(), workspace, clock.now().toEpochMilliseconds())
                 // A lost response may have let the first pull read and overlay an already committed edit.
                 val board = database.boardDao()

@@ -1,6 +1,10 @@
 package app.assister.settings.impl
 
 import app.assister.core.coroutines.AppDispatchers
+import app.assister.core.auth.DiscardResult
+import app.assister.domain.api.model.SyncOutcome
+import app.assister.domain.api.model.UnsentChange
+import kotlinx.coroutines.CompletableDeferred
 import app.assister.core.speech.*
 import kotlinx.coroutines.CoroutineScope
 import app.assister.core.time.AccountTimeZoneSettings
@@ -25,7 +29,20 @@ import kotlinx.datetime.TimeZone
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsStoreTest {
-    @Test fun settingsObserveChangesAndReportSaveFailures() {
+    @Test fun settingsObserveChangesAndReportSaveFailures() = exerciseSettings(false)
+    @Test fun logoutCancellationFailureQueueChangeAndAcknowledgement() = exerciseSettings(true)
+
+    @Test fun globalExitKeepsScopeThroughQueueChangesAndSync() = exerciseSettings(true, true)
+    @Test fun mobileGlobalExitBlocksWithPendingChanges() = exerciseSettings(false, true)
+
+    private fun exerciseSettings(desktop: Boolean, global: Boolean = false) {
+        val exit = if (global) SettingsStore.Intent.SignOutEverywhere else SettingsStore.Intent.SignOut
+        val expected = if (global) app.assister.core.auth.SignOutScope.Global else app.assister.core.auth.SignOutScope.Local
+        val first = UnsentChange("a", "Карточка", "Статус", 1, null)
+        val rows = MutableStateFlow(listOf(first))
+        var sync = CompletableDeferred<SyncOutcome>()
+        var exits = 0
+        var forced = 0
         val previous = isAssertOnMainThreadEnabled; isAssertOnMainThreadEnabled = false
         val dispatcher = UnconfinedTestDispatcher()
         val dispatchers = object : AppDispatchers {
@@ -73,8 +90,65 @@ class SettingsStoreTest {
             object : FilePicker { override suspend fun pickSaveLocation(suggestedName: String) = "/tmp/settings-export.json" },
             object : ExportProfileUseCase { override suspend fun invoke(destinationPath: String) = ExportProfileResult.Success(destinationPath) },
             kotlin.time.Clock.System,
+            changes = ObserveUnsentChangesUseCase { rows },
+            synchronize = SynchronizeUseCase { check(desktop); sync.await() },
+            account = object : app.assister.core.auth.AccountController {
+                override val status = MutableStateFlow<app.assister.core.auth.AccountStatus>(
+                    app.assister.core.auth.AccountStatus.SignedIn("test", "test@example.invalid")
+                )
+                override fun signIn(email: String, password: String) = Unit
+                override val supportsDiscard = desktop
+                override suspend fun discardAndSignOut(ids: Set<String>, scope: app.assister.core.auth.SignOutScope): DiscardResult {
+                    assertEquals(expected, scope)
+                    forced++
+                    assertEquals(setOf("a"), ids)
+                    return DiscardResult.QueueChanged
+                }
+                override fun signOut(scope: app.assister.core.auth.SignOutScope) {
+                    assertEquals(expected, scope)
+                    exits++
+                    status.value = app.assister.core.auth.AccountStatus.SignedIn(
+                        "test", "test@example.invalid", app.assister.core.auth.AccountError.UnsentChanges
+                    )
+                }
+            },
         ).create()
         try {
+            store.accept(exit)
+            if (desktop) {
+                assertEquals("a", assertNotNull(store.state.logout).changes.single().id)
+                store.accept(SettingsStore.Intent.WaitForSync)
+                assertTrue(assertNotNull(store.state.logout).waiting)
+                store.accept(SettingsStore.Intent.CancelLogout)
+                sync.complete(SyncOutcome.Success)
+                assertNull(store.state.logout)
+                assertEquals(listOf(first), rows.value)
+                assertEquals(0, exits)
+                store.accept(exit)
+                sync = CompletableDeferred(SyncOutcome.Offline)
+                store.accept(SettingsStore.Intent.WaitForSync)
+                assertTrue(assertNotNull(store.state.logout?.error).contains("Нет связи"))
+                rows.value = listOf(first.copy(id = "b"))
+                store.accept(SettingsStore.Intent.Discard(setOf("a")))
+                assertEquals("b", assertNotNull(store.state.logout).changes.single().id)
+                store.accept(SettingsStore.Intent.Discard(setOf("a")))
+                assertEquals(1, forced)
+                sync = CompletableDeferred(SyncOutcome.Rejected)
+                store.accept(SettingsStore.Intent.WaitForSync)
+                assertNotNull(store.state.logout?.error)
+                assertEquals(0, exits)
+                sync = CompletableDeferred()
+                store.accept(SettingsStore.Intent.WaitForSync)
+                rows.value = emptyList()
+                assertEquals(0, exits)
+                sync.complete(SyncOutcome.Success)
+                assertEquals(1, exits)
+                assertNull(store.state.logout)
+                return
+            }
+            assertEquals("test@example.invalid", store.state.accountEmail)
+            assertEquals("Есть неотправленные правки. Синхронизируйте данные и повторите выход.", store.state.accountError)
+            assertFalse(store.state.accountBusy)
             assertEquals(true, store.state.speechContext)
             assertEquals(true, store.state.speechCapabilities?.onDeviceSupported)
             store.accept(SettingsStore.Intent.SpeechContext(false)); assertEquals(false, store.state.speechContext)

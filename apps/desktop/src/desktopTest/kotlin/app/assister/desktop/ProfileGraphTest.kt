@@ -144,7 +144,7 @@ class ProfileGraphTest {
         val account = object : AccountController {
             override val status = MutableStateFlow<AccountStatus>(AccountStatus.Local)
             override fun signIn(email: String, password: String) { loginCalled = email == "test@example.invalid" && password == "test-only" }
-            override fun signOut() { logoutCalled = true }
+            override fun signOut(scope: app.assister.core.auth.SignOutScope) { logoutCalled = true }
         }
         val graph = createGraphFactory<DesktopAppGraph.Factory>().create(DatabaseProfile.Local, account)
         val lifecycle = LifecycleRegistry()

@@ -205,13 +205,13 @@ class RoomSyncRepository(
     }
 
     override suspend fun synchronize() = runSession(null)
-    override suspend fun retry(operationId: String) = runSession(operationId)
+    override suspend fun retry(operationId: String) { runSession(operationId) }
 
     private suspend fun runSession(id: String?) = withContext(dispatchers.io) {
         val owner = checkNotNull(account)
         val space = spaces.first()
         val report = if (id == null) coordinator.synchronize() else coordinator.retry(id)
-        if (report.busy) return@withContext
+        if (report.busy) return@withContext null
         val now = clock.now().toEpochMilliseconds()
         val outcome = report.outcome()
         dao.record(SyncSessionEntity(
@@ -225,6 +225,7 @@ class RoomSyncRepository(
             result = outcome.name,
             revision = report.revision,
         ))
+        outcome
     }
 }
 

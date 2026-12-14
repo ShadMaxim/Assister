@@ -4,7 +4,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 
 class StoredSessionRestorerTest {
     private val id = "11111111-aaaa-4aaa-8aaa-111111111111"
@@ -71,5 +74,75 @@ class StoredSessionRestorerTest {
         assertEquals(SessionRestoreResult.UnsupportedVersion, restorer.restore())
         assertEquals(0, transport.calls)
         assertEquals(0, store.clears)
+    }
+
+    @Test fun diagnosticsHideBothTokensAndResponseBody() {
+        val decoded = assertIs<SessionDecodeResult.Valid>(StoredSessionCodec.decode(initial))
+        val session = decoded.value.session
+        val diagnostics = listOf(
+            ProtectedSessionRead.Found(initial), decoded, decoded.value, session,
+            SignInResult.Success(session), RefreshResult.Success(session), SessionRestoreResult.Restored(session),
+            AuthResponse(400, "marker-password $initial"),
+        ).joinToString()
+        for (marker in listOf("old-access", "old-refresh", "marker-password")) {
+            assertFalse(marker in diagnostics)
+        }
+    }
+
+    @Test fun storageExceptionsDoNotEscapeOrExposeSecrets() = runBlocking {
+        var failRead = true
+        val store = object : ProtectedSessionStore {
+            override suspend fun read(): ProtectedSessionRead {
+                if (failRead) error("marker-access")
+                return ProtectedSessionRead.Found(initial)
+            }
+            override suspend fun write(value: String): Boolean = error("marker-refresh")
+            override suspend fun clear(): Boolean = error("Unexpected clear")
+        }
+        val transport = Transport(success)
+        val restorer = StoredSessionRestorer(store, SupabasePasswordAuth(transport)) { 5000 }
+        assertEquals(SessionRestoreResult.StorageUnavailable, restorer.restore())
+        assertEquals(0, transport.calls)
+        failRead = false
+        assertEquals(SessionRestoreResult.StorageUnavailable, restorer.restore())
+        assertEquals(1, transport.calls)
+    }
+
+    @Test fun concurrentRestoreAndCancellationFinishOnlyOneRotation() = runBlocking {
+        val store = Store(initial)
+        val started = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        var calls = 0
+        var opened = 0
+        val transport = object : AuthTransport {
+            override suspend fun post(path: String, body: String?, bearerToken: String?): AuthResponse {
+                if (!path.contains("refresh_token")) return AuthResponse(200, "[]")
+                calls++
+                started.complete(Unit)
+                finish.await()
+                return success
+            }
+        }
+        val profiles = object : AccountProfileSwitcher {
+            override suspend fun openAccount(userId: String, workspace: PersonalWorkspace?) {
+                check(store.writes == 1)
+                opened++
+            }
+            override suspend fun openLocal() = Unit
+        }
+        val coordinator = AccountSessionCoordinator(SupabasePasswordAuth(transport), profiles, store) { 5000 }
+        withTimeout(5000) {
+            val first = async { coordinator.restore() }
+            started.await()
+            val second = async { coordinator.restore() }
+            first.cancel()
+            finish.complete(Unit)
+            first.join()
+            second.await()
+        }
+        assertEquals(1, calls)
+        assertEquals(1, store.writes)
+        assertEquals(1, opened)
+        assertEquals("new-access", coordinator.accessTokenFor(id))
     }
 }

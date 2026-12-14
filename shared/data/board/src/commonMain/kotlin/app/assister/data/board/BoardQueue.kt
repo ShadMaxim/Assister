@@ -26,7 +26,11 @@ internal class BoardQueue(private val dao: BoardDao, profile: DatabaseProfile) {
             val start = dao.historyBoundary()
             val result = action()
             val rows = dao.actionHistory(start)
-            if (rows.isNotEmpty()) dao.insertActionPacket(packet(checkNotNull(scope), rows, inboxDeadline))
+            if (rows.isNotEmpty()) {
+                val packet = packet(checkNotNull(scope), rows, inboxDeadline)
+                dao.insertActionPacket(packet)
+                if (rows.size > 1) dao.rememberPacketHistory(packet.operationId, rows)
+            }
             result
         }
     }
@@ -36,6 +40,7 @@ internal class BoardQueue(private val dao: BoardDao, profile: DatabaseProfile) {
         if (account == null) return action(null)
         var result: Result<T>? = null
         dao.writeWithQueue {
+            if (cloud?.signingOut?.value == true) throw kotlinx.coroutines.CancellationException("Profile signing out")
             result = Result.success(action(account to bind(account)))
         }
         return checkNotNull(result).getOrThrow()

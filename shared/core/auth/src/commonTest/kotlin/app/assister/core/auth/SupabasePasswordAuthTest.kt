@@ -100,7 +100,7 @@ class SupabasePasswordAuthTest {
         assertEquals("/auth/v1/logout?scope=local", transport.path)
         assertEquals("token", transport.token)
         transport.response = AuthResponse(401, "")
-        assertEquals(RemoteSignOutResult.Unavailable, auth.signOut("token"))
+        assertEquals(RemoteSignOutResult.Rejected, auth.signOut("token"))
         transport.failure = IllegalStateException("offline")
         assertEquals(RemoteSignOutResult.Unavailable, auth.signOut("token"))
     }

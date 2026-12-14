@@ -1,5 +1,6 @@
 package app.assister.core.auth
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -30,8 +31,15 @@ class StoredSessionRestorer(
 ) {
     private val lock = Mutex()
 
-    suspend fun restore(): SessionRestoreResult = lock.withLock {
-        val encoded = when (val read = store.read()) {
+    suspend fun restore(expectedUserId: String? = null): SessionRestoreResult = lock.withLock {
+        val read = try {
+            store.read()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return@withLock SessionRestoreResult.StorageUnavailable
+        }
+        val encoded = when (read) {
             ProtectedSessionRead.Missing -> return@withLock SessionRestoreResult.Missing
             ProtectedSessionRead.Unavailable -> return@withLock SessionRestoreResult.StorageUnavailable
             is ProtectedSessionRead.Found -> read.value
@@ -41,6 +49,7 @@ class StoredSessionRestorer(
             SessionDecodeResult.UnsupportedVersion -> return@withLock SessionRestoreResult.UnsupportedVersion
             is SessionDecodeResult.Valid -> decoded.value.session
         }
+        if (expectedUserId != null && old.userId != expectedUserId) return@withLock SessionRestoreResult.InvalidResponse
         // Refresh вращает токен на сервере: после начала запроса завершаем и сохранение,
         // даже если экран или корутина запуска приложения уже закрываются.
         withContext(NonCancellable) {
@@ -58,7 +67,14 @@ class StoredSessionRestorer(
                     } catch (_: IllegalArgumentException) {
                         return@withContext SessionRestoreResult.InvalidResponse
                     }
-                    if (store.write(serialized)) SessionRestoreResult.Restored(refreshed.session)
+                    val written = try {
+                        store.write(serialized)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (written) SessionRestoreResult.Restored(refreshed.session)
                     else SessionRestoreResult.StorageUnavailable
                 }
             }

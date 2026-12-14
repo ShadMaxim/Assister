@@ -1,5 +1,6 @@
 package app.assister.desktop
 
+import app.assister.core.auth.AccountError
 import app.assister.core.auth.AccountSessionCoordinator
 import app.assister.core.auth.AccountStatus
 import app.assister.core.auth.AuthResponse
@@ -43,10 +44,15 @@ private class IsolatedMacStore(keychain: Pointer) : ProtectedSessionStore {
     override suspend fun clear() = withContext(Dispatchers.IO) { type.getMethod("clear").invoke(instance) as Boolean }
 }
 
-private class PersistenceCheckTransport : AuthTransport {
+private class PersistenceCheckTransport(private val stage: String) : AuthTransport {
     override suspend fun post(path: String, body: String?, bearerToken: String?): AuthResponse {
         if (path.contains("logout")) return AuthResponse(204, "")
-        return AuthResponse(200, """{"access_token":"test-access","refresh_token":"test-refresh","expires_in":3600,"user":{"id":"$TEST_ID","email":"test@example.invalid"}}""")
+        if (path.contains("refresh_token")) {
+            val previous = if (stage == "restore") "rotate" else "signin"
+            check(body?.contains("test-refresh-$previous") == true)
+            if (stage == "revoked") return AuthResponse(400, """{"error_code":"refresh_token_not_found"}""")
+        }
+        return AuthResponse(200, """{"access_token":"test-access-$stage","refresh_token":"test-refresh-$stage","expires_in":3600,"user":{"id":"$TEST_ID","email":"test@example.invalid"}}""")
     }
 }
 
@@ -68,8 +74,13 @@ fun main(args: Array<String>) {
             val saved = runBlocking { store.read() } as? ProtectedSessionRead.Found ?: error("Тестовый вход не выполнен: сессия отсутствует")
             val decoded = StoredSessionCodec.decode(saved.value) as? SessionDecodeResult.Valid ?: error("Сохранённая тестовая сессия недоступна")
             if (!fake) println("Открываю приложение повторно и проверяю восстановление и выход.")
+            if (fake) child("rotate", path, dir.toString(), TEST_ID, true)
             child("restore", path, dir.toString(), decoded.value.session.userId, fake)
             check(runBlocking { store.read() } == ProtectedSessionRead.Missing)
+            if (fake) {
+                child("signin", path, dir.toString(), "-", true)
+                child("revoked", path, dir.toString(), TEST_ID, true)
+            }
             println(if (fake) "H06_ISOLATED_PERSISTENCE_HARNESS_OK" else "H06_REAL_MAC_RESTORE_AND_LOGOUT_OK")
         } finally {
             security.SecKeychainDelete(keychain)
@@ -96,7 +107,7 @@ fun main(args: Array<String>) {
         val exit = CompletableFuture<() -> Unit>()
         startApplication(
             sessionStore = store,
-            authTransport = if (fake) PersistenceCheckTransport() else null,
+            authTransport = if (fake) PersistenceCheckTransport(stage) else null,
             onAccountCoordinatorReady = { coordinator.complete(it) },
             onExitReady = { exit.complete(it) },
             onProfileHostReady = { host ->
@@ -104,16 +115,21 @@ fun main(args: Array<String>) {
                     try {
                         runBlocking {
                             val manager = coordinator.get()
-                            if (stage == "signin") manager.signIn("test@example.invalid", "test-password")
+                            if (fake && stage == "signin") manager.signIn("test@example.invalid", "test-password")
                             val signed = withTimeout(if (stage == "signin" && !fake) 600_000 else 45_000) {
-                                manager.status.first { it is AccountStatus.SignedIn || (stage == "restore" && it is AccountStatus.LocalError) }
+                                manager.status.first { it is AccountStatus.SignedIn || (stage != "signin" && it is AccountStatus.LocalError) }
                             }
-                            check(signed is AccountStatus.SignedIn)
-                            if (stage == "restore") {
+                            if (stage == "revoked") {
+                                check(signed == AccountStatus.LocalError(AccountError.SessionExpired))
+                                check(host.session.value?.profile == DatabaseProfile.Local)
+                            } else if (stage != "signin") {
+                                check(signed is AccountStatus.SignedIn)
                                 check(signed.userId == expectedId)
-                                withTimeout(30_000) { host.session.first { it?.profile == DatabaseProfile.Cloud(expectedId) } }
-                                manager.signOut()
-                                check(manager.status.value == AccountStatus.Local)
+                                withTimeout(30_000) { host.session.first { (it?.profile as? DatabaseProfile.Cloud)?.accountId == expectedId } }
+                                if (stage == "restore") {
+                                    manager.signOut()
+                                    check(manager.status.value == AccountStatus.Local)
+                                }
                             }
                             SwingUtilities.invokeLater { exit.get().invoke() }
                         }
@@ -129,7 +145,11 @@ fun main(args: Array<String>) {
 
 private fun child(stage: String, path: String, home: String, expected: String, fake: Boolean) {
     val java = System.getProperty("java.home") + "/bin/java"
-    val process = ProcessBuilder(java, "-cp", System.getProperty("java.class.path"), "app.assister.desktop.AccountPersistenceCheckMainKt", stage, path, home, expected, fake.toString()).inheritIO().start()
+    val launcher = if (fake) System.getenv("H05_TEST_LAUNCHER") else null
+    val command = if (launcher != null) listOf(launcher) else listOf(
+        java, "-cp", System.getProperty("java.class.path"), "app.assister.desktop.AccountPersistenceCheckMainKt",
+    )
+    val process = ProcessBuilder(command + listOf(stage, path, home, expected, fake.toString())).inheritIO().start()
     val timeout = if (fake || stage == "restore") 90L else 600L
     if (!process.waitFor(timeout, TimeUnit.SECONDS)) { process.destroyForcibly(); error("Превышено время проверки входа") }
     check(process.exitValue() == 0) { "Этап проверки сессии завершился ошибкой" }

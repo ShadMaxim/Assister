@@ -531,6 +531,112 @@ class ProfileSyncCoordinatorTest {
     private fun AssisterDatabase.sync(job: Job? = null, sender: OperationTransport) =
         ProfileSyncCoordinator(cloud, this, FixedClock(), downloader(server, cloud, job), AccountSyncAccess { "token" }, sender)
 
+    @Test fun sameAccountCanDownloadServerDataAfterLogoutWhileOldGraphStaysBlocked() = runTest {
+        val db = inMemoryDatabase()
+        try {
+            val previous = db.downloader(server, cloud)
+            assertTrue(previous.download() is BoardDownloadResult.UpToDate)
+            assertFalse(previous.pauseAndCheckQueue(kotlinx.coroutines.flow.flowOf(emptyList())))
+            server.set(DownloadEntity.CARD, remoteCard("one", "custom").copy(title = "После выхода"))
+            server.floor = 11
+            server.head = 11
+            assertFailsWith<CancellationException> { previous.download() }
+            val reopened = db.downloader(server, DatabaseProfile.Cloud(AccountA, WorkspaceA))
+            assertEquals(BoardDownloadResult.UpToDate(11), reopened.download())
+            assertEquals("После выхода", db.syncDownloadDao().card("one")?.title)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun offlineExitDiscardsOnlyLocalCreationBeforeFirstDownload() = runTest {
+        val db = inMemoryDatabase()
+        try {
+            val profile = DatabaseProfile.Cloud(AccountA)
+            val added = assertNotNull(db.repo(profile).addInboxCard("Offline", CardSource.Manual))
+            val download = db.downloader(server, profile)
+            val sync = RoomSyncRepository(db, profile, app.assister.core.auth.LocalOnlyAccountController,
+                db.sync { _, _, _ -> error("Offline") }, FixedClock(), downloadDispatchers())
+            val ids = sync.changes().first().map { it.id }.toSet()
+            assertEquals(1, ids.size)
+            assertTrue(download.pauseAndCheckQueue(sync.changes()))
+            assertTrue(download.discardBeforeExit(ids) { true })
+            assertNull(db.syncDownloadDao().card(added.value))
+            assertTrue(sync.changes().first().isEmpty())
+        } finally { db.close() }
+    }
+
+    @Test fun discardRequiresExactQueueAndRestoresServerStateAcrossRestart() = runTest {
+        val dir = Files.createTempDirectory("assister-h09")
+        val file = dir.resolve("profile.db").toString()
+        val db = buildAssisterDatabase(file, Dispatchers.IO)
+        val original = remoteCard("one", "custom")
+        try {
+            val download = db.downloader(server, cloud)
+            assertTrue(download.download() is BoardDownloadResult.UpToDate)
+            val repo = db.repo(cloud)
+            assertTrue(repo.setCardTitle(CardId("one"), "Черновик"))
+            assertNotNull(repo.addInboxCard("Локальная", CardSource.Manual))
+            val queue = db.syncQueueDao()
+            val packets = queue.outstandingForExit(AccountA)
+            val ids = packets.map { it.operationId }.toSet()
+            assertEquals(2, ids.size)
+            val added = OperationUpload(packets.last()).targets.single()
+            assertTrue(db.boardDao().operationsFor(added).isNotEmpty())
+            assertEquals(1, queue.markRejected(AccountA, WorkspaceA, packets.first().operationId, "denied"))
+            val reviewed = queue.outstandingForExit(AccountA)
+            val changes = RoomSyncRepository(db, cloud, app.assister.core.auth.LocalOnlyAccountController,
+                db.sync { _, _, _ -> error("Offline") }, FixedClock(), downloadDispatchers())
+            assertEquals(ids, changes.changes().first().map { it.id }.toSet())
+            assertTrue(download.pauseAndCheckQueue(changes.changes()))
+            assertFalse(download.discardBeforeExit(ids.drop(1).toSet() + "stale") { error("Stale consent") })
+            assertFalse(download.discardBeforeExit(ids) { false })
+            assertEquals(reviewed, queue.outstandingForExit(AccountA))
+            assertEquals("Черновик", db.syncDownloadDao().card("one")?.title)
+            assertTrue(download.discardBeforeExit(ids) { true })
+            assertFalse(download.discardBeforeExit(ids) { error("Already cleared") })
+            assertTrue(changes.changes().first().isEmpty())
+            assertNull(db.syncDownloadDao().card(added))
+            assertTrue(db.boardDao().operationsFor(added).isEmpty())
+        } finally { db.close() }
+        val reopened = buildAssisterDatabase(file, Dispatchers.IO)
+        try {
+            assertEquals(original.title, reopened.syncDownloadDao().card("one")?.title)
+            assertNotNull(reopened.syncDownloadDao().card("two"))
+            assertTrue(reopened.syncQueueDao().outstandingForExit(AccountA).isEmpty())
+        } finally { reopened.close(); dir.toFile().deleteRecursively() }
+    }
+
+    @Test fun logoutStopsInFlightSyncAndProtectsUnsentChangesUntilRetry() = runTest {
+        val db = inMemoryDatabase()
+        val job = Job()
+        try {
+            val download = db.downloader(server, cloud, job)
+            val sync = ProfileSyncCoordinator(cloud, db, FixedClock(), download, AccountSyncAccess { "token" }) { _, _, _ -> error("Unexpected upload") }
+            val repo = RoomSyncRepository(db, cloud, app.assister.core.auth.LocalOnlyAccountController,
+                sync, FixedClock(), downloadDispatchers(job))
+            val changes = app.assister.domain.api.usecase.ObserveUnsentChangesUseCase { repo.changes() }
+            val started = CompletableDeferred<Unit>()
+            server.onSnapshot = { started.complete(Unit); awaitCancellation() }
+            val request = async { sync.synchronize() }
+            started.await()
+            assertFalse(download.pauseAndCheckQueue(changes()))
+            assertFailsWith<CancellationException> { request.await() }
+            assertFailsWith<CancellationException> { sync.synchronize() }
+            assertFailsWith<CancellationException> { db.repo(cloud).addInboxCard("Blocked", CardSource.Manual) }
+            assertNull(db.boardDao().meta(RoomRevisionDownload.CURSOR))
+            download.resumeAfterBlockedExit()
+            assertNotNull(db.repo(cloud).addInboxCard("Keep", CardSource.Manual))
+            val pending = changes().first().single()
+            assertTrue(download.pauseAndCheckQueue(changes()))
+            download.resumeAfterBlockedExit()
+            assertEquals(pending, changes().first().single())
+        } finally {
+            job.cancelAndJoin()
+            db.close()
+        }
+    }
+
     @Test fun missingColumnRequiresConfirmationAndCreatesOneInboxCard() = runTest {
         val db = inMemoryDatabase()
         try {
@@ -569,7 +675,7 @@ class ProfileSyncCoordinatorTest {
             val controller = object : AccountController {
                 override val status = MutableStateFlow<AccountStatus>(AccountStatus.SignedIn(AccountA, "test@example.org"))
                 override fun signIn(email: String, password: String) = Unit
-                override fun signOut() = Unit
+                override fun signOut(scope: app.assister.core.auth.SignOutScope) = Unit
             }
             val repo = RoomSyncRepository(db, cloud, controller, sync, FixedClock(), downloadDispatchers())
             assertNull(repo.status().first().revision)
@@ -578,10 +684,10 @@ class ProfileSyncCoordinatorTest {
             assertTrue(db.repo().setCardDescription(CardId("one"), "private body"))
             val edit = repo.changes().first().single()
             assertEquals("Изменение описания", edit.action)
-            repo.synchronize()
+            assertEquals(SyncOutcome.Offline, repo.synchronize())
             assertEquals(SyncOutcome.Offline, repo.history().first().first().outcome)
             assertEquals(edit, repo.changes().first().single())
-            repo.synchronize()
+            assertEquals(SyncOutcome.Rejected, repo.synchronize())
             assertEquals("conflict", repo.changes().first().single().rejection)
             repo.retry(edit.id)
             assertTrue(repo.changes().first().isEmpty())
