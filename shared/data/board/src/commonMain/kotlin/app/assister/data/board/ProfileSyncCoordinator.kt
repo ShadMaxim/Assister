@@ -3,10 +3,14 @@ package app.assister.data.board
 import app.assister.core.auth.AccountSyncAccess
 import app.assister.core.database.AssisterDatabase
 import app.assister.core.database.DatabaseProfile
+import app.assister.core.database.entity.CardEntity
+import app.assister.core.database.entity.SyncDownloadRow
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class SyncRejection(val operationId: String, val code: String)
 
@@ -31,9 +35,25 @@ class ProfileSyncCoordinator internal constructor(
     private val download: ProfileRevisionDownload,
     private val access: AccountSyncAccess,
     private val transport: OperationTransport,
+    private val signals: RevisionSignals = RevisionSignals { _, _ -> kotlinx.coroutines.flow.emptyFlow() },
 ) {
+    private val sessionLock = Mutex()
+
+    // All repositories in the graph share one coordinator, including manual retries.
+    internal suspend fun <T> serialized(action: suspend () -> T): T = sessionLock.withLock { action() }
+
     private val queue = database.syncQueueDao()
     private val store = RoomRevisionDownload(database, clock)
+
+    internal fun signalsFor(account: String) = signals.listen(account, access)
+
+    internal suspend fun changed(account: String, cursor: Long): Boolean {
+        val token = access.tokenFor(account) ?: return true
+        val probe = RevisionPageClient { body, key -> transport.postRpc("y02_read_changes", body, key) }
+        val result = probe.read(account, SyncCredentials(account, token), cursor, 1, RevisionGroupAssembler(cursor))
+        // Expired cursors and errors also go through normal recovery and diagnostics.
+        return result !is RevisionReadResult.Page || result.result.readCursor != cursor
+    }
 
     suspend fun synchronize(): SyncReport = start(null)
 
@@ -64,6 +84,7 @@ class ProfileSyncCoordinator internal constructor(
         private val confirmed = mutableListOf<String>()
         private val targets = mutableSetOf<String>()
         private val blocked = mutableSetOf<String>()
+        private val duplicates = mutableMapOf<String, UploadResult.RecurringDuplicate>()
         private var deferred = 0
         private var limited = false
 
@@ -78,7 +99,7 @@ class ProfileSyncCoordinator internal constructor(
             val final = pull()
             if (final is BoardDownloadResult.Failure) return report(final)
             val revision = (final as BoardDownloadResult.UpToDate).revision
-            if (confirmed.isNotEmpty()) commit(revision)
+            if (confirmed.isNotEmpty() || duplicates.isNotEmpty()) commit(revision)
             return report().copy(accepted = confirmed.size)
         }
 
@@ -118,6 +139,11 @@ class ProfileSyncCoordinator internal constructor(
                             confirmed.add(packet.operationId)
                             targets.addAll(operation.targets)
                         }
+                        is UploadResult.RecurringDuplicate -> {
+                            duplicates[packet.operationId] = result
+                            blocked.addAll(operation.targets)
+                            deferred++
+                        }
                         UploadResult.Deferred -> {
                             blocked.addAll(operation.targets)
                             deferred++
@@ -147,11 +173,52 @@ class ProfileSyncCoordinator internal constructor(
             return null
         }
 
+        // Recheck inside the commit transaction: edits may have arrived after the upload boundary.
+        private suspend fun confirmDuplicates() {
+            if (duplicates.isEmpty()) return
+            val dao = database.syncDownloadDao()
+            val owners = mutableMapOf<String, String>()
+            for ((id, candidate) in duplicates) {
+                val row = dao.row(SyncDownloadRow.SERVER, DownloadEntity.CARD.wireName, candidate.existingId) ?: continue
+                val data = row.data ?: continue
+                if (row.isDeleted) continue
+                val card = downloadJson.decodeFromString<CardEntity>(data)
+                if (card.id != candidate.existingId || card.deletedAt != null ||
+                    card.recurrenceId != candidate.template || card.recurrenceWeekStart != candidate.week
+                ) continue
+                for (target in candidate.localIds) owners[target] = id
+            }
+            if (owners.isEmpty()) return
+            val safe = owners.values.toMutableSet()
+            var after = 0L
+            while (safe.isNotEmpty()) {
+                val batch = queue.outstanding(account, workspace, after, Long.MAX_VALUE)
+                if (batch.isEmpty()) break
+                for (packet in batch) {
+                    val references = try {
+                        OperationUpload(packet).references
+                    } catch (_: IllegalArgumentException) {
+                        // An unknown packet may reference a local card or one of its checklist items.
+                        return
+                    }
+                    for (reference in references) {
+                        val parent = owners[reference] ?: continue
+                        if (parent != packet.operationId) safe.remove(parent)
+                    }
+                }
+                after = batch.last().sequence
+            }
+            confirmed.addAll(safe)
+            deferred -= safe.size
+        }
+
         // A crash before this transaction leaves the original UUIDs available for receipt replay.
         private suspend fun commit(revision: Long) {
             val dao = database.syncDownloadDao()
             dao.write {
                 check(store.cursor(owner) == revision)
+                confirmDuplicates()
+                if (confirmed.isEmpty()) return@write
                 for (id in confirmed) {
                     check(queue.markAccepted(account, workspace, id) == 1)
                     queue.forgetPacketHistory(id)

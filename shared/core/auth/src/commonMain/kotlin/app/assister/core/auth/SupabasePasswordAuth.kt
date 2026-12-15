@@ -26,6 +26,7 @@ sealed interface SignInResult {
     class Success(val session: AuthSession) : SignInResult {
         override fun toString(): String = "Success(${session})"
     }
+    data object EmailUnconfirmed : SignInResult
     data object InvalidCredentials : SignInResult
     data object RateLimited : SignInResult
     data object Unavailable : SignInResult
@@ -47,14 +48,27 @@ sealed interface RefreshResult {
 
 /** Ответы и заголовки могут содержать секреты; транспорт не должен писать их в журнал. */
 interface AuthTransport {
+    suspend fun updatePassword(body: String, bearerToken: String): AuthResponse =
+        error("Password updates unavailable")
     suspend fun post(path: String, body: String?, bearerToken: String? = null): AuthResponse
 }
 
-class AuthResponse(val status: Int, val body: String) {
+class AuthResponse(val status: Int, val body: String, val retryAfterSeconds: Int? = null) {
     override fun toString(): String = "AuthResponse(status=$status, body=[REDACTED])"
 }
 
-/** Парольная авторизация существующих пользователей. Регистрацию не выполняет. */
+internal enum class RegistrationResult {
+    CheckEmail, InvalidEmail, WeakPassword, Disabled, RateLimited, DeliveryFailed, Network, InvalidResponse
+}
+
+fun validRegistrationEmail(value: String): Boolean {
+    val email = value.trim()
+    val domain = email.substringAfter('@', "")
+    return email.length <= 254 && email.indexOf('@') > 0 && '@' !in domain &&
+        '.' in domain && domain.split('.').none { it.isEmpty() } && email.none { it.isWhitespace() }
+}
+
+/** Регистрация не открывает профиль. Сессию получаем при отдельном входе. */
 class SupabasePasswordAuth(
     private val transport: AuthTransport,
     private val initialZone: (() -> String)? = null,
@@ -100,6 +114,70 @@ class SupabasePasswordAuth(
         }
     }
 
+    internal suspend fun recover(action: RecoveryAction) = PasswordRecovery(transport, this).execute(action)
+
+    internal fun errorCode(response: AuthResponse): String? = try {
+        json.parseToJsonElement(response.body).jsonObject.string("error_code")
+    } catch (_: IllegalArgumentException) { null }
+
+    internal suspend fun register(email: String, password: String): RegistrationResult {
+        if (!validRegistrationEmail(email)) return RegistrationResult.InvalidEmail
+        if (password.length < 8) return RegistrationResult.WeakPassword
+        val body = buildJsonObject { put("email", email.trim()); put("password", password) }
+        val response = try {
+            transport.post("/auth/v1/signup", body.toString())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return RegistrationResult.Network
+        }
+        if (response.status == 429) return RegistrationResult.RateLimited
+        if (response.status !in 200..299) return when (errorCode(response)) {
+            "user_already_exists", "email_exists" -> RegistrationResult.CheckEmail
+            "email_address_invalid", "validation_failed" -> RegistrationResult.InvalidEmail
+            "weak_password" -> RegistrationResult.WeakPassword
+            "signup_disabled", "email_provider_disabled" -> RegistrationResult.Disabled
+            "over_email_send_rate_limit", "over_request_rate_limit" -> RegistrationResult.RateLimited
+            "email_address_not_authorized", "unexpected_failure" -> RegistrationResult.DeliveryFailed
+            else -> if (response.status >= 500) RegistrationResult.Network else RegistrationResult.InvalidResponse
+        }
+        val user = try { json.parseToJsonElement(response.body) as? JsonObject } catch (_: IllegalArgumentException) { null }
+        if (user == null || user.string("id")?.let { runCatching { cloudProfileDirectoryName(it) }.isSuccess } != true ||
+            !user.string("email").equals(email.trim(), ignoreCase = true) || user.string("access_token") != null
+        ) return RegistrationResult.InvalidResponse
+        return RegistrationResult.CheckEmail
+    }
+
+    internal suspend fun verifyEmailCode(email: String, code: String, accept: suspend (AuthSession) -> Unit): CodeOutcome {
+        if (transport !is VerifiableEmailCodeTestTransport) return CodeOutcome.Refused(EmailCodeError.InvalidResponse)
+        val payload = buildJsonObject {
+            put("email", email)
+            put("type", "email")
+            put("token", code)
+        }
+        val response = try {
+            transport.post("/auth/v1/verify", payload.toString())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return CodeOutcome.Refused(EmailCodeError.Network)
+        }
+        if (response.status == 429) return CodeOutcome.Refused(EmailCodeError.RateLimited)
+        if (response.status >= 500) return CodeOutcome.Refused(EmailCodeError.Network)
+        if (response.status !in 200..299) {
+            return if (errorCode(response) == "otp_expired") CodeOutcome.Expired
+            else CodeOutcome.Refused(EmailCodeError.Incorrect)
+        }
+        val session = (parseSession(response.body) as? SignInResult.Success)?.session
+            ?: return CodeOutcome.Refused(EmailCodeError.InvalidResponse)
+        if (!session.email.equals(email, true)) {
+            signOut(session.accessToken)
+            return CodeOutcome.Refused(EmailCodeError.InvalidResponse)
+        }
+        accept(session)
+        return CodeOutcome.Accepted
+    }
+
     suspend fun signIn(email: String, password: String): SignInResult {
         if (email.isBlank() || password.isEmpty()) return SignInResult.InvalidCredentials
         val body = buildJsonObject { put("email", email.trim()); put("password", password) }.toString()
@@ -112,7 +190,9 @@ class SupabasePasswordAuth(
         }
         return when (response.status) {
             in 200..299 -> parseSession(response.body)
-            400, 401, 403, 422 -> SignInResult.InvalidCredentials
+            400, 401, 403, 422 -> if (errorCode(response) == "email_not_confirmed") {
+                SignInResult.EmailUnconfirmed
+            } else SignInResult.InvalidCredentials
             429 -> SignInResult.RateLimited
             else -> SignInResult.Unavailable
         }
@@ -161,7 +241,7 @@ class SupabasePasswordAuth(
         }
     }
 
-    private fun parseSession(body: String): SignInResult {
+    internal fun parseSession(body: String): SignInResult {
         return try {
             val root = json.parseToJsonElement(body).jsonObject
             val user = root["user"]?.jsonObject ?: return SignInResult.InvalidResponse

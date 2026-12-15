@@ -1,6 +1,7 @@
 package app.assister.android
 
 import android.content.Context
+import app.assister.data.board.OperationTransport
 import app.assister.core.database.DatabaseProfile
 import app.assister.core.auth.AccountController
 import app.assister.core.auth.LocalOnlyAccountController
@@ -31,6 +32,7 @@ internal class AndroidProfileGraphSession(
 internal class AndroidProfileGraphs(
     private val context: Context,
     private val factory: AndroidAppGraph.Factory,
+    private val transport: OperationTransport,
     private val accountController: AccountController = LocalOnlyAccountController,
 ) {
     private val mutex = Mutex()
@@ -47,7 +49,7 @@ internal class AndroidProfileGraphs(
         return mutex.withLock {
             checkOutsideSession()
             disposeCurrent(hideUi, afterStopped)
-            val graph = factory.create(context, profile, accountController)
+            val graph = factory.create(context, profile, accountController, transport)
             graph.database
             val job = SupervisorJob()
             AndroidProfileGraphSession(graph, profile, CoroutineScope(graph.dispatchers.io + job + owner), job)

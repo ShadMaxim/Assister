@@ -10,6 +10,7 @@ import app.assister.core.files.impl.AndroidFilePicker
 import app.assister.core.platform.AppDirectories
 import app.assister.core.speech.impl.AndroidSpeechRecognizer
 import app.assister.core.startup.AppStartup
+import app.assister.data.board.OperationTransport
 import app.assister.data.board.ProfileRevisionDownload
 import app.assister.data.board.ProfileSyncCoordinator
 import app.assister.domain.api.usecase.LoadAccountTimeZoneUseCase
@@ -52,6 +53,11 @@ interface AndroidAppGraph {
 
     @DependencyGraph.Factory
     fun interface Factory {
-        fun create(@Provides context: Context, @Provides profile: DatabaseProfile, @Provides accountController: AccountController): AndroidAppGraph
+        fun create(
+            @Provides context: Context,
+            @Provides profile: DatabaseProfile,
+            @Provides accountController: AccountController,
+            @Provides transport: OperationTransport,
+        ): AndroidAppGraph
     }
 }

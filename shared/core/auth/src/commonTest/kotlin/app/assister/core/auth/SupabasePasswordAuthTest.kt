@@ -26,6 +26,38 @@ class SupabasePasswordAuthTest {
         }
     }
 
+    @Test fun registrationUsesOnlyEmailAndPasswordAndHidesDuplicates() = runBlocking {
+        val transport = FakeTransport()
+        val auth = SupabasePasswordAuth(transport)
+        suspend fun register() = auth.register(" user@example.com ", " password ")
+        assertEquals(RegistrationResult.InvalidEmail, auth.register("bad@", "password"))
+        assertEquals(RegistrationResult.WeakPassword, auth.register("user@example.com", "short"))
+        assertEquals("", transport.path)
+        transport.response = AuthResponse(200, """{"id":"11111111-aaaa-4aaa-8aaa-111111111111","email":"user@example.com"}""")
+        assertEquals(RegistrationResult.CheckEmail, register())
+        assertEquals("/auth/v1/signup", transport.path)
+        val body = Json.parseToJsonElement(transport.body!!).jsonObject
+        assertEquals(setOf("email", "password"), body.keys)
+        assertEquals("user@example.com", body["email"]!!.jsonPrimitive.content)
+        assertEquals(" password ", body["password"]!!.jsonPrimitive.content)
+        assertEquals(null, transport.token)
+        for ((code, result) in mapOf(
+            "user_already_exists" to RegistrationResult.CheckEmail,
+            "weak_password" to RegistrationResult.WeakPassword,
+            "signup_disabled" to RegistrationResult.Disabled,
+            "email_address_not_authorized" to RegistrationResult.DeliveryFailed,
+        )) {
+            transport.response = AuthResponse(422, """{"error_code":"$code"}""")
+            assertEquals(result, register())
+        }
+        transport.response = AuthResponse(200, """{"access_token":"unexpected"}""")
+        assertEquals(RegistrationResult.InvalidResponse, register())
+        transport.response = AuthResponse(429, "")
+        assertEquals(RegistrationResult.RateLimited, register())
+        transport.failure = IllegalStateException("offline")
+        assertEquals(RegistrationResult.Network, register())
+    }
+
     @Test fun signsInExistingUserAndRedactsSecrets() = runBlocking {
         val transport = FakeTransport().apply {
             response = AuthResponse(200, """{"access_token":"access-secret","refresh_token":"refresh-secret","expires_in":3600,"user":{"id":"11111111-aaaa-4aaa-8aaa-111111111111","email":"user@example.com"}}""")

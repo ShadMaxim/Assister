@@ -15,6 +15,9 @@ data class SyncObjectName(val id: String, val title: String)
 /** Хранилище пакетов. Транспорт и преобразование старой истории сюда не подключены. */
 @Dao
 abstract class SyncQueueDao {
+    @Query("SELECT COALESCE(MAX(sequence), 0) FROM sync_queue WHERE account_id=:owner AND workspace_id=:space AND state='pending'")
+    abstract fun pendingTail(owner: String, space: String): Flow<Long>
+
     @Query("SELECT * FROM sync_queue WHERE account_id=:owner AND state IN ('pending','rejected') ORDER BY sequence")
     abstract suspend fun outstandingForExit(owner: String): List<SyncQueueEntity>
 

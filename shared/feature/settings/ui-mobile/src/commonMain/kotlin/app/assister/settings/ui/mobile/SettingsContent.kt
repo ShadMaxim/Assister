@@ -14,5 +14,5 @@ fun SettingsContent(component: SettingsComponent, modifier: Modifier = Modifier)
             LogoutPanel(dialog, component::cancelLogout, component::waitForSync, component::discardAndSignOut)
         }
     }
-    SettingsScreen(state, component::setZone, component::setHideCompleted, component::setSpeechContextEnabled, component::exportProfile, component::retry, modifier, component::signIn, component::signOut, component::signOutEverywhere, component::startDeletion)
+    SettingsScreen(state, component::setZone, component::setHideCompleted, component::setSpeechContextEnabled, component::exportProfile, component::retry, modifier, component::signIn, component::signOut, component::signOutEverywhere, component::startDeletion, component::register, component::recover, component::requestEmailCode)
 }

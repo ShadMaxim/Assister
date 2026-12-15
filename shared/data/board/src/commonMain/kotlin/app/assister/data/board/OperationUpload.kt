@@ -5,9 +5,9 @@ import app.assister.core.database.entity.SyncQueueEntity
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.*
 
-internal class SyncConnectionFailure : Exception()
+class SyncConnectionFailure : Exception()
 
-internal fun interface OperationTransport {
+fun interface OperationTransport {
     suspend fun postRpc(rpc: String, body: String, accessToken: String): SyncRpcResponse
 }
 
@@ -43,6 +43,12 @@ private val signatures = mapOf(
 internal sealed interface UploadResult {
     data object Accepted : UploadResult
     data object Deferred : UploadResult
+    class RecurringDuplicate(
+        val existingId: String,
+        val template: String,
+        val week: String,
+        val localIds: Set<String>,
+    ) : UploadResult
     class ClosedWeek(val row: CardConflictEntity) : UploadResult
     class Deleted(val row: CardConflictEntity) : UploadResult
     class Rejected(val code: String) : UploadResult
@@ -83,14 +89,16 @@ internal class OperationUpload(private val packet: SyncQueueEntity) {
         }
     }
 
-    fun blockedBy(blocked: Set<String>): Boolean {
-        if (targets.any(blocked::contains)) return true
+    val references: Set<String> = buildSet {
+        addAll(targets)
         for (key in listOf("p_project", "p_column", "p_target", "p_card", "p_label", "p_template")) {
-            if (key in params && params.optionalText(key) in blocked) return true
+            if (key in params) params.optionalText(key)?.let { add(it) }
         }
-        if (rpc == "y01_create_recurring_instance" && params.objectAt("p_snapshot").text("column_id") in blocked) return true
-        return (params["p_payload"] as? JsonObject)?.get("card_id")?.jsonPrimitive?.content in blocked
+        if (rpc == "y01_create_recurring_instance") add(params.objectAt("p_snapshot").text("column_id"))
+        (params["p_payload"] as? JsonObject)?.get("card_id")?.jsonPrimitive?.contentOrNull?.let { add(it) }
     }
+
+    fun blockedBy(blocked: Set<String>): Boolean = references.any(blocked::contains)
 
     suspend fun send(transport: OperationTransport, token: String): UploadResult {
         val response = try {
@@ -184,8 +192,13 @@ internal class OperationUpload(private val packet: SyncQueueEntity) {
                 rpc.endsWith("assign_label") && field("link_id").isNullOrBlank() -> invalid
                 else -> UploadResult.Accepted
             }
-            "duplicate" -> if (rpc == "y01_create_recurring_instance" && !field("existing_card_id").isNullOrBlank())
-                UploadResult.Deferred else invalid
+            "duplicate" -> {
+                val id = field("existing_card_id")
+                if (rpc != "y01_create_recurring_instance" || id.isNullOrBlank() || id.length > 512 ||
+                    obj?.keys != setOf("status", "existing_card_id") || id in targets
+                ) return invalid
+                UploadResult.RecurringDuplicate(id, params.text("p_template"), params.text("p_week"), targets)
+            }
             "already_returned" -> if (rpc == "y01_return_archived_card") UploadResult.Rejected(status) else invalid
             "already_restored" -> if (rpc == "y01_restore_deleted_card") UploadResult.Accepted else invalid
             "conflict", "archive_changed", "project_archived", "unavailable" -> UploadResult.Rejected(status)

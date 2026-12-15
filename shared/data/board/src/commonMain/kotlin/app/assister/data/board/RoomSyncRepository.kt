@@ -43,12 +43,40 @@ class RoomSyncRepository(
         workspace ?: saved ?: "unresolved"
     }.distinctUntilChanged()
 
+    private val automatic = dao.observeMeta("sync.automatic").map { it == "1" }.distinctUntilChanged()
+
+    override suspend fun setAutomatic(enabled: Boolean) = withContext(dispatchers.io) {
+        check(account != null)
+        board.upsertMeta("sync.automatic", if (enabled) "1" else "0")
+    }
+
+    override suspend fun monitorAutomatic() {
+        val owner = account ?: return
+        val profile = cloud ?: return
+        withContext(dispatchers.io) {
+            combine(automatic, controller.status, spaces, profile.signingOut) { enabled, session, space, exiting ->
+                val signedIn = (session as? AccountStatus.SignedIn)?.userId.equals(owner, true)
+                space.takeIf { enabled && signedIn && !exiting && it != "unresolved" }
+            }.distinctUntilChanged().collectLatest { space ->
+                if (space != null) monitorRevisions(
+                    pending = dao.pendingTail(owner, space),
+                    signals = coordinator.signalsFor(owner),
+                    changed = {
+                        val cursor = board.meta("sync.download_revision")?.toLongOrNull()
+                        cursor == null || coordinator.changed(owner, cursor)
+                    },
+                    exchange = ::synchronize,
+                )
+            }
+        }
+    }
+
     override fun status(): Flow<SyncStatus> {
         if (account == null) return flowOf(SyncStatus(local = true))
         val revisions = dao.observeMeta("sync.download_revision")
-        return combine(controller.status, spaces, revisions, dao.observeMeta(IMPORT_KEY)) { state, space, revision, transfer ->
+        return combine(controller.status, spaces, revisions, dao.observeMeta(IMPORT_KEY), automatic) { state, space, revision, transfer, enabled ->
             val session = (state as? AccountStatus.SignedIn)?.takeIf { it.userId.equals(account, true) }
-            SyncStatus(false, session?.email, space != "unresolved", revision?.toLongOrNull(), transfer)
+            SyncStatus(false, session?.email, space != "unresolved", revision?.toLongOrNull(), transfer, enabled)
         }.distinctUntilChanged()
     }
 
@@ -207,7 +235,9 @@ class RoomSyncRepository(
     override suspend fun synchronize() = runSession(null)
     override suspend fun retry(operationId: String) { runSession(operationId) }
 
-    private suspend fun runSession(id: String?) = withContext(dispatchers.io) {
+    private suspend fun runSession(id: String?) = coordinator.serialized { recordSession(id) }
+
+    private suspend fun recordSession(id: String?) = withContext(dispatchers.io) {
         val owner = checkNotNull(account)
         val space = spaces.first()
         val report = if (id == null) coordinator.synchronize() else coordinator.retry(id)

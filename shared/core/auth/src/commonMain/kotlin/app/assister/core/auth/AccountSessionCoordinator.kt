@@ -27,13 +27,15 @@ interface AccountProfileSwitcher {
 sealed interface AccountStatus {
     data object Deleted : AccountStatus
     data object Local : AccountStatus
+    data class Recovery(val email: String, val changed: Boolean = false) : AccountStatus
+    data class CheckEmail(val email: String) : AccountStatus
     data object SigningIn : AccountStatus
     data object SigningOut : AccountStatus
     data class SignedIn(val userId: String, val email: String, val error: AccountError? = null) : AccountStatus
     data class LocalError(val reason: AccountError) : AccountStatus
 }
 
-enum class AccountError { DeleteExpired, DeleteChanged, DeleteUnknown, DeleteCleanup, InvalidCredentials, RateLimited, Network, InvalidResponse, ProfileUnavailable, RemoteSignOutUnavailable, GlobalRejected, GlobalUnconfirmed, GlobalCleanupFailed, SecureStorageUnavailable, SessionExpired, UnsentChanges, QueueUnavailable }
+enum class AccountError { InvalidRecovery, ExpiredRecovery, RecoveryUnknown, RecoveryPasswordRejected, InvalidEmail, WeakPassword, RegistrationDisabled, DeliveryFailed, EmailUnconfirmed, DeleteExpired, DeleteChanged, DeleteUnknown, DeleteCleanup, InvalidCredentials, RateLimited, Network, InvalidResponse, ProfileUnavailable, RemoteSignOutUnavailable, GlobalRejected, GlobalUnconfirmed, GlobalCleanupFailed, SecureStorageUnavailable, SessionExpired, UnsentChanges, QueueUnavailable }
 
 /**
  * Работает в области приложения, переживающей пересоздание графа профиля.
@@ -59,6 +61,78 @@ class AccountSessionCoordinator(
         session?.takeIf { it.userId == accountId && mutableStatus.value is AccountStatus.SignedIn }?.accessToken
     }
 
+    internal suspend fun recover(action: RecoveryAction) = lock.withLock {
+        if (session != null) return@withLock
+        if (store != null && recoverDeletion(store)) return@withLock
+        mutableStatus.value = AccountStatus.SigningIn
+        try {
+            mutableStatus.value = auth.recover(action)
+        } catch (e: CancellationException) {
+            mutableStatus.value = AccountStatus.Local
+            throw e
+        }
+    }
+
+    internal suspend fun register(email: String, password: String) = lock.withLock {
+        if (session != null) return@withLock
+        if (store != null && recoverDeletion(store)) return@withLock
+        mutableStatus.value = AccountStatus.SigningIn
+        val result = try { auth.register(email, password) } catch (e: CancellationException) {
+            mutableStatus.value = AccountStatus.Local
+            throw e
+        }
+        mutableStatus.value = when (result) {
+            RegistrationResult.CheckEmail -> AccountStatus.CheckEmail(email.trim())
+            RegistrationResult.InvalidEmail -> AccountStatus.LocalError(AccountError.InvalidEmail)
+            RegistrationResult.WeakPassword -> AccountStatus.LocalError(AccountError.WeakPassword)
+            RegistrationResult.Disabled -> AccountStatus.LocalError(AccountError.RegistrationDisabled)
+            RegistrationResult.RateLimited -> AccountStatus.LocalError(AccountError.RateLimited)
+            RegistrationResult.DeliveryFailed -> AccountStatus.LocalError(AccountError.DeliveryFailed)
+            RegistrationResult.Network -> AccountStatus.LocalError(AccountError.Network)
+            RegistrationResult.InvalidResponse -> AccountStatus.LocalError(AccountError.InvalidResponse)
+        }
+    }
+
+    internal suspend fun verifyEmailCode(email: String, code: String): CodeOutcome = lock.withLock {
+        if (session != null || (store != null && recoverDeletion(store))) return@withLock CodeOutcome.Refused(EmailCodeError.InvalidResponse)
+        mutableStatus.value = AccountStatus.SigningIn
+        try {
+            auth.verifyEmailCode(email, code, ::openSession)
+        } finally {
+            if (mutableStatus.value == AccountStatus.SigningIn) mutableStatus.value = AccountStatus.Local
+        }
+    }
+
+    private suspend fun openSession(authenticated: AuthSession): Unit = withContext(NonCancellable) {
+        if (store != null) {
+            val saved = try {
+                val now = epochSeconds()
+                val duration = authenticated.expiresInSeconds
+                now > 0 && duration <= Long.MAX_VALUE - now && store.write(
+                    StoredSessionCodec.encode(StoredAuthSession(authenticated, now + duration))
+                )
+            } catch (_: Exception) { false }
+            if (!saved) {
+                mutableStatus.value = AccountStatus.LocalError(AccountError.SecureStorageUnavailable)
+                auth.signOut(authenticated.accessToken)
+                return@withContext
+            }
+        }
+        try {
+            profiles.openAccount(authenticated.userId, auth.personalWorkspace(authenticated))
+            session = authenticated
+            mutableStatus.value = AccountStatus.SignedIn(authenticated.userId, authenticated.email)
+        } catch (_: Exception) {
+            // Никакая неподтверждённая или закрытая сессия не публикуется в UI.
+            session = null
+            runCatching { profiles.openLocal() }
+            mutableStatus.value = AccountStatus.LocalError(AccountError.ProfileUnavailable)
+            // Удалённая сессия могла создаться, но профиль не открылся.
+            runCatching { store?.clear() }
+            auth.signOut(authenticated.accessToken)
+        }
+    }
+
     suspend fun signIn(email: String, password: String) = lock.withLock {
         if (session != null) return@withLock
         if (store != null && recoverDeletion(store)) return@withLock
@@ -68,35 +142,8 @@ class AccountSessionCoordinator(
             throw e
         }
         when (result) {
-            is SignInResult.Success -> withContext(NonCancellable) {
-                if (store != null) {
-                    val saved = try {
-                        val now = epochSeconds()
-                        val duration = result.session.expiresInSeconds
-                        now > 0 && duration <= Long.MAX_VALUE - now && store.write(
-                            StoredSessionCodec.encode(StoredAuthSession(result.session, now + duration))
-                        )
-                    } catch (_: Exception) { false }
-                    if (!saved) {
-                        mutableStatus.value = AccountStatus.LocalError(AccountError.SecureStorageUnavailable)
-                        auth.signOut(result.session.accessToken)
-                        return@withContext
-                    }
-                }
-                try {
-                    profiles.openAccount(result.session.userId, auth.personalWorkspace(result.session))
-                    session = result.session
-                    mutableStatus.value = AccountStatus.SignedIn(result.session.userId, result.session.email)
-                } catch (_: Exception) {
-                    // Никакая неподтверждённая или закрытая сессия не публикуется в UI.
-                    session = null
-                    runCatching { profiles.openLocal() }
-                    mutableStatus.value = AccountStatus.LocalError(AccountError.ProfileUnavailable)
-                    // Удалённая сессия могла создаться, но профиль не открылся.
-                    runCatching { store?.clear() }
-                    auth.signOut(result.session.accessToken)
-                }
-            }
+            is SignInResult.Success -> openSession(result.session)
+            SignInResult.EmailUnconfirmed -> mutableStatus.value = AccountStatus.LocalError(AccountError.EmailUnconfirmed)
             SignInResult.InvalidCredentials -> mutableStatus.value = AccountStatus.LocalError(AccountError.InvalidCredentials)
             SignInResult.RateLimited -> mutableStatus.value = AccountStatus.LocalError(AccountError.RateLimited)
             SignInResult.Unavailable -> mutableStatus.value = AccountStatus.LocalError(AccountError.Network)
@@ -198,7 +245,7 @@ class AccountSessionCoordinator(
             }
             val fresh = when (val result = auth.signIn(current.email, password)) {
                 is SignInResult.Success -> result.session
-                SignInResult.InvalidCredentials -> return@withContext resume(current, AccountError.InvalidCredentials)
+                SignInResult.EmailUnconfirmed, SignInResult.InvalidCredentials -> return@withContext resume(current, AccountError.InvalidCredentials)
                 SignInResult.RateLimited -> return@withContext resume(current, AccountError.RateLimited)
                 else -> return@withContext resume(current, AccountError.Network)
             }

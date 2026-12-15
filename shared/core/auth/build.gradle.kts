@@ -9,6 +9,7 @@ kotlin {
             implementation(libs.coroutines.core)
             implementation(projects.shared.core.platform.api)
         }
+        commonTest.dependencies { implementation(libs.coroutines.test) }
         val jvmAndAndroidMain by creating { dependsOn(commonMain.get()) }
         desktopMain {
             dependsOn(jvmAndAndroidMain)

@@ -13,6 +13,9 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 
+fun defaultSyncTransport(): OperationTransport =
+    HttpsRevisionPageTransport(AssisterAuthConfig.PROJECT_URL, AssisterAuthConfig.PUBLISHABLE_KEY)
+
 @BindingContainer
 @ContributesTo(AppScope::class)
 object RevisionDownloadBindings {
@@ -24,9 +27,11 @@ object RevisionDownloadBindings {
         clock: Clock,
         account: AccountController,
         download: ProfileRevisionDownload,
+        transport: OperationTransport,
     ): ProfileSyncCoordinator = ProfileSyncCoordinator(
         profile, database, clock, download, (account as? AccountSyncAccess) ?: AccountSyncAccess { null },
-        HttpsRevisionPageTransport(AssisterAuthConfig.PROJECT_URL, AssisterAuthConfig.PUBLISHABLE_KEY),
+        transport,
+        if (transport is HttpsRevisionPageTransport) SupabaseSignals else RevisionSignals { _, _ -> kotlinx.coroutines.flow.emptyFlow() },
     )
 
     @Provides
@@ -37,16 +42,16 @@ object RevisionDownloadBindings {
         clock: Clock,
         dispatchers: AppDispatchers,
         account: AccountController,
+        transport: OperationTransport,
     ): ProfileRevisionDownload {
-        val transport = HttpsRevisionPageTransport(AssisterAuthConfig.PROJECT_URL, AssisterAuthConfig.PUBLISHABLE_KEY)
         return ProfileRevisionDownload(
             profile = profile,
             database = database,
             clock = clock,
             dispatchers = dispatchers,
             access = (account as? AccountSyncAccess) ?: AccountSyncAccess { null },
-            revisions = RevisionPageClient(transport),
-            snapshots = SnapshotPageClient(transport),
+            revisions = RevisionPageClient { body, token -> transport.postRpc("y02_read_changes", body, token) },
+            snapshots = SnapshotPageClient { body, token -> transport.postRpc("y04_read_snapshot", body, token) },
         )
     }
 }

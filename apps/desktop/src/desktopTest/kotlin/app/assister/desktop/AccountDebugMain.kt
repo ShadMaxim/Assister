@@ -8,7 +8,9 @@ fun main() {
     System.setProperty("user.home", home.toString())
     System.setProperty("java.util.prefs.PreferencesFactory", ProfileWindowTestPreferencesFactory::class.java.name)
     try {
-        startApplication()
+        if (System.getProperty("assister.testEmailCode") == "true") {
+            startApplication(authTransport = DesktopEmailCodeTransport())
+        } else startApplication()
     } finally {
         home.toFile().deleteRecursively()
     }

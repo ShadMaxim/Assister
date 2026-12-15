@@ -36,3 +36,13 @@ class DefaultRetrySyncOperationUseCase(private val repository: SyncRepository) :
 class DefaultResolveCardConflictUseCase(private val repository: SyncRepository) : ResolveCardConflictUseCase {
     override suspend fun invoke(operationId: String, action: ConflictAction) = repository.resolve(operationId, action)
 }
+
+@ContributesBinding(AppScope::class)
+class DefaultSetAutomaticSyncUseCase(private val repository: SyncRepository) : SetAutomaticSyncUseCase {
+    override suspend fun invoke(enabled: Boolean) = repository.setAutomatic(enabled)
+}
+
+@ContributesBinding(AppScope::class)
+class DefaultMonitorAutomaticSyncUseCase(private val repository: SyncRepository) : MonitorAutomaticSyncUseCase {
+    override suspend fun invoke() = repository.monitorAutomatic()
+}

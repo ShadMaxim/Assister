@@ -1,5 +1,6 @@
 package app.assister.settings.impl
 
+import app.assister.core.auth.RecoveryAction
 import app.assister.core.coroutines.AppDispatchers
 import app.assister.core.speech.SpeechPermission
 import app.assister.core.decompose.componentScope
@@ -57,7 +58,7 @@ class DefaultSettingsComponent internal constructor(factory: SettingsStoreFactor
                 val sync = state.activeSync
                 settings.copy(workspaceReady = sync?.workspaceReady, revision = sync?.revision)
             }
-            .copy(exportBusy = state.exportBusy, exportPath = state.exportPath, exportError = state.exportError, accountEmail = state.accountEmail, accountBusy = state.accountBusy, accountError = state.accountError, logout = state.logout, deletion = state.deletion, accountDeleted = state.accountDeleted)
+            .copy(exportBusy = state.exportBusy, exportPath = state.exportPath, exportError = state.exportError, emailCode = state.emailCode, recovery = state.recovery, confirmationEmail = state.confirmationEmail, accountEmail = state.accountEmail, accountBusy = state.accountBusy, accountError = state.accountError, logout = state.logout, deletion = state.deletion, accountDeleted = state.accountDeleted)
     }
     override fun setZone(value: String) = store.accept(SettingsStore.Intent.Zone(value))
     override fun setHideCompleted(value: Boolean) = store.accept(SettingsStore.Intent.Filter(value))
@@ -67,6 +68,10 @@ class DefaultSettingsComponent internal constructor(factory: SettingsStoreFactor
     override fun setBackgroundMode(value: Boolean) = store.accept(SettingsStore.Intent.BackgroundMode(value))
     override fun setLaunchAtLogin(value: Boolean) = store.accept(SettingsStore.Intent.LaunchAtLogin(value))
     override fun exportProfile() = store.accept(SettingsStore.Intent.Export)
+    override fun verifyEmailCode(email: String, code: String) = store.accept(SettingsStore.Intent.VerifyCode(email, code))
+    override fun requestEmailCode(email: String) = store.accept(SettingsStore.Intent.RequestCode(email))
+    override fun recover(action: RecoveryAction) = store.accept(SettingsStore.Intent.Recover(action))
+    override fun register(email: String, password: String) = store.accept(SettingsStore.Intent.Register(email, password))
     override fun signIn(email: String, password: String) = store.accept(SettingsStore.Intent.SignIn(email, password))
     override fun signOut() = store.accept(SettingsStore.Intent.SignOut)
     override fun startDeletion() = store.accept(SettingsStore.Intent.StartDeletion)

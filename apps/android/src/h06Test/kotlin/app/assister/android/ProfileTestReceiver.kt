@@ -19,6 +19,8 @@ import dev.zacsweers.metro.createGraphFactory
 import android.content.Intent
 import android.util.Log
 import app.assister.core.auth.AccountError
+import app.assister.core.auth.RecoveryAction
+import app.assister.core.auth.AssisterAuthConfig
 import app.assister.core.auth.AccountStatus
 import app.assister.core.auth.AndroidProtectedSessionStore
 import app.assister.core.auth.ProtectedSessionRead
@@ -43,12 +45,107 @@ class ProfileTestReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (context.packageName != "app.assister.android.h06test") return
         val command = intent.getStringExtra("profile")
-        if (command !in setOf("a24Global", "a22Discard", "a22Delete", "a22Recover", "a21Prepare", "a21Restart", "local", "a", "b", "seedReminder", "graphFailure", "deliverLocal", "deliverA", "deliverB", "micDialog", "watchActivity", "recreateActivity", "pickerSwitchRace", "secureStore", "authSeed", "authCheck", "authLoggedOut")) return
+        if (command !in setOf("h03Code", "h15Recover", "h14Register", "y06Auto", "a23Loss", "a23Retry", "a24Global", "a22Discard", "a22Delete", "a22Recover", "a21Prepare", "a21Restart", "local", "a", "b", "seedReminder", "graphFailure", "deliverLocal", "deliverA", "deliverB", "micDialog", "watchActivity", "recreateActivity", "pickerSwitchRace", "secureStore", "authSeed", "authCheck", "authLoggedOut")) return
         val pending = goAsync()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         scope.launch {
             try {
                 when (command) {
+                    "h03Code" -> withTimeout(12_000) {
+                        val app = context.applicationContext as ProfileTestApplication
+                        val controller = app.graph.accountController
+                        controller.status.first { it == AccountStatus.Local }
+                        val state = checkNotNull(controller.emailCode)
+                        repeat(2) { controller.requestEmailCode("a@example.invalid") }
+                        state.first { it.sent && it.retrySeconds == 60 }
+                        state.first { it.retrySeconds in 1..59 }
+                        controller.requestEmailCode("A@example.invalid")
+                        kotlinx.coroutines.delay(200)
+                        check(app.codeRequests == 1)
+                        controller.requestEmailCode("b@example.invalid")
+                        state.first { it.sent && it.email == "b@example.invalid" }
+                        check(app.codeRequests == 2 && app.isLocalProfile)
+                        check(AndroidProtectedSessionStore(context).read() == ProtectedSessionRead.Missing)
+                        Log.i("H06Test", "H03_CODE_OK")
+                    }
+                    "h15Recover" -> withTimeout(20_000) {
+                        val app = context.applicationContext as ProfileTestApplication
+                        val coordinator = app.accountCoordinator
+                        val status = coordinator.status
+                        app.prepareProfile()
+                        app.profileReady.first { it }
+                        status.first { it == AccountStatus.Local }
+                        val email = "a@example.invalid"
+                        coordinator.signIn(email, "old-password")
+                        val original = status.value as AccountStatus.SignedIn
+                        app.profileReady.first { it }
+                        val project = ProjectEntity(
+                            "33333333-aaaa-4aaa-8aaa-111111111111", "H15", "a", false,
+                            createdAt = 1, updatedAt = 1, deletedAt = null,
+                        )
+                        app.graph.boardDao.createProject(project, emptyList(), emptyList())
+                        coordinator.signOut()
+                        check(app.isLocalProfile)
+                        val controller = app.graph.accountController
+                        controller.recover(RecoveryAction.Request(email))
+                        check(status.first { it is AccountStatus.Recovery || it is AccountStatus.LocalError } == AccountStatus.Recovery(email))
+                        kotlinx.coroutines.yield()
+                        val base = AssisterAuthConfig.PROJECT_URL
+                        val link = "$base/auth/v1/verify?type=recovery&token=" + "a".repeat(64)
+                        val reset = RecoveryAction.Reset(email, link, "test-new-password")
+                        controller.recover(reset)
+                        check(status.first { it == AccountStatus.Recovery(email, true) || it is AccountStatus.LocalError } == AccountStatus.Recovery(email, true)) { status.value.toString() }
+                        kotlinx.coroutines.yield()
+                        check(app.isLocalProfile && app.recoveryClosed)
+                        check(AndroidProtectedSessionStore(context).read() == ProtectedSessionRead.Missing)
+                        controller.recover(reset)
+                        status.first { it == AccountStatus.LocalError(AccountError.ExpiredRecovery) }
+                        coordinator.signIn(email, "old-password")
+                        check(status.value == AccountStatus.LocalError(AccountError.InvalidCredentials))
+                        coordinator.signIn(email, "test-new-password")
+                        check((status.value as AccountStatus.SignedIn).userId == original.userId)
+                        app.profileReady.first { it }
+                        check(app.graph.boardDao.observeProjects().first().single().name == "H15")
+                        Log.i("H06Test", "H15_RECOVERY_OK")
+                    }
+                    "h14Register" -> withTimeout(20_000) {
+                        val app = context.applicationContext as ProfileTestApplication
+                        val status = app.accountCoordinator.status
+                        app.prepareProfile()
+                        app.profileReady.first { it }
+                        status.first { it == AccountStatus.Local }
+                        val local = app.graph.boardDao
+                        val project = ProjectEntity(
+                            "33333333-aaaa-4aaa-8aaa-111111111111", "H14", "a", false,
+                            createdAt = 1, updatedAt = 1, deletedAt = null,
+                        )
+                        local.createProject(project, emptyList(), emptyList())
+                        val controller = app.graph.accountController
+                        repeat(2) { controller.register("a@example.invalid", "fake-password") }
+                        status.first { it is AccountStatus.CheckEmail }
+                        check(app.registrationRequests == 1 && app.isLocalProfile)
+                        check(AndroidProtectedSessionStore(context).read() == ProtectedSessionRead.Missing)
+                        app.accountCoordinator.signIn("a@example.invalid", "fake-password")
+                        check(status.value == AccountStatus.LocalError(AccountError.EmailUnconfirmed))
+                        check(app.isLocalProfile && local.projectCount() == 1)
+                        app.awaitingConfirmation = false
+                        app.accountCoordinator.signIn("a@example.invalid", "fake-password")
+                        check(status.value is AccountStatus.SignedIn)
+                        app.profileReady.first { it }
+                        check(!app.isLocalProfile && app.graph.boardDao.projectCount() == 0)
+                        check(AndroidProtectedSessionStore(context).read() is ProtectedSessionRead.Found)
+                        app.accountCoordinator.signOut()
+                        app.prepareProfile()
+                        app.profileReady.first { it }
+                        check(app.isLocalProfile && app.graph.boardDao.observeProjects().first().single().name == "H14")
+                        Log.i("H06Test", "H14_REGISTER_OK")
+                    }
+                    "y06Auto" -> withTimeout(15_000) {
+                        (context.applicationContext as ProfileTestApplication).checkAutomaticSync()
+                    }
+                    "a23Loss", "a23Retry" -> withTimeout(20_000) {
+                        (context.applicationContext as ProfileTestApplication).checkSync(command == "a23Retry")
+                    }
                     "a24Global", "a22Discard", "a22Delete", "a22Recover" -> withTimeout(25_000) {
                         val app = context.applicationContext as ProfileTestApplication
                         when (command) {
@@ -249,7 +346,7 @@ class ProfileTestReceiver : BroadcastReceiver() {
                         val isolated = object : ContextWrapper(context.applicationContext) {
                             override fun getFilesDir() = root
                         }
-                        val manager = AndroidProfileGraphs(isolated, createGraphFactory<AndroidAppGraph.Factory>())
+                        val manager = AndroidProfileGraphs(isolated, createGraphFactory<AndroidAppGraph.Factory>(), TestSyncTransport(isolated))
                         try {
                             val old = manager.switchTo(DatabaseProfile.Local) {}
                             var failed = false

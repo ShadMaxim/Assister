@@ -1,4 +1,5 @@
 [versions]
+okhttp = "5.3.0"
 kotlin = "2.4.21"
 compose = "1.12.2"
 material3 = "1.9.0"
@@ -27,6 +28,7 @@ jna = "5.17.0"
 konsist = "0.18.1"
 
 [libraries]
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose" }
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }

@@ -92,6 +92,11 @@ private fun SettingsSection(
             Text("СИНХРОНИЗАЦИЯ", style = AssisterTheme.typography.label, color = colors.textMuted)
             SyncBadge(state)
             Details(state)
+            if (state.email != null && !state.refreshOnly && !state.busy && !state.importBusy && state.preview == null && state.selected == null) {
+                Action(if (state.automatic) "Выключить автообмен" else "Включить автообмен") {
+                    send(SyncIntent.SetAutomatic(!state.automatic))
+                }
+            }
             if (state.email != null) Meta("Последний успех · ${state.lastSuccess ?: "ещё не было"}")
             Row(horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
                 Action("Подробнее", Modifier.focusRequester(focus), onClick = open)
@@ -132,7 +137,7 @@ internal fun ProfileImportSection(state: SyncUiState, send: (SyncIntent) -> Unit
                 )
                 if (preview.names.isNotEmpty()) ImportText(preview.names.joinToString())
                 ImportText("Проектов — ${preview.names.size}, карточек — ${preview.cards}, архивных недель — ${preview.weeks}.")
-                ImportText("Оригинал останется на устройстве. Копия отправится при ручной синхронизации. Если ID или недели совпадут, перенос отменится.")
+                ImportText("Оригинал останется на устройстве. Копия отправится при следующей синхронизации. Если ID или недели совпадут, перенос отменится.")
                 Row(horizontalArrangement = Arrangement.spacedBy(AssisterSpacing.s)) {
                     Action("Подготовить копию", primary = true) { send(SyncIntent.ConfirmImport) }
                     Action("Отмена") { send(SyncIntent.CancelImport) }

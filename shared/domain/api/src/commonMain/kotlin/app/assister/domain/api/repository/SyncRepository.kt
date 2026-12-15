@@ -4,6 +4,8 @@ import app.assister.domain.api.model.*
 import kotlinx.coroutines.flow.Flow
 
 interface SyncRepository {
+    suspend fun setAutomatic(enabled: Boolean)
+    suspend fun monitorAutomatic()
     fun status(): Flow<SyncStatus>
     fun changes(): Flow<List<UnsentChange>>
     fun history(): Flow<List<SyncSession>>

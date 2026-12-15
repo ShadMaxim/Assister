@@ -38,6 +38,7 @@ internal fun syncUiState(profile: SyncStatus, rows: List<UnsentChange>, sessions
         login -> "Для обмена войдите в аккаунт. Локальные правки сохранены."
         !profile.workspaceReady -> "Не удалось определить рабочее пространство аккаунта."
         result != null && result != SyncOutcome.Success -> result.description()
+        profile.automatic -> "Автообмен включён, пока приложение активно."
         pending > 0 -> "Изменения сохранены на устройстве. Запустите синхронизацию, чтобы отправить их."
         else -> "Обмен с сервером запускается вручную."
     }
@@ -46,6 +47,7 @@ internal fun syncUiState(profile: SyncStatus, rows: List<UnsentChange>, sessions
         tone = tone,
         detail = detail,
         email = profile.email,
+        automatic = profile.automatic,
         revision = profile.revision,
         lastSuccess = last?.lastSuccess?.let(::time),
         changes = rows.map {
@@ -82,7 +84,7 @@ internal fun syncUiState(profile: SyncStatus, rows: List<UnsentChange>, sessions
             null -> null
             "accepted" -> "Локальные проекты перенесены. Исходная копия осталась на устройстве."
             else -> when (val code = rows.find { it.id == id }?.rejection) {
-                null -> "Копия подготовлена. Нажмите «Синхронизировать», чтобы отправить её."
+                null -> if (profile.automatic) "Копия в очереди автообмена." else "Копия подготовлена. Нажмите «Синхронизировать», чтобы отправить её."
                 "conflict" -> "Перенос отменён. В аккаунте уже есть совпадающие записи или архивные недели. Данные не перезаписаны."
                 else -> "Перенос отклонён. ${rejection(code)}"
             }

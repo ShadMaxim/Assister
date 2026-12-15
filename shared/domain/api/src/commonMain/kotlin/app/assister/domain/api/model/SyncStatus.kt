@@ -6,6 +6,7 @@ data class SyncStatus(
     val workspaceReady: Boolean = false,
     val revision: Long? = null,
     val importOperation: String? = null,
+    val automatic: Boolean = false,
 )
 
 data class UnsentChange(

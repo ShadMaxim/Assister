@@ -39,6 +39,14 @@ class SyncRenderTest {
                 .single { it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == "Подготовить копию" }
             requireNotNull(button.config[SemanticsActions.OnClick].action)()
             assertEquals(listOf<SyncIntent>(SyncIntent.ConfirmImport), intents)
+            component.uiState.value = component.uiState.value.copy(preview = null, automatic = true,
+                detail = "Автообмен включён, пока приложение активно.")
+            repeat(4) { scene.render().close() }
+            scene.render().use { File(dir, "y06.png").writeBytes(requireNotNull(it.encodeToData(EncodedImageFormat.PNG)).bytes) }
+            val toggle = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
+                .single { it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == "Выключить автообмен" }
+            requireNotNull(toggle.config[SemanticsActions.OnClick].action)()
+            assertEquals(SyncIntent.SetAutomatic(false), intents.last())
         } finally {
             scene.close()
         }

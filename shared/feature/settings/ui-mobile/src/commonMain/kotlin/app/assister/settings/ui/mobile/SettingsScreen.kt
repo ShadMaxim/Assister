@@ -1,5 +1,6 @@
 package app.assister.settings.ui.mobile
 
+import app.assister.core.auth.RecoveryAction
 import app.assister.settings.ui.account.DeleteAccountRow
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
@@ -31,7 +32,7 @@ import app.assister.settings.ui.preview.previewSettingsExported
 import app.assister.settings.ui.preview.previewSettingsErrors
 
 @Composable
-internal fun SettingsScreen(state: SettingsState, onZone: (String) -> Unit, onFilter: (Boolean) -> Unit, onSpeechContext: (Boolean) -> Unit, onExport: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier, onSignIn: (String, String) -> Unit = { _, _ -> }, onSignOut: () -> Unit = {}, onGlobalExit: () -> Unit = {}, onDelete: () -> Unit = {}) {
+internal fun SettingsScreen(state: SettingsState, onZone: (String) -> Unit, onFilter: (Boolean) -> Unit, onSpeechContext: (Boolean) -> Unit, onExport: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier, onSignIn: (String, String) -> Unit = { _, _ -> }, onSignOut: () -> Unit = {}, onGlobalExit: () -> Unit = {}, onDelete: () -> Unit = {}, onRegister: (String, String) -> Unit = { _, _ -> }, onRecover: (RecoveryAction) -> Unit = {}, onRequestCode: (String) -> Unit = {}) {
     val colors = AssisterTheme.colors
     val type = AssisterTheme.typography
     var zonesOpen by remember { mutableStateOf(false) }
@@ -40,7 +41,7 @@ internal fun SettingsScreen(state: SettingsState, onZone: (String) -> Unit, onFi
     val syncSection = app.assister.settings.api.LocalSyncSection.current.takeIf { state.accountEmail != null }
     LazyColumn(modifier.fillMaxSize().background(colors.bgBase).padding(horizontal = AssisterSpacing.xl), state = list, verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s), contentPadding = PaddingValues(vertical = AssisterSpacing.l)) {
         item { Text("Настройки", style = type.screenTitle, color = colors.textPrimary) }
-        item { AccountSettings(state, onSignIn, onSignOut, manualSync = syncSection != null, onGlobalExit = onGlobalExit, onData = {
+        item { AccountSettings(state, onSignIn, onSignOut, onRegister = onRegister, onRecover = onRecover, onRequestCode = onRequestCode, manualSync = syncSection != null, onGlobalExit = onGlobalExit, onData = {
             scope.launch {
                 val extra = if (zonesOpen) state.zones.take(100).size else 0
                 // Перед данными идут заголовок, аккаунт, четыре строки времени и три строки голоса.

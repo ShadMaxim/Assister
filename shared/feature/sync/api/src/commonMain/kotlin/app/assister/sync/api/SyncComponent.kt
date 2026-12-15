@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 interface SyncComponent {
     val uiState: StateFlow<SyncUiState>
     fun onIntent(intent: SyncIntent)
+    fun setWindowVisible(visible: Boolean) = Unit
     fun interface Factory {
         operator fun invoke(context: ComponentContext, settings: () -> Unit): SyncComponent
     }
@@ -16,6 +17,7 @@ enum class SyncPlacement { Status, Settings, Dialog }
 interface SyncUi : RendererWithOptions<SyncComponent, SyncPlacement>
 
 sealed interface SyncIntent {
+    data class SetAutomatic(val enabled: Boolean) : SyncIntent
     data object PreviewImport : SyncIntent
     data object ConfirmImport : SyncIntent
     data object DiscardRejectedImport : SyncIntent
@@ -51,6 +53,7 @@ data class SyncUiState(
     val sessions: List<SessionItem> = emptyList(),
     val sendLabel: String? = null,
     val needsLogin: Boolean = false,
+    val automatic: Boolean = false,
     val refreshOnly: Boolean = false,
     val busy: Boolean = false,
     val open: Boolean = false,

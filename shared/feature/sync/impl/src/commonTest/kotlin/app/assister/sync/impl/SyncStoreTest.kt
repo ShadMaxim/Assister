@@ -29,9 +29,11 @@ class SyncStoreTest {
         var decision: ConflictAction? = null
         var attempts = 0
         var repeated: String? = null
+        var automatic = false
         val store = SyncStoreFactory(DefaultStoreFactory(), dispatchers, AccountTimeZoneProvider { TimeZone.UTC },
             { flowOf(SyncStatus(false, "test@example.org", true)) }, { queue }, { flowOf(emptyList()) },
             { attempts++; gate.await(); SyncOutcome.Success }, { repeated = it }, { _, action -> decision = action; ConflictResult.Finished },
+            { automatic = it },
             { action ->
                 when (action) {
                     ImportAction.Preview -> ImportResult.Preview(listOf("Дом"), 2, 1)
@@ -41,6 +43,8 @@ class SyncStoreTest {
             }).create()
         try {
             runCurrent()
+            store.accept(SyncIntent.SetAutomatic(true))
+            assertTrue(automatic)
             store.accept(SyncIntent.PreviewImport)
             assertEquals(2, store.state.preview?.cards)
             store.accept(SyncIntent.CancelImport)

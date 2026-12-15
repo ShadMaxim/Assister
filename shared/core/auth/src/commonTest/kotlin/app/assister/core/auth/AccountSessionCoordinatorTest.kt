@@ -48,6 +48,40 @@ class AccountSessionCoordinatorTest {
         }
     }
 
+    @Test fun registrationStaysLocalUntilConfirmedPasswordLogin(): Unit = runBlocking {
+        val client = Client()
+        var confirmed = false
+        var workspaceCalls = 0
+        val transport = object : AuthTransport {
+            override suspend fun post(path: String, body: String?, bearerToken: String?): AuthResponse = when (path) {
+                "/auth/v1/signup" -> AuthResponse(200, """{"id":"11111111-aaaa-4aaa-8aaa-111111111111","email":"user@example.com"}""")
+                "/auth/v1/token?grant_type=password" -> if (confirmed) AuthResponse(200, sessionJson)
+                    else AuthResponse(400, """{"error_code":"email_not_confirmed"}""")
+                WORKSPACE_RPC -> {
+                    workspaceCalls++
+                    assertEquals("access", bearerToken)
+                    AuthResponse(200, """[{"workspace_id":"22222222-aaaa-4aaa-8aaa-111111111111","time_zone":"Europe/Minsk"}]""")
+                }
+                else -> error("Unexpected request")
+            }
+        }
+        val auth = SupabasePasswordAuth(transport) { "Europe/Minsk" }
+        val coordinator = AccountSessionCoordinator(auth, client, client) { 1000L }
+        coordinator.register(" user@example.com ", "password")
+        assertEquals(AccountStatus.CheckEmail("user@example.com"), coordinator.status.value)
+        assertNull(client.encoded)
+        coordinator.signIn("user@example.com", "password")
+        assertEquals(AccountStatus.LocalError(AccountError.EmailUnconfirmed), coordinator.status.value)
+        assertEquals(0, workspaceCalls)
+        assertNull(client.encoded)
+        check(client.local)
+        confirmed = true
+        coordinator.signIn("user@example.com", "password")
+        assertIs<AccountStatus.SignedIn>(coordinator.status.value)
+        assertEquals(1, workspaceCalls)
+        check(!client.local && client.encoded != null)
+    }
+
     private class DeletionTransport(private val json: String) : AuthTransport {
         var commit = "deleted"
         var resolution = "deleted"

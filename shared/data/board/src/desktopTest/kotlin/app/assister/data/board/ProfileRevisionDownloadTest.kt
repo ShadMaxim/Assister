@@ -13,11 +13,13 @@ import app.assister.core.database.AssisterDatabase
 import app.assister.core.database.DatabaseProfile
 import app.assister.core.database.buildAssisterDatabase
 import app.assister.core.database.entity.CardEntity
+import app.assister.core.database.entity.ChecklistItemEntity
 import app.assister.core.database.entity.ColumnEntity
 import app.assister.core.database.entity.LabelEntity
 import app.assister.core.database.entity.ProjectEntity
 import app.assister.core.database.entity.SyncDownloadRow
 import app.assister.domain.api.model.CardId
+import app.assister.domain.api.model.ChecklistItemId
 import app.assister.domain.api.model.CardSource
 import app.assister.domain.api.model.ProjectId
 import app.assister.domain.api.model.week.ReturnArchivedCardResult
@@ -531,6 +533,116 @@ class ProfileSyncCoordinatorTest {
     private fun AssisterDatabase.sync(job: Job? = null, sender: OperationTransport) =
         ProfileSyncCoordinator(cloud, this, FixedClock(), downloader(server, cloud, job), AccountSyncAccess { "token" }, sender)
 
+    private val week = kotlinx.datetime.LocalDate(2026, 12, 14)
+
+    private suspend fun AssisterDatabase.createRecurringInstance(): CardEntity {
+        val template = remoteCard("template", "custom").copy(recurrenceId = "template")
+        server.set(DownloadEntity.CARD, template)
+        assertEquals(BoardDownloadResult.UpToDate(10), downloader(server).download())
+        assertEquals(1, repo().materializeRecurringCards(week))
+        return assertNotNull(syncDownloadDao().recurringCard(template.id, week.toString()))
+    }
+
+    private fun publishInstance(card: CardEntity) {
+        server.head = 11
+        server.events = listOf(event(11, 0, 1, DownloadEntity.CARD, card.id, json(card)))
+    }
+
+    private fun duplicateReceipt() =
+        SyncRpcResponse(200, """{"status":"duplicate","existing_card_id":"other-device"}""")
+
+    @Test fun recurringDuplicateForAnotherWeekStaysPending() = runTest {
+        val db = inMemoryDatabase()
+        try {
+            val local = db.createRecurringInstance()
+            publishInstance(local.copy(id = "other-device", recurrenceWeekStart = "2026-12-07"))
+            val report = db.sync { _, _, _ -> duplicateReceipt() }.synchronize()
+            assertNull(report.failure)
+            assertEquals(1, report.pending)
+            assertEquals(1, report.deferred)
+            assertEquals(local.id, db.syncDownloadDao().recurringCard("template", week.toString())?.id)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun checklistEditDuringRecurringUploadProtectsBothPackets() = runTest {
+        val db = inMemoryDatabase()
+        try {
+            server.set(DownloadEntity.CHECKLIST_ITEM, ChecklistItemEntity("item", "template", "Шаг", "a", false, 1, 1, null))
+            val local = db.createRecurringInstance()
+            val item = db.checklistDao().observeItems(local.id).first().single()
+            val report = db.sync { _, _, _ ->
+                assertTrue(db.repo().setChecklistItemDone(ChecklistItemId(item.id), true))
+                publishInstance(local.copy(id = "other-device"))
+                duplicateReceipt()
+            }.synchronize()
+            assertNull(report.failure)
+            assertEquals(0, report.accepted)
+            assertEquals(2, report.pending)
+            assertEquals(1, report.deferred)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun recurringDuplicateRequiresServerConfirmationAndStopsRetrying() = runTest {
+        val db = inMemoryDatabase()
+        try {
+            val local = db.createRecurringInstance()
+            val canonical = local.copy(id = "other-device")
+            var calls = 0
+            val sync = db.sync { _, _, _ ->
+                calls++
+                if (calls == 2) {
+                    // The other client won the race after the initial pull.
+                    publishInstance(canonical)
+                }
+                duplicateReceipt()
+            }
+            assertEquals(1, sync.synchronize().pending)
+            val report = sync.synchronize()
+            assertNull(report.failure)
+            assertEquals(1, report.accepted)
+            assertEquals(0, report.pending)
+            assertEquals(0, report.deferred)
+            assertEquals(0, sync.synchronize().accepted)
+            assertEquals(2, calls)
+            assertEquals(canonical.id, db.syncDownloadDao().recurringCard("template", week.toString())?.id)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun recurringCollisionKeepsOneVisibleInstanceAndProtectsPendingEdits() = runTest {
+        val db = inMemoryDatabase()
+        try {
+            val local = db.createRecurringInstance()
+            val repo = db.repo()
+            assertTrue(repo.setCardDescription(CardId(local.id), "Правка без сети"))
+            val pending = db.syncQueueDao().forWorkspace(AccountA, WorkspaceA)
+            assertEquals(2, pending.size)
+
+            val canonical = local.copy(id = "other-device")
+            publishInstance(canonical)
+            val sync = db.sync { rpc, _, _ ->
+                assertEquals("y01_create_recurring_instance", rpc)
+                duplicateReceipt()
+            }
+            repeat(2) {
+                val report = sync.synchronize()
+                assertNull(report.failure)
+                assertEquals(2, report.pending)
+                assertEquals(pending, db.syncQueueDao().forWorkspace(AccountA, WorkspaceA))
+                assertEquals(0, repo.materializeRecurringCards(week))
+                val cards = db.boardDao().observeCards("project").first()
+                assertEquals(canonical.id, cards.single { it.recurrenceWeekStart == week.toString() }.id)
+            }
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun sameAccountCanDownloadServerDataAfterLogoutWhileOldGraphStaysBlocked() = runTest {
         val db = inMemoryDatabase()
         try {
@@ -607,12 +719,116 @@ class ProfileSyncCoordinatorTest {
         } finally { reopened.close(); dir.toFile().deleteRecursively() }
     }
 
+    @Test fun twoClientsCatchUpAfterMissedBroadcast() = kotlinx.coroutines.runBlocking<Unit> {
+        val first = inMemoryDatabase()
+        val second = inMemoryDatabase()
+        val controller = object : AccountController {
+            override val status = MutableStateFlow<AccountStatus>(AccountStatus.SignedIn(AccountA, "test@example.org"))
+            override fun signIn(email: String, password: String) = Unit
+            override fun signOut(scope: app.assister.core.auth.SignOutScope) = Unit
+        }
+        val events = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+        fun client(db: AssisterDatabase): RoomSyncRepository {
+            val profile = DatabaseProfile.Cloud(AccountA, WorkspaceA)
+            val coordinator = ProfileSyncCoordinator(profile, db, FixedClock(), db.downloader(server, profile),
+                AccountSyncAccess { "token" }, { rpc, body, token ->
+                    if (rpc == "y02_read_changes") server.revision(body, token) else {
+                        assertEquals("y01_set_card_text", rpc)
+                        val card = requireNotNull(db.syncDownloadDao().card("one"))
+                        server.head++
+                        server.events += event(server.head, 0, 1, DownloadEntity.CARD, card.id, json(card))
+                        SyncRpcResponse(200, "\"accepted\"")
+                    }
+                }, RevisionSignals { _, _ -> events })
+            return RoomSyncRepository(db, profile, controller, coordinator, FixedClock(), downloadDispatchers())
+        }
+        val a = client(first)
+        val b = client(second)
+        var receiver: Job? = null
+        try {
+            kotlinx.coroutines.withTimeout(20_000) {
+                assertEquals(SyncOutcome.Success, a.synchronize())
+                assertEquals(SyncOutcome.Success, b.synchronize())
+                b.setAutomatic(true)
+                receiver = async { b.monitorAutomatic() }
+                events.subscriptionCount.first { it == 1 }
+                assertTrue(first.repo().setCardDescription(CardId("one"), "first"))
+                assertEquals(SyncOutcome.Success, a.synchronize())
+                events.emit(Unit)
+                events.emit(Unit)
+                b.history().first { it.firstOrNull()?.revision == 11L }
+                assertEquals("first", second.syncDownloadDao().card("one")?.description)
+                receiver?.cancelAndJoin()
+                assertTrue(first.repo().setCardDescription(CardId("one"), "missed"))
+                assertEquals(SyncOutcome.Success, a.synchronize())
+                events.emit(Unit)
+                receiver = async { client(second).monitorAutomatic() }
+                b.history().first { it.firstOrNull()?.revision == 12L }
+                assertEquals("missed", second.syncDownloadDao().card("one")?.description)
+                assertEquals(3, b.history().first().size)
+                receiver?.cancelAndJoin()
+            }
+        } finally {
+            receiver?.cancelAndJoin()
+            first.close()
+            second.close()
+        }
+    }
+
+    @Test fun automaticExchangeFollowsProfileQueueAndRemoteCursor() = kotlinx.coroutines.runBlocking {
+        val db = inMemoryDatabase()
+        val notifications = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+        val controller = object : AccountController {
+            override val status = MutableStateFlow<AccountStatus>(AccountStatus.SignedIn(AccountA, "test@example.org"))
+            override fun signIn(email: String, password: String) = Unit
+            override fun signOut(scope: app.assister.core.auth.SignOutScope) = Unit
+        }
+        val sync = ProfileSyncCoordinator(cloud, db, FixedClock(), db.downloader(server, cloud),
+            AccountSyncAccess { "token" }, { rpc, body, token ->
+                if (rpc == "y02_read_changes") server.revision(body, token)
+                else SyncRpcResponse(200, "\"accepted\"")
+            }, RevisionSignals { owner, _ -> assertEquals(AccountA, owner); notifications })
+        val repo = RoomSyncRepository(db, cloud, controller, sync, FixedClock(), downloadDispatchers())
+        val monitor = async { repo.monitorAutomatic() }
+        try {
+            kotlinx.coroutines.withTimeout(15_000) {
+                assertFalse(repo.status().first().automatic)
+                repo.setAutomatic(true)
+                repo.history().first { it.size == 1 }
+                assertEquals(10L, repo.status().first().revision)
+                val card = remoteCard("other", "custom")
+                publishInstance(card)
+                repeat(3) { notifications.emit(Unit) }
+                repo.history().first { it.size == 2 }
+                assertEquals(card.title, db.syncDownloadDao().card(card.id)?.title)
+                assertTrue(db.repo().setCardDescription(CardId("one"), "auto"))
+                repo.history().first { it.firstOrNull()?.accepted == 1 }
+                assertEquals(3, repo.history().first().size)
+                assertTrue(repo.changes().first().isEmpty())
+                cloud.signingOut.value = true
+                notifications.subscriptionCount.first { it == 0 }
+                cloud.signingOut.value = false
+                notifications.subscriptionCount.first { it == 1 }
+                controller.status.value = AccountStatus.SignedIn(AccountB, "other@example.org")
+                notifications.subscriptionCount.first { it == 0 }
+                controller.status.value = AccountStatus.SignedIn(AccountA, "test@example.org")
+                notifications.subscriptionCount.first { it == 1 }
+                repo.setAutomatic(false)
+                notifications.subscriptionCount.first { it == 0 }
+                assertEquals(SyncOutcome.Success, repo.synchronize())
+            }
+        } finally {
+            monitor.cancelAndJoin()
+            db.close()
+        }
+    }
+
     @Test fun logoutStopsInFlightSyncAndProtectsUnsentChangesUntilRetry() = runTest {
         val db = inMemoryDatabase()
         val job = Job()
         try {
             val download = db.downloader(server, cloud, job)
-            val sync = ProfileSyncCoordinator(cloud, db, FixedClock(), download, AccountSyncAccess { "token" }) { _, _, _ -> error("Unexpected upload") }
+            val sync = ProfileSyncCoordinator(cloud, db, FixedClock(), download, AccountSyncAccess { "token" }, { _, _, _ -> error("Unexpected upload") })
             val repo = RoomSyncRepository(db, cloud, app.assister.core.auth.LocalOnlyAccountController,
                 sync, FixedClock(), downloadDispatchers(job))
             val changes = app.assister.domain.api.usecase.ObserveUnsentChangesUseCase { repo.changes() }

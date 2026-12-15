@@ -1,5 +1,7 @@
 package app.assister.desktop
 
+import app.assister.core.auth.RecoveryAction
+import app.assister.core.auth.AccountStatus
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import app.assister.settings.ui.account.PasswordSignIn
@@ -22,6 +24,13 @@ import app.assister.core.ui.preview.AssisterPreview
 @Composable internal fun WelcomeScreen(onContinue: (TimeZone) -> Unit, error: String?, busy: Boolean, modifier: Modifier = Modifier,
     onSignIn: (String, String) -> Unit = { _, _ -> },
     signInError: String? = null,
+    onRegister: (String, String) -> Unit = { _, _ -> },
+    confirmationEmail: String? = null,
+    recovery: AccountStatus.Recovery? = null,
+    onRecover: (RecoveryAction) -> Unit = {},
+    emailCode: app.assister.core.auth.EmailCodeState? = null,
+    onRequestCode: (String) -> Unit = {},
+    onVerifyCode: (String, String) -> Unit = { _, _ -> },
 ) {
     val colors = AssisterTheme.colors; val type = AssisterTheme.typography
     var local by remember { mutableStateOf(true) }; var zoneText by remember { mutableStateOf(TimeZone.currentSystemDefault().id) }
@@ -36,7 +45,7 @@ import app.assister.core.ui.preview.AssisterPreview
         Column(Modifier.fillMaxHeight().weight(1f).verticalScroll(rememberScrollState()).padding(AssisterSpacing.xxl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.l)) {
             Text("КАК НАЧАТЬ", style = type.meta, color = colors.textSecondary)
             WelcomeChoice("Начать без аккаунта", "Данные останутся только на этом устройстве. Аккаунт можно подключить позже.", local, enabled = !busy) { local = true }
-            WelcomeChoice("Войти по email", "Вход в существующий аккаунт по паролю.", !local, enabled = !busy) { local = false }
+            WelcomeChoice("Войти по email", "Вход по паролю или создание аккаунта.", !local, enabled = !busy) { local = false }
             if (local) {
                 Text("Часовой пояс", style = type.bodyStrong, color = colors.textPrimary)
                 androidx.compose.material3.OutlinedTextField(zoneText, { zoneText = it }, enabled = local && !busy, singleLine = true, label = { Text("Пояс устройства") })
@@ -44,7 +53,7 @@ import app.assister.core.ui.preview.AssisterPreview
                 (error ?: validationError)?.let { Text(it, style = type.caption, color = colors.danger) }
                 Text("Продолжить ↵", Modifier.align(Alignment.End).background(if (local && !busy) colors.accent else colors.controlOff, AssisterTheme.shapes.control).clickable(enabled = local && !busy, role = Role.Button) { runCatching { TimeZone.of(zoneText) }.onSuccess { validationError = null; onContinue(it) }.onFailure { validationError = "Укажите часовой пояс в формате Europe/Minsk" } }.semantics { contentDescription = "Продолжить" }.padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.m), style = type.bodyStrong, color = colors.onAccent)
             } else {
-                PasswordSignIn(busy, onSignIn)
+                PasswordSignIn(busy, onSignIn, onRegister, confirmationEmail, recovery, onRecover, emailCode, onRequestCode, onVerifyCode)
                 signInError?.let { Text(it, style = type.caption, color = colors.danger) }
             }
         }

@@ -1,5 +1,7 @@
 package app.assister.android
 
+import app.assister.core.auth.RecoveryAction
+import app.assister.core.auth.AccountStatus
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import app.assister.settings.ui.account.PasswordSignIn
@@ -27,6 +29,12 @@ import kotlinx.datetime.TimeZone
 internal fun AndroidWelcomeScreen(onContinue: (TimeZone) -> Unit, error: String?, busy: Boolean, modifier: Modifier = Modifier,
     onSignIn: (String, String) -> Unit = { _, _ -> },
     signInError: String? = null,
+    onRegister: (String, String) -> Unit = { _, _ -> },
+    confirmationEmail: String? = null,
+    recovery: AccountStatus.Recovery? = null,
+    onRecover: (RecoveryAction) -> Unit = {},
+    emailCode: app.assister.core.auth.EmailCodeState? = null,
+    onRequestCode: (String) -> Unit = {},
 ) {
     val colors = AssisterTheme.colors
     val type = AssisterTheme.typography
@@ -42,7 +50,7 @@ internal fun AndroidWelcomeScreen(onContinue: (TimeZone) -> Unit, error: String?
         Spacer(Modifier.height(AssisterSpacing.xl))
         Text("КАК НАЧАТЬ", style = type.meta, color = colors.textSecondary)
         WelcomeChoice("Начать без аккаунта", "Данные останутся только на этом устройстве. Аккаунт можно подключить позже.", local, enabled = !busy) { local = true }
-        WelcomeChoice("Войти по email", "Вход в существующий аккаунт по паролю.", !local, enabled = !busy) { local = false }
+        WelcomeChoice("Войти по email", "Вход по паролю или создание аккаунта.", !local, enabled = !busy) { local = false }
         Spacer(Modifier.height(AssisterSpacing.l))
         if (local) {
             Text("Часовой пояс", style = type.bodyStrong, color = colors.textPrimary)
@@ -57,7 +65,7 @@ internal fun AndroidWelcomeScreen(onContinue: (TimeZone) -> Unit, error: String?
                 }.padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.m),
                 style = type.bodyStrong, color = colors.onAccent)
         } else {
-            PasswordSignIn(busy, onSignIn)
+            PasswordSignIn(busy, onSignIn, onRegister, confirmationEmail, recovery, onRecover, emailCode, onRequestCode)
             signInError?.let { Text(it, style = type.caption, color = colors.danger) }
         }
     }

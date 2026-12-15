@@ -9,6 +9,7 @@ kotlin {
         named("desktopTest") {
             dependencies {
                 implementation(libs.coroutines.test)
+                implementation(libs.kotlinx.serialization.json)
                 implementation(libs.jna)
             }
         }
@@ -47,6 +48,7 @@ kotlin {
                 implementation(projects.shared.feature.settings.uiShared)
                 implementation(projects.shared.feature.settings.impl)
                 implementation(projects.shared.feature.voice.impl)
+                implementation(projects.shared.feature.sync.api)
                 implementation(projects.shared.feature.sync.impl)
                 implementation(projects.shared.feature.weekarchive.impl)
                 implementation(projects.shared.feature.root.uiDesktop)
@@ -190,6 +192,7 @@ tasks.register<JavaExec>("runAccountDebug") {
         kotlin.targets.getByName("desktop").compilations.getByName("test").runtimeDependencyFiles,
     )
     mainClass.set("app.assister.desktop.AccountDebugMainKt")
+    systemProperty("assister.testEmailCode", providers.gradleProperty("assisterTestEmailCode").orNull ?: "false")
 }
 
 // Тест настоящих окон и профилей с искусственной сессией и изолированным каталогом.

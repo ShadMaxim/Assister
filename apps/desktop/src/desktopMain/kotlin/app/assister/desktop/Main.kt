@@ -104,7 +104,7 @@ internal fun startApplication(
         store = sessionStore,
         epochSeconds = { System.currentTimeMillis() / 1000 },
     )
-    host = DesktopProfileHost(createGraphFactory<DesktopAppGraph.Factory>(), ScopedAccountController(coordinator, accountScope, discardScopes = SignOutScope.entries.toSet()))
+    host = DesktopProfileHost(createGraphFactory<DesktopAppGraph.Factory>(), ScopedAccountController(coordinator, accountScope, discardScopes = SignOutScope.entries.toSet(), codeTransport = authTransport as? app.assister.core.auth.EmailCodeTestTransport))
     runBlocking { host.switchTo(DatabaseProfile.Local) }
     accountScope.launch { coordinator.monitorSession() }
     try {
@@ -226,6 +226,13 @@ private fun ApplicationScope.DesktopProfileWindows(
                             },
                             error = currentOnboardingError,
                             onSignIn = graph.accountController::signIn,
+                            onRegister = graph.accountController::register,
+                            emailCode = graph.accountController.emailCode?.collectAsState()?.value,
+                            onRequestCode = graph.accountController::requestEmailCode,
+                            onVerifyCode = graph.accountController::verifyEmailCode,
+                            recovery = login as? app.assister.core.auth.AccountStatus.Recovery,
+                            onRecover = graph.accountController::recover,
+                            confirmationEmail = (login as? app.assister.core.auth.AccountStatus.CheckEmail)?.email,
                             signInError = (login as? app.assister.core.auth.AccountStatus.LocalError)?.messageForUser(),
                             busy = isOnboardingBusy || login == app.assister.core.auth.AccountStatus.SigningIn,
                         )
@@ -236,6 +243,9 @@ private fun ApplicationScope.DesktopProfileWindows(
         }
         val windowState = rememberWindowState(width = 1280.dp, height = 800.dp)
         val windowVisible by mainWindowVisible.collectAsState()
+        LaunchedEffect(root, windowVisible, windowState.isMinimized) {
+            root.sync?.setWindowVisible(windowVisible && !windowState.isMinimized)
+        }
         LifecycleController(lifecycleRegistry = lifecycle, windowState = windowState)
         LaunchedEffect(globalHotKey) {
             globalHotKey.events.collect { event ->

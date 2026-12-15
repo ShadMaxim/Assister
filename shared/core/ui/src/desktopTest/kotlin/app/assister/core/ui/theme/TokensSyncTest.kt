@@ -161,6 +161,7 @@ class TokensSyncTest {
             "desktop.searchHeader" to AssisterSizes.Desktop.searchHeader,
             "desktop.quickAddWidth" to AssisterSizes.Desktop.quickAddWidth,
             "desktop.quickAddHeight" to AssisterSizes.Desktop.quickAddHeight,
+            "desktop.emailCodeCell" to AssisterSizes.Desktop.emailCodeCell,
             "desktop.quickAddFooter" to AssisterSizes.Desktop.quickAddFooter,
             "desktop.quickAddChip" to AssisterSizes.Desktop.quickAddChip,
             "desktop.quickAddMic" to AssisterSizes.Desktop.quickAddMic,

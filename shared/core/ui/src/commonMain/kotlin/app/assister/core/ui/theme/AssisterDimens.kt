@@ -41,6 +41,7 @@ object AssisterSizes {
         val commandBar = 44.dp
         val quickAddWidth = 680.dp
         val quickAddHeight = 280.dp
+        val emailCodeCell = 52.dp
         val quickAddFooter = 52.dp
         val quickAddChip = 28.dp
         val quickAddMic = 34.dp

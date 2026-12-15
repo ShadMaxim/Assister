@@ -1,9 +1,14 @@
 package app.assister.settings.ui.desktop
 
 import app.assister.settings.ui.account.changeCount
+import app.assister.core.auth.AccountStatus
+import app.assister.core.auth.EmailCodeState
+import app.assister.core.auth.EmailCodeError
+import app.assister.core.auth.RecoveryAction
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -22,6 +27,241 @@ import org.jetbrains.skia.EncodedImageFormat
 
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class SettingsRenderTest {
+    @Test fun registrationRequiresMatchingPasswordsAndClearsSecrets() {
+        for (factor in AssisterFormFactor.entries) {
+            val state = androidx.compose.runtime.mutableStateOf(SettingsState(loading = false))
+            var requests = 0
+            val scene = ImageComposeScene(width = if (factor == AssisterFormFactor.Mobile) 328 else 480, height = 560, density = Density(1f)) {
+                AssisterTheme(formFactor = factor) {
+                    app.assister.settings.ui.account.AccountSettings(state.value, { _, _ -> }, {}, true, {}, {},
+                        onRegister = { email, password ->
+                            assertEquals("a@example.invalid", email)
+                            assertEquals("test-password", password)
+                            requests++
+                            state.value = state.value.copy(confirmationEmail = email)
+                        })
+                }
+            }
+            try {
+                fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
+                fun all() = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
+                fun fields() = all().filter { it.config.getOrNull(SemanticsActions.SetText) != null }
+                fun render() = repeat(3) { scene.render().close() }
+                fun click(label: String) {
+                    val node = all().single { it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == label }
+                    node.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+                    render()
+                }
+                fun type(i: Int, text: String) {
+                    requireNotNull(fields()[i].config[SemanticsActions.SetText].action)(androidx.compose.ui.text.AnnotatedString(text))
+                    render()
+                }
+                fun save(name: String) {
+                    val dir = File(System.getProperty("assister.renderDir")).apply { mkdirs() }
+                    scene.render().use { File(dir, "h14-$factor-$name.png").writeBytes(requireNotNull(it.encodeToData(EncodedImageFormat.PNG)).bytes) }
+                }
+                render()
+                click("Создать аккаунт")
+                assertEquals(3, fields().size)
+                type(0, " a@example.invalid ")
+                type(1, "test-password")
+                type(2, "wrong-password")
+                save("mismatch")
+                click("Зарегистрироваться")
+                assertEquals(0, requests)
+                type(2, "test-password")
+                click("Зарегистрироваться")
+                assertEquals(1, requests)
+                assertEquals(2, fields().size)
+                assertTrue(fields()[1].config[SemanticsProperties.EditableText].text.isEmpty())
+                save("confirmation")
+            } finally { scene.close() }
+        }
+    }
+
+    @Test fun resetPasswordFromSettings() {
+        for (factor in AssisterFormFactor.entries) {
+            val state = androidx.compose.runtime.mutableStateOf(SettingsState(loading = false))
+            val email = "test@example.org"
+            var changed = false
+            val scene = ImageComposeScene(width = if (factor == AssisterFormFactor.Mobile) 328 else 480, height = 640, density = Density(1f)) {
+                AssisterTheme(formFactor = factor) {
+                    app.assister.settings.ui.account.AccountSettings(state.value, { _, _ -> }, {}, true, {}, {},
+                        onRecover = { action ->
+                            assertEquals(email, action.email)
+                            if (action is RecoveryAction.Reset) {
+                                assertEquals("test-link", action.link)
+                                assertEquals("new-password", action.password)
+                                changed = true
+                            }
+                            state.value = state.value.copy(recovery = AccountStatus.Recovery(email, changed))
+                        })
+                }
+            }
+            try {
+                fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
+                fun all() = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
+                fun fields() = all().filter { it.config.getOrNull(SemanticsActions.SetText) != null }
+                fun render() = repeat(4) { scene.render().close() }
+                fun click(label: String) {
+                    val node = all().single { it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == label }
+                    node.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+                    render()
+                }
+                fun type(i: Int, text: String) {
+                    requireNotNull(fields()[i].config[SemanticsActions.SetText].action)(androidx.compose.ui.text.AnnotatedString(text))
+                    render()
+                }
+                fun save(name: String) {
+                    val dir = File(System.getProperty("assister.renderDir")).apply { mkdirs() }
+                    scene.render().use { File(dir, "h15-$factor-$name.png").writeBytes(requireNotNull(it.encodeToData(EncodedImageFormat.PNG)).bytes) }
+                }
+                render()
+                click("Забыли пароль?")
+                type(0, email)
+                save("request")
+                click("Отправить письмо")
+                assertEquals(4, fields().size)
+                save("reset")
+                type(1, "test-link")
+                type(2, "new-password")
+                type(3, "different")
+                click("Изменить пароль")
+                assertTrue(!changed)
+                type(3, "new-password")
+                click("Изменить пароль")
+                assertTrue(changed)
+                assertEquals(2, fields().size)
+                assertTrue(fields()[1].config[SemanticsProperties.EditableText].text.isEmpty())
+                save("changed")
+            } finally { scene.close() }
+        }
+    }
+
+    @Test fun emailCodeOnlyAppearsWithTestTransport() {
+        for (factor in AssisterFormFactor.entries) {
+            val state = androidx.compose.runtime.mutableStateOf(SettingsState(loading = false))
+            val requests = mutableListOf<String>()
+            val scene = ImageComposeScene(width = if (factor == AssisterFormFactor.Mobile) 328 else 480, height = 510, density = Density(1f)) {
+                AssisterTheme(formFactor = factor) {
+                    app.assister.settings.ui.account.AccountSettings(state.value, { _, _ -> }, {}, true, {}, {},
+                        onRequestCode = { requests.add(it) })
+                }
+            }
+            try {
+                fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
+                fun all() = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
+                fun render() = repeat(3) { scene.render().close() }
+                fun find(label: String) = all().singleOrNull { it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == label }
+                fun click(label: String) {
+                    requireNotNull(find(label)).config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+                    render()
+                }
+                fun type(value: String) {
+                    val field = all().single { it.config.getOrNull(SemanticsActions.SetText) != null }
+                    requireNotNull(field.config[SemanticsActions.SetText].action)(androidx.compose.ui.text.AnnotatedString(value))
+                    render()
+                }
+                fun show(name: String, code: EmailCodeState) {
+                    state.value = state.value.copy(emailCode = code)
+                    render()
+                    val dir = File(System.getProperty("assister.renderDir")).apply { mkdirs() }
+                    scene.render().use { File(dir, "h03-$factor-$name.png").writeBytes(requireNotNull(it.encodeToData(EncodedImageFormat.PNG)).bytes) }
+                }
+                render()
+                assertEquals(null, find("Получить код на почту"))
+                show("entry", EmailCodeState())
+                click("Получить код на почту")
+                type("invalid")
+                click("Отправить код")
+                assertTrue(requests.isEmpty())
+                val email = "test@example.invalid"
+                type(" $email ")
+                click("Отправить код")
+                assertEquals(listOf(email), requests)
+                show("sending", EmailCodeState(email, sending = true))
+                show("sent", EmailCodeState(email, sent = true, retrySeconds = 60))
+                click("Повторить через 60 с")
+                assertEquals(1, requests.size)
+                click("Вернуться ко входу")
+                click("Получить код на почту")
+                assertTrue(find("Повторить через 60 с") != null)
+                show("retry", EmailCodeState(email, sent = true))
+                click("Отправить ещё раз")
+                assertEquals(2, requests.size)
+                show("limit", EmailCodeState(email, retrySeconds = 90, error = EmailCodeError.RateLimited))
+                show("offline", EmailCodeState(email, error = EmailCodeError.Network))
+                type("other@example.invalid")
+                click("Отправить код")
+                assertEquals("other@example.invalid", requests.last())
+                click("Вернуться ко входу")
+                assertTrue(find("Войти") != null)
+            } finally { scene.close() }
+        }
+    }
+
+    @Test fun desktopCodePasteEnterRetryAndChangeAddress() {
+        val email = "test@example.invalid"
+        val sent = EmailCodeState(email, canVerify = true, sent = true, retrySeconds = 42)
+        val state = androidx.compose.runtime.mutableStateOf(SettingsState(loading = false, emailCode = sent))
+        val submissions = mutableListOf<String>()
+        val requests = mutableListOf<String>()
+        val scene = ImageComposeScene(width = 440, height = 570, density = Density(1f)) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
+                app.assister.settings.ui.account.AccountSettings(state.value, { _, _ -> }, {}, true, {}, {},
+                    onRequestCode = { requests.add(it) },
+                    onVerifyCode = { address, code -> assertEquals(email, address); submissions.add(code) })
+            }
+        }
+        try {
+            fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
+            fun all() = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
+            fun render() = repeat(4) { scene.render().close() }
+            fun click(label: String) {
+                val node = all().single { it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == label }
+                node.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+                render()
+            }
+            fun input(value: String) {
+                val field = all().single { it.config.getOrNull(SemanticsActions.SetText) != null }
+                requireNotNull(field.config[SemanticsActions.SetText].action)(androidx.compose.ui.text.AnnotatedString(value))
+                render()
+            }
+            fun save(name: String) {
+                val dir = File(System.getProperty("assister.renderDir")).apply { mkdirs() }
+                scene.render().use { File(dir, "h04-$name.png").writeBytes(requireNotNull(it.encodeToData(EncodedImageFormat.PNG)).bytes) }
+            }
+            render()
+            click("Получить код на почту")
+            input("123")
+            input("1234a6")
+            click("Войти")
+            assertTrue(submissions.isEmpty())
+            input("654 321")
+            save("ready")
+            scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyDown))
+            scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyUp))
+            render()
+            assertEquals(listOf("654321"), submissions)
+            state.value = state.value.copy(emailCode = sent.copy(error = EmailCodeError.Incorrect))
+            render()
+            save("wrong")
+            input("123456")
+            click("Войти")
+            assertEquals(listOf("654321", "123456"), submissions)
+            state.value = state.value.copy(emailCode = sent.copy(expired = true, retrySeconds = 0))
+            render()
+            save("expired")
+            assertTrue(all().none { it.config.getOrNull(SemanticsActions.SetText) != null })
+            click("Отправить новый код")
+            assertEquals(listOf(email), requests)
+            click("← Изменить email")
+            input("new@example.invalid")
+            click("Отправить код")
+            assertEquals("new@example.invalid", requests.last())
+        } finally { scene.close() }
+    }
+
     @Test fun deletionStates() {
         val dir = File(System.getProperty("assister.renderDir")).apply { mkdirs() }
         val account = SettingsState(accountEmail = "user@example.com", workspaceReady = true, revision = 42, loading = false)

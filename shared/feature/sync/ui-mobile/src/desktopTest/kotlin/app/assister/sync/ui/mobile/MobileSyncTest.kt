@@ -32,7 +32,7 @@ class MobileSyncTest {
                 state.value = value
                 repeat(3) { scene.render().close() }
                 val dir = File(requireNotNull(System.getProperty("assister.renderDir"))).apply { mkdirs() }
-                scene.render().use { File(dir, "a21-$name.png").writeBytes(requireNotNull(it.encodeToData(EncodedImageFormat.PNG)).bytes) }
+                scene.render().use { File(dir, if (name.startsWith("a23-")) "$name.png" else "a21-$name.png").writeBytes(requireNotNull(it.encodeToData(EncodedImageFormat.PNG)).bytes) }
             }
             fun click(label: String, expected: SyncIntent) {
                 val button = actions().single { it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == label }
@@ -41,7 +41,10 @@ class MobileSyncTest {
                 assertEquals(listOf(expected), intents.toList())
                 intents.clear()
             }
+            show("automatic", ready.copy(automatic = true, detail = "Автообмен включён, пока приложение активно."))
+            click("Выключить автообмен", SyncIntent.SetAutomatic(false))
             show("ready", ready)
+            click("Включить автообмен", SyncIntent.SetAutomatic(true))
             click("Добавить локальные проекты", SyncIntent.PreviewImport)
             show("preview", ready.copy(preview = ImportPreview(listOf("Дом", "Работа"), 12, 3)))
             assertEquals(2, actions().size)
@@ -56,6 +59,21 @@ class MobileSyncTest {
             assertTrue(actions().isEmpty())
             show("offline", queued.copy(tone = SyncTone.Error, label = "Нет связи", sendLabel = "Повторить отправку"))
             click("Повторить отправку", SyncIntent.Send())
+            val rejected = ChangeItem("operation", "План", "Перенос", "12:00", "Ошибка отправки", retry = true)
+            show("a23-retry", ready.copy(canImport = false, changes = listOf(rejected), label = "Отклонено 1", tone = SyncTone.Error))
+            click("Повторить отправку изменения", SyncIntent.Send(rejected.id))
+            val week = rejected.copy(retry = false, error = "Неделя закрыта",
+                week = WeekItem("07.12–13.12", "«План» · 14.12–20.12", "2026-12-14", false))
+            val closed = ready.copy(canImport = false, changes = listOf(week), label = "Отклонено 1", tone = SyncTone.Error)
+            show("a23-closed", closed)
+            click("Открыть конфликт", SyncIntent.ShowConflict(week.id))
+            show("a23-week", closed.copy(selected = week))
+            assertEquals(3, actions().size)
+            click("Переместить", SyncIntent.DecideWeek(week.id, true))
+            click("Оставить на месте", SyncIntent.DecideWeek(week.id, false))
+            click("Закрыть", SyncIntent.DismissConflict)
+            show("a23-resolving", closed.copy(selected = week, resolving = true))
+            assertTrue(actions().isEmpty())
             show("conflict", queued.copy(canDiscardImport = true, importNotice = "Перенос отменён."))
             click("Убрать отклонённую копию из очереди", SyncIntent.DiscardRejectedImport)
         } finally {

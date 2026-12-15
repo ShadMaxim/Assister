@@ -41,6 +41,11 @@ internal fun SyncSection(state: SyncUiState, send: (SyncIntent) -> Unit, modifie
             Text("СИНХРОНИЗАЦИЯ", style = type.label, color = colors.textMuted)
             Text(state.label, style = type.bodyStrong, color = statusColor)
             Text(state.detail, style = type.body, color = colors.textSecondary)
+            if (state.email != null && !state.refreshOnly && !state.busy && !state.importBusy && state.preview == null && state.selected == null) {
+                Action(if (state.automatic) "Выключить автообмен" else "Включить автообмен") {
+                    send(SyncIntent.SetAutomatic(!state.automatic))
+                }
+            }
             state.lastSuccess?.let { Text("Последний успех · $it", style = type.caption, color = colors.textSecondary) }
             state.importNotice?.let { Text(it, style = type.body, color = colors.textPrimary) }
             state.importMessage?.let { Text(it, style = type.body, color = colors.textSecondary) }
@@ -59,21 +64,24 @@ internal fun SyncSection(state: SyncUiState, send: (SyncIntent) -> Unit, modifie
                     color = colors.textSecondary,
                 )
                 Text(
-                    text = "Оригинал останется на устройстве. Копия отправится при ручной синхронизации. Если ID или архивные недели совпадут, перенос отменится.",
+                    text = "Оригинал останется на устройстве. Копия отправится при следующей синхронизации. Если ID или архивные недели совпадут, перенос отменится.",
                     style = type.caption,
                     color = colors.textSecondary,
                 )
                 Action("Подготовить копию") { send(SyncIntent.ConfirmImport) }
                 Action("Отмена") { send(SyncIntent.CancelImport) }
             } else {
+                state.selected?.let {
+                    ConflictActions(it, state, send)
+                    return@content
+                }
                 state.sendLabel?.let { Action(it) { send(SyncIntent.Send()) } }
                 if (state.canImport) Action("Добавить локальные проекты") { send(SyncIntent.PreviewImport) }
                 if (state.canDiscardImport) Action("Убрать отклонённую копию из очереди") { send(SyncIntent.DiscardRejectedImport) }
-                state.selected?.let { ConflictActions(it, state, send) }
                 state.changes.forEach { change ->
                     change.error?.let {
                         Text("${change.title} · $it", color = colors.danger, style = type.caption)
-                        if (state.selected == null && (change.conflict != null || change.week != null)) {
+                        if (change.conflict != null || change.week != null) {
                             Action("Открыть конфликт") { send(SyncIntent.ShowConflict(change.id)) }
                         }
                         if (change.retry) Action("Повторить отправку изменения") { send(SyncIntent.Send(change.id)) }

@@ -8,6 +8,7 @@ import app.assister.domain.api.model.*
 import app.assister.domain.api.usecase.*
 import app.assister.sync.api.*
 import com.arkivanov.decompose.ComponentContext
+import com.arkivanov.essenty.lifecycle.Lifecycle
 import com.arkivanov.mvikotlin.core.instancekeeper.getStore
 import com.arkivanov.mvikotlin.core.store.*
 import com.arkivanov.mvikotlin.extensions.coroutines.CoroutineExecutor
@@ -24,12 +25,45 @@ interface DefaultSyncComponentFactory : SyncComponent.Factory {
 @AssistedInject
 class DefaultSyncComponent internal constructor(
     factory: SyncStoreFactory,
+    monitor: MonitorAutomaticSyncUseCase,
     dispatchers: AppDispatchers,
     @Assisted context: ComponentContext,
     @Assisted private val settings: () -> Unit,
 ) : SyncComponent, ComponentContext by context {
     private val store = instanceKeeper.getStore { factory.create() }
     override val uiState = store.mapStateIn(componentScope(dispatchers)) { it }
+    private val visible = MutableStateFlow(true)
+
+    override fun setWindowVisible(visible: Boolean) {
+        this.visible.value = visible
+    }
+
+    init {
+        val active = MutableStateFlow(false)
+        lifecycle.subscribe(object : Lifecycle.Callbacks {
+            override fun onStart() { active.value = true }
+            override fun onStop() { active.value = false }
+        })
+        val job = componentScope(dispatchers).launch {
+            combine(active, visible) { started, shown -> started && shown }.distinctUntilChanged().collectLatest { started ->
+                if (started) {
+                    while (isActive) {
+                        try {
+                            monitor()
+                            break
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            delay(10_000)
+                        }
+                    }
+                }
+            }
+        }
+        val handle = dispatchers.profileJob?.invokeOnCompletion { job.cancel() }
+        job.invokeOnCompletion { handle?.dispose() }
+    }
+
     override fun onIntent(intent: SyncIntent) {
         store.accept(intent)
         if (intent == SyncIntent.Settings) settings()
@@ -49,6 +83,7 @@ internal class SyncStoreFactory(
     private val synchronize: SynchronizeUseCase,
     private val retry: RetrySyncOperationUseCase,
     private val resolve: ResolveCardConflictUseCase,
+    private val setAutomatic: SetAutomaticSyncUseCase,
     private val prepareImport: PrepareProfileImportUseCase,
 ) {
     fun create(): SyncStore = object : SyncStore, Store<SyncIntent, SyncUiState, Nothing> by factory.create(
@@ -177,6 +212,17 @@ internal class SyncStoreFactory(
 
         override fun executeIntent(intent: SyncIntent) {
             when (intent) {
+                is SyncIntent.SetAutomatic -> if (latest.email != null) {
+                    scope.launch {
+                        try {
+                            setAutomatic(intent.enabled)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            dispatch(state().copy(detail = "Не удалось сохранить настройку автообмена."))
+                        }
+                    }
+                }
                 SyncIntent.PreviewImport -> prepare(ImportAction.Preview)
                 SyncIntent.DiscardRejectedImport -> prepare(ImportAction.DiscardRejected)
                 SyncIntent.CancelImport -> prepare(ImportAction.Cancel)

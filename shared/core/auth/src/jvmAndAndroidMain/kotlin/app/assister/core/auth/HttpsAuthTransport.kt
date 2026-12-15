@@ -12,14 +12,20 @@ class HttpsAuthTransport(projectUrl: String, private val publishableKey: String)
         require(it.scheme == "https" && !it.host.isNullOrBlank() && it.userInfo == null && it.query == null && it.fragment == null && it.path.isNullOrEmpty())
     }.toString()
 
-    override suspend fun post(path: String, body: String?, bearerToken: String?): AuthResponse = withContext(Dispatchers.IO) {
+    override suspend fun updatePassword(body: String, bearerToken: String) =
+        request("PUT", "/auth/v1/user", body, bearerToken)
+
+    override suspend fun post(path: String, body: String?, bearerToken: String?) =
+        request("POST", path, body, bearerToken)
+
+    private suspend fun request(method: String, path: String, body: String?, bearerToken: String?): AuthResponse = withContext(Dispatchers.IO) {
         require((path.startsWith("/auth/v1/") && !path.contains('#')) || path == WORKSPACE_RPC || path == DELETE_ACCOUNT)
         val connection = URI(checkNotNull(base) + path).toURL().openConnection() as HttpsURLConnection
         try {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 10_000
             connection.readTimeout = 10_000
-            connection.requestMethod = "POST"
+            connection.requestMethod = method
             connection.setRequestProperty("apikey", publishableKey)
             connection.setRequestProperty("Accept", "application/json")
             if (bearerToken != null) connection.setRequestProperty("Authorization", "Bearer $bearerToken")
@@ -40,7 +46,7 @@ class HttpsAuthTransport(projectUrl: String, private val publishableKey: String)
                     bytes.write(buffer, 0, count)
                 }
             }
-            AuthResponse(status, bytes.toString(Charsets.UTF_8.name()))
+            AuthResponse(status, bytes.toString(Charsets.UTF_8.name()), connection.getHeaderField("Retry-After")?.trim()?.toIntOrNull())
         } finally {
             connection.disconnect()
         }

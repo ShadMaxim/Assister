@@ -26,9 +26,11 @@ class WelcomeScreenRenderTest {
 
     private fun render(signIn: Boolean) {
         var submitted: Pair<String, String>? = null
+        var registered: Pair<String, String>? = null
         val scene = ImageComposeScene(width = 960, height = 640, density = Density(1f)) {
             AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
-                WelcomeScreen(onContinue = {}, error = null, busy = false, onSignIn = { email, password -> submitted = email to password })
+                WelcomeScreen(onContinue = {}, error = null, busy = false, onSignIn = { email, password -> submitted = email to password },
+                    onRegister = { email, password -> registered = email to password })
             }
         }
         try {
@@ -55,6 +57,17 @@ class WelcomeScreenRenderTest {
                 click("Войти")
                 assertEquals("user@example.invalid" to "test-password", submitted)
                 assertTrue(fields().last().config[SemanticsProperties.EditableText].text.isEmpty())
+                click("Создать аккаунт")
+                assertEquals(3, fields().size)
+                for (i in 1..2) {
+                    requireNotNull(fields()[i].config[SemanticsActions.SetText].action)(AnnotatedString("new-password"))
+                    scene.render()
+                }
+                click("Зарегистрироваться")
+                assertEquals("user@example.invalid" to "new-password", registered)
+                assertTrue(fields().drop(1).all { it.config[SemanticsProperties.EditableText].text.isEmpty() })
+                click("Вернуться ко входу")
+                assertEquals(2, fields().size)
             }
         } finally {
             scene.close()

@@ -129,13 +129,15 @@ open class AssisterApplication : Application() {
     /** Основные шаги запуска выполнены: пояс загружен, пропущенные недели закрыты. */
     val profileReady: StateFlow<Boolean> = mutableProfileReady.asStateFlow()
 
+    internal open val transport: app.assister.data.board.OperationTransport by lazy { app.assister.data.board.defaultSyncTransport() }
     protected open fun createAuthTransport(): AuthTransport = HttpsAuthTransport(AssisterAuthConfig.PROJECT_URL, AssisterAuthConfig.PUBLISHABLE_KEY)
     protected open fun createSessionStore(): ProtectedSessionStore = AndroidProtectedSessionStore(this)
 
     override fun onCreate() {
         super.onCreate()
         AndroidDeadlineReminders.activateProfile(applicationContext, "local")
-        val auth = SupabasePasswordAuth(createAuthTransport()) { app.assister.core.time.SystemAccountTimeZoneProvider().current().id }
+        val authTransport = createAuthTransport()
+        val auth = SupabasePasswordAuth(authTransport) { app.assister.core.time.SystemAccountTimeZoneProvider().current().id }
         val coordinator = AccountSessionCoordinator(auth, object : AccountProfileSwitcher {
             override suspend fun openAccount(userId: String, workspace: app.assister.core.auth.PersonalWorkspace?) { switchProfile(DatabaseProfile.Cloud(userId, workspace?.id, workspace?.timeZone)) }
             override suspend fun hasUnsentChangesBeforeExit(): Boolean {
@@ -157,7 +159,7 @@ open class AssisterApplication : Application() {
             override suspend fun openLocal() { switchProfile(DatabaseProfile.Local) }
         }, createSessionStore()) { System.currentTimeMillis() / 1000 }
         accountCoordinator = coordinator
-        profileGraphs = AndroidProfileGraphs(this, createGraphFactory<AndroidAppGraph.Factory>(), ScopedAccountController(coordinator, accountScope, discardScopes = setOf(SignOutScope.Local)))
+        profileGraphs = AndroidProfileGraphs(this, createGraphFactory<AndroidAppGraph.Factory>(), transport, ScopedAccountController(coordinator, accountScope, discardScopes = setOf(SignOutScope.Local), codeTransport = authTransport as? app.assister.core.auth.EmailCodeTestTransport))
         profileSession = runBlocking { profileGraphs.switchTo(DatabaseProfile.Local) {} }
         graph = profileSession.graph
         firstLaunch = AndroidFirstLaunchState(this, graph.appDirectories)

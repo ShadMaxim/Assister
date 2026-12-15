@@ -7,14 +7,58 @@ import app.assister.core.auth.ProtectedSessionStore
 
 /** Используется только отдельным тестовым пакетом; сеть и реальные аккаунты не затрагиваются. */
 class ProfileTestApplication : AssisterApplication() {
+    override val transport = TestSyncTransport(this)
+    var recoveryUsed = false
+    var passwordChanged = false
+    var recoveryClosed = false
+    var registrationRequests = 0
+    var awaitingConfirmation = false
     var globalRequests = 0
     var offlineLogout = false
     var loseDeletionResponse = false
     var expireDeletion = false
 
     override fun createSessionStore(): ProtectedSessionStore = AndroidProtectedSessionStore(this)
-    override fun createAuthTransport(): AuthTransport = object : AuthTransport {
+    var codeRequests = 0
+    override fun createAuthTransport(): AuthTransport = object : app.assister.core.auth.EmailCodeTestTransport {
+        override suspend fun updatePassword(body: String, bearerToken: String): AuthResponse {
+            check(recoveryUsed && bearerToken == "fake-recovery")
+            check(org.json.JSONObject(body).getString("password") == "test-new-password")
+            passwordChanged = true
+            return AuthResponse(200, """{"id":"11111111-aaaa-4aaa-8aaa-111111111111"}""")
+        }
+
         override suspend fun post(path: String, body: String?, bearerToken: String?): AuthResponse {
+            if (path == "/auth/v1/otp") {
+                check(bearerToken == null && !org.json.JSONObject(body!!).getBoolean("create_user"))
+                codeRequests++
+                kotlinx.coroutines.delay(100)
+                return AuthResponse(200, "{}")
+            }
+            if (path == "/auth/v1/recover") {
+                check(body?.contains("a@example.invalid") == true && bearerToken == null)
+                return AuthResponse(200, "{}")
+            }
+            if (path == "/auth/v1/verify") {
+                if (recoveryUsed) return AuthResponse(403, """{"error_code":"otp_expired"}""")
+                check(body?.contains("token_hash") == true)
+                recoveryUsed = true
+                return AuthResponse(200, """{"access_token":"fake-recovery","refresh_token":"fake-refresh","expires_in":3600,"user":{"id":"11111111-aaaa-4aaa-8aaa-111111111111","email":"a@example.invalid"}}""")
+            }
+            if (path == "/auth/v1/logout?scope=local" && bearerToken == "fake-recovery") recoveryClosed = true
+            if (passwordChanged && path.contains("grant_type=password") && body?.contains("test-new-password") != true) {
+                return AuthResponse(400, """{"error_code":"invalid_credentials"}""")
+            }
+            if (path == "/auth/v1/signup") {
+                check(bearerToken == null && body?.contains("a@example.invalid") == true)
+                registrationRequests++
+                kotlinx.coroutines.delay(100)
+                awaitingConfirmation = true
+                return AuthResponse(200, """{"id":"11111111-aaaa-4aaa-8aaa-111111111111","email":"a@example.invalid"}""")
+            }
+            if (awaitingConfirmation && path.contains("grant_type=password")) {
+                return AuthResponse(400, """{"error_code":"email_not_confirmed"}""")
+            }
             if (path == "/auth/v1/logout?scope=global") globalRequests++
             if (path.contains("logout")) return AuthResponse(if (offlineLogout) 503 else 204, "")
             if (path.endsWith("/delete-account")) {

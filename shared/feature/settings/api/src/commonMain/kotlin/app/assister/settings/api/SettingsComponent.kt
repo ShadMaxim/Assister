@@ -1,5 +1,7 @@
 package app.assister.settings.api
 
+import app.assister.core.auth.RecoveryAction
+import app.assister.core.auth.AccountStatus
 import app.assister.core.render.Renderer
 import com.arkivanov.decompose.ComponentContext
 import kotlinx.coroutines.flow.StateFlow
@@ -31,7 +33,7 @@ data class SettingsState(
     val launchAtLogin: Boolean = false,
     val launchStatus: String = "Проверяем…", val hotKeyStatus: String = "Проверяем…",
     val workspaceReady: Boolean? = null, val revision: Long? = null,
-    val accountEmail: String? = null, val accountBusy: Boolean = false, val accountError: String? = null,
+    val emailCode: app.assister.core.auth.EmailCodeState? = null, val recovery: AccountStatus.Recovery? = null, val confirmationEmail: String? = null, val accountEmail: String? = null, val accountBusy: Boolean = false, val accountError: String? = null,
     val exportBusy: Boolean = false, val exportPath: String? = null, val exportError: String? = null,
 )
 
@@ -45,6 +47,10 @@ interface SettingsComponent {
     fun setBackgroundMode(value: Boolean)
     fun setLaunchAtLogin(value: Boolean)
     fun exportProfile() = Unit
+    fun verifyEmailCode(email: String, code: String) = Unit
+    fun requestEmailCode(email: String) = Unit
+    fun recover(action: RecoveryAction) = Unit
+    fun register(email: String, password: String) = Unit
     fun signIn(email: String, password: String) = Unit
     fun signOut() = Unit
     fun signOutEverywhere() = Unit

@@ -14,7 +14,7 @@ internal class SyncCredentials(val accountId: String, val accessToken: String) {
     override fun toString(): String = "SyncCredentials(credentials=[REDACTED])"
 }
 
-internal class SyncRpcResponse(val status: Int, val body: String) {
+class SyncRpcResponse(val status: Int, val body: String) {
     override fun toString(): String = "SyncRpcResponse(status=$status, body=[REDACTED])"
 }
 

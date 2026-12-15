@@ -9,6 +9,8 @@ import app.assister.core.platform.HostOs
 import app.assister.core.startup.AppStartup
 import app.assister.core.system.BackgroundMode
 import app.assister.core.system.GlobalHotKey
+import app.assister.data.board.OperationTransport
+import app.assister.data.board.defaultSyncTransport
 import app.assister.data.board.ProfileRevisionDownload
 import app.assister.data.board.ProfileSyncCoordinator
 import app.assister.domain.api.usecase.LoadAccountTimeZoneUseCase
@@ -25,6 +27,12 @@ import dev.zacsweers.metro.Provides
  */
 @DependencyGraph(AppScope::class)
 interface DesktopAppGraph {
+    @Provides
+    @dev.zacsweers.metro.SingleIn(AppScope::class)
+    fun syncTransport(controller: AccountController): OperationTransport =
+        if (controller.emailCode == null) defaultSyncTransport()
+        else OperationTransport { _, _, _ -> throw app.assister.data.board.SyncConnectionFailure() }
+
     val database: AssisterDatabase
     val syncCoordinator: ProfileSyncCoordinator
     val unsentChanges: app.assister.domain.api.usecase.ObserveUnsentChangesUseCase
