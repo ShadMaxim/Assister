@@ -8,13 +8,13 @@ import kotlinx.coroutines.withContext
 
 /** Публичный API-ключ; пароли и токены передаются только по HTTPS и не логируются. */
 class HttpsAuthTransport(projectUrl: String, private val publishableKey: String) : AuthTransport {
-    private val base = URI(projectUrl.trimEnd('/')).also {
+    private val base = if (projectUrl.isBlank()) null else URI(projectUrl.trimEnd('/')).also {
         require(it.scheme == "https" && !it.host.isNullOrBlank() && it.userInfo == null && it.query == null && it.fragment == null && it.path.isNullOrEmpty())
     }.toString()
 
     override suspend fun post(path: String, body: String?, bearerToken: String?): AuthResponse = withContext(Dispatchers.IO) {
-        require((path.startsWith("/auth/v1/") && !path.contains('#')) || path == WORKSPACE_RPC)
-        val connection = URI(base + path).toURL().openConnection() as HttpsURLConnection
+        require((path.startsWith("/auth/v1/") && !path.contains('#')) || path == WORKSPACE_RPC || path == DELETE_ACCOUNT)
+        val connection = URI(checkNotNull(base) + path).toURL().openConnection() as HttpsURLConnection
         try {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 10_000

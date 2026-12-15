@@ -24,6 +24,7 @@ class MobileRootUi(
     internal val myWeek: MyWeekUi,
     internal val inbox: InboxUi,
     internal val search: SearchUi,
+    internal val sync: app.assister.sync.api.SyncUi,
     internal val settings: SettingsUi,
     internal val voice: VoiceUi,
     internal val weekArchive: WeekArchiveUi,

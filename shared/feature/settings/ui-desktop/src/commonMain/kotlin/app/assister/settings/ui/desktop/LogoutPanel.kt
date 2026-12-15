@@ -1,5 +1,6 @@
 package app.assister.settings.ui.desktop
 
+import app.assister.settings.ui.account.changeCount
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,15 +19,6 @@ import app.assister.core.ui.theme.AssisterSpacing
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.settings.api.LogoutDialog
 
-internal fun changeCount(count: Int, accusative: Boolean = false): String {
-    val noun = when {
-        count % 100 in 11..14 -> "правок"
-        count % 10 == 1 -> if (accusative) "правку" else "правка"
-        count % 10 in 2..4 -> "правки"
-        else -> "правок"
-    }
-    return "$count $noun"
-}
 
 @Composable
 internal fun LogoutPanel(

@@ -53,7 +53,11 @@ class DefaultSettingsComponent internal constructor(factory: SettingsStoreFactor
             busy = state.busy,
             error = state.error,
         )
-            .copy(exportBusy = state.exportBusy, exportPath = state.exportPath, exportError = state.exportError, accountEmail = state.accountEmail, accountBusy = state.accountBusy, accountError = state.accountError, logout = state.logout)
+            .let { settings ->
+                val sync = state.activeSync
+                settings.copy(workspaceReady = sync?.workspaceReady, revision = sync?.revision)
+            }
+            .copy(exportBusy = state.exportBusy, exportPath = state.exportPath, exportError = state.exportError, accountEmail = state.accountEmail, accountBusy = state.accountBusy, accountError = state.accountError, logout = state.logout, deletion = state.deletion, accountDeleted = state.accountDeleted)
     }
     override fun setZone(value: String) = store.accept(SettingsStore.Intent.Zone(value))
     override fun setHideCompleted(value: Boolean) = store.accept(SettingsStore.Intent.Filter(value))
@@ -65,6 +69,10 @@ class DefaultSettingsComponent internal constructor(factory: SettingsStoreFactor
     override fun exportProfile() = store.accept(SettingsStore.Intent.Export)
     override fun signIn(email: String, password: String) = store.accept(SettingsStore.Intent.SignIn(email, password))
     override fun signOut() = store.accept(SettingsStore.Intent.SignOut)
+    override fun startDeletion() = store.accept(SettingsStore.Intent.StartDeletion)
+    override fun confirmDeletion() = store.accept(SettingsStore.Intent.ConfirmDeletion)
+    override fun cancelDeletion() = store.accept(SettingsStore.Intent.CancelDeletion)
+    override fun deleteAccount(password: String) = store.accept(SettingsStore.Intent.Delete(password))
     override fun signOutEverywhere() = store.accept(SettingsStore.Intent.SignOutEverywhere)
     override fun cancelLogout() = store.accept(SettingsStore.Intent.CancelLogout)
     override fun waitForSync() = store.accept(SettingsStore.Intent.WaitForSync)

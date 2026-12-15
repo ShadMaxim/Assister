@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -29,14 +30,11 @@ import app.assister.settings.api.SettingsState
 
 /** Поля пароля не сохраняются при пересоздании экрана и не входят в состояние Store. */
 @Composable
-fun AccountSettings(state: SettingsState, onSignIn: (String, String) -> Unit, onSignOut: () -> Unit, manualSync: Boolean = false, onGlobalExit: () -> Unit) {
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+fun AccountSettings(state: SettingsState, onSignIn: (String, String) -> Unit, onSignOut: () -> Unit, manualSync: Boolean = false, onGlobalExit: () -> Unit, onData: () -> Unit) {
     val colors = AssisterTheme.colors
     val type = AssisterTheme.typography
     Column(Modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.card).padding(AssisterSpacing.m)) {
         Text("Аккаунт", color = colors.textPrimary, style = type.bodyStrong)
-        if (!manualSync) Text("Синхронизация пока не подключена. После перезапуска может потребоваться повторный вход.", color = colors.textSecondary, style = type.caption)
         val accountEmail = state.accountEmail
         if (accountEmail != null) {
             var confirming by remember(accountEmail) { mutableStateOf(false) }
@@ -49,11 +47,18 @@ fun AccountSettings(state: SettingsState, onSignIn: (String, String) -> Unit, on
                 }
             }
             Text(accountEmail, color = colors.textSecondary, style = type.body)
+            val syncLabel = when {
+                !manualSync -> "Синхронизация пока недоступна"
+                state.workspaceReady == null -> "Статус синхронизации неизвестен"
+                state.workspaceReady == true -> "Ручная синхронизация"
+                else -> "Рабочее пространство не готово"
+            }
+            Text(syncLabel + (state.revision?.let { " · ревизия $it" } ?: ""), color = colors.textSecondary, style = type.meta)
             Box(
                 modifier = Modifier.padding(top = AssisterSpacing.s)
                     .border(AssisterSizes.Stroke.hairline, colors.borderStrong, AssisterTheme.shapes.control)
                     .clickable(enabled = !state.accountBusy, role = Role.Button, onClick = onSignOut)
-                    .heightIn(min = if (manualSync) AssisterSizes.Desktop.quickAddButton else AssisterSizes.Android.touchTarget)
+                    .heightIn(min = if (AssisterTheme.formFactor == app.assister.core.ui.theme.AssisterFormFactor.Desktop) AssisterSizes.Desktop.quickAddButton else AssisterSizes.Android.touchTarget)
                     .padding(horizontal = AssisterSpacing.toast),
                 contentAlignment = Alignment.Center,
                 content = {
@@ -67,46 +72,94 @@ fun AccountSettings(state: SettingsState, onSignIn: (String, String) -> Unit, on
                 modifier = Modifier.padding(top = AssisterSpacing.s)
                     .border(AssisterSizes.Stroke.hairline, colors.borderStrong, AssisterTheme.shapes.control)
                     .clickable(enabled = !state.accountBusy, role = Role.Button) { confirming = true }
-                    .heightIn(min = if (manualSync) AssisterSizes.Desktop.quickAddButton else AssisterSizes.Android.touchTarget)
+                    .heightIn(min = if (AssisterTheme.formFactor == app.assister.core.ui.theme.AssisterFormFactor.Desktop) AssisterSizes.Desktop.quickAddButton else AssisterSizes.Android.touchTarget)
                     .padding(horizontal = AssisterSpacing.toast, vertical = AssisterSpacing.s),
             )
         } else {
-            Text("Вход для существующего аккаунта", color = colors.textSecondary, style = type.caption)
-            BasicTextField(
-                value = email,
-                onValueChange = { email = it },
-                singleLine = true,
-                enabled = !state.accountBusy,
-                textStyle = type.body.copy(color = colors.textPrimary),
-                cursorBrush = SolidColor(colors.accent),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                modifier = Modifier.fillMaxWidth().padding(top = AssisterSpacing.s).border(AssisterSizes.Stroke.hairline, colors.borderStrong, AssisterTheme.shapes.control).padding(AssisterSpacing.s),
-                decorationBox = { field -> Box { if (email.isEmpty()) Text("Email", color = colors.textMuted, style = type.body); field() } },
-            )
-            BasicTextField(
-                value = password,
-                onValueChange = { password = it },
-                singleLine = true,
-                enabled = !state.accountBusy,
-                textStyle = type.body.copy(color = colors.textPrimary),
-                cursorBrush = SolidColor(colors.accent),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth().padding(top = AssisterSpacing.s).border(AssisterSizes.Stroke.hairline, colors.borderStrong, AssisterTheme.shapes.control).padding(AssisterSpacing.s),
-                decorationBox = { field -> Box { if (password.isEmpty()) Text("Пароль", color = colors.textMuted, style = type.body); field() } },
-            )
+            if (state.accountDeleted) Text("Аккаунт удалён", color = colors.textPrimary, style = type.bodyStrong)
+            Text("Локальный профиль", color = colors.textPrimary, style = type.bodyStrong)
+            Text("Данные хранятся только на этом устройстве.", color = colors.textSecondary, style = type.caption)
+            Text("Вход в существующий аккаунт", color = colors.textSecondary, style = type.caption)
+            PasswordSignIn(state.accountBusy, onSignIn)
+        }
+        Text(
+            text = "Перейти к данным",
+            color = colors.accent,
+            style = type.bodyStrong,
+            modifier = Modifier.clickable(role = Role.Button, onClick = onData).padding(vertical = AssisterSpacing.m))
+        state.accountError?.let { Text(it, color = colors.danger, style = type.caption) }
+    }
+}
+
+@Composable
+fun PasswordSignIn(busy: Boolean, onSignIn: (String, String) -> Unit) {
+    if (!app.assister.core.auth.AssisterAuthConfig.configured) {
+        Text("Облачный вход не настроен. Можно работать локально.", color = AssisterTheme.colors.warning, style = AssisterTheme.typography.caption)
+        return
+    }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    val colors = AssisterTheme.colors
+    val type = AssisterTheme.typography
+    val enabled = !busy && email.isNotBlank() && password.isNotEmpty()
+    BasicTextField(
+        value = email,
+        onValueChange = { email = it },
+        singleLine = true,
+        enabled = !busy,
+        textStyle = type.body.copy(color = colors.textPrimary),
+        cursorBrush = SolidColor(colors.accent),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+        modifier = Modifier.fillMaxWidth().padding(top = AssisterSpacing.s).border(AssisterSizes.Stroke.hairline, colors.borderStrong, AssisterTheme.shapes.control).padding(AssisterSpacing.s),
+        decorationBox = { field -> Box { if (email.isEmpty()) Text("Email", color = colors.textMuted, style = type.body); field() } },
+    )
+    BasicTextField(
+        value = password,
+        onValueChange = { password = it },
+        singleLine = true,
+        enabled = !busy,
+        textStyle = type.body.copy(color = colors.textPrimary),
+        cursorBrush = SolidColor(colors.accent),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        visualTransformation = PasswordVisualTransformation(),
+        modifier = Modifier.fillMaxWidth().padding(top = AssisterSpacing.s).border(AssisterSizes.Stroke.hairline, colors.borderStrong, AssisterTheme.shapes.control).padding(AssisterSpacing.s),
+        decorationBox = { field -> Box { if (password.isEmpty()) Text("Пароль", color = colors.textMuted, style = type.body); field() } },
+    )
+    Text(
+        text = if (busy) "Входим…" else "Войти",
+        modifier = Modifier.clickable(enabled = enabled, role = Role.Button) {
+            val enteredPassword = password
+            password = ""
+            onSignIn(email.trim(), enteredPassword)
+        }.padding(vertical = AssisterSpacing.m),
+        color = if (enabled) colors.accent else colors.textMuted,
+        style = type.bodyStrong,
+    )
+}
+
+@Composable
+fun DeleteAccountRow(state: SettingsState, onDelete: () -> Unit) {
+    if (state.accountEmail == null) return
+    val colors = AssisterTheme.colors
+    val type = AssisterTheme.typography
+    Row(Modifier.fillMaxWidth().padding(top = AssisterSpacing.m), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = AssisterSpacing.s)) {
+            Text("Удалить аккаунт", color = colors.danger, style = type.bodyStrong)
             Text(
-                text = if (state.accountBusy) "Входим…" else "Войти",
-                modifier = Modifier.clickable(enabled = !state.accountBusy && email.isNotBlank() && password.isNotEmpty(), role = Role.Button) {
-                    val enteredPassword = password
-                    password = ""
-                    onSignIn(email, enteredPassword)
-                }.padding(top = AssisterSpacing.s),
-                color = colors.accent,
-                style = type.bodyStrong,
+                text = "Подтвердите вход паролем. Данные на сервере удалятся без возможности восстановления.",
+                color = colors.textSecondary,
+                style = type.caption,
             )
         }
-        state.accountError?.let { Text(it, color = colors.danger, style = type.caption) }
+        Text(
+            text = "Удалить…",
+            style = type.body,
+            color = if (state.accountBusy) colors.textMuted else colors.danger,
+            modifier = Modifier.border(AssisterSizes.Stroke.hairline, colors.danger, AssisterTheme.shapes.control)
+                .clickable(enabled = !state.accountBusy, role = Role.Button, onClick = onDelete)
+                .heightIn(min = AssisterSizes.Android.touchTarget)
+                .padding(horizontal = AssisterSpacing.toast, vertical = AssisterSpacing.s),
+        )
     }
 }
 

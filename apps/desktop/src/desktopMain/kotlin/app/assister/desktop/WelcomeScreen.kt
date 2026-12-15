@@ -1,5 +1,8 @@
 package app.assister.desktop
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import app.assister.settings.ui.account.PasswordSignIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -16,7 +19,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.assister.core.ui.preview.AssisterPreview
 
-@Composable internal fun WelcomeScreen(onContinue: (TimeZone) -> Unit, error: String?, busy: Boolean, modifier: Modifier = Modifier) {
+@Composable internal fun WelcomeScreen(onContinue: (TimeZone) -> Unit, error: String?, busy: Boolean, modifier: Modifier = Modifier,
+    onSignIn: (String, String) -> Unit = { _, _ -> },
+    signInError: String? = null,
+) {
     val colors = AssisterTheme.colors; val type = AssisterTheme.typography
     var local by remember { mutableStateOf(true) }; var zoneText by remember { mutableStateOf(TimeZone.currentSystemDefault().id) }
     var validationError by remember { mutableStateOf<String?>(null) }
@@ -27,17 +33,20 @@ import app.assister.core.ui.preview.AssisterPreview
             Text("В понедельник в 00:00 выполненное уходит в архив, а открытое переезжает на новую неделю.", style = type.body, color = colors.textSecondary)
             Text(AssisterTheme.shortcuts.let { "${it.search}  поиск и команды\n${it.voice}  голосовая команда\n${it.quickAdd}  быстро добавить" }, style = type.meta, color = colors.textSecondary)
         }
-        Column(Modifier.fillMaxHeight().weight(1f).padding(AssisterSpacing.xxl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.l)) {
+        Column(Modifier.fillMaxHeight().weight(1f).verticalScroll(rememberScrollState()).padding(AssisterSpacing.xxl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.l)) {
             Text("КАК НАЧАТЬ", style = type.meta, color = colors.textSecondary)
-            WelcomeChoice("Начать без аккаунта", "Данные останутся только на этом устройстве. Аккаунт можно подключить позже.", local) { local = true }
-            WelcomeChoice("Войти по email", "Синхронизация появится вместе с аккаунтами.", !local) { local = false }
-            Text("Часовой пояс", style = type.bodyStrong, color = colors.textPrimary)
-            androidx.compose.material3.OutlinedTextField(zoneText, { zoneText = it }, enabled = local && !busy, singleLine = true, label = { Text("Пояс устройства") })
-            Text("Неделя закрывается в пн 00:00 по этому поясу. Поездки не сдвигают границу.", style = type.caption, color = colors.textSecondary)
-            if (!local) Text("Вход будет доступен с задачами аккаунтов.", style = type.caption, color = colors.warning)
-            (error ?: validationError)?.let { Text(it, style = type.caption, color = colors.danger) }
-            Spacer(Modifier.weight(1f))
-            Text("Продолжить ↵", Modifier.align(Alignment.End).background(if (local && !busy) colors.accent else colors.controlOff, AssisterTheme.shapes.control).clickable(enabled = local && !busy, role = Role.Button) { runCatching { TimeZone.of(zoneText) }.onSuccess { validationError = null; onContinue(it) }.onFailure { validationError = "Укажите часовой пояс в формате Europe/Minsk" } }.semantics { contentDescription = "Продолжить" }.padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.m), style = type.bodyStrong, color = colors.onAccent)
+            WelcomeChoice("Начать без аккаунта", "Данные останутся только на этом устройстве. Аккаунт можно подключить позже.", local, enabled = !busy) { local = true }
+            WelcomeChoice("Войти по email", "Вход в существующий аккаунт по паролю.", !local, enabled = !busy) { local = false }
+            if (local) {
+                Text("Часовой пояс", style = type.bodyStrong, color = colors.textPrimary)
+                androidx.compose.material3.OutlinedTextField(zoneText, { zoneText = it }, enabled = local && !busy, singleLine = true, label = { Text("Пояс устройства") })
+                Text("Неделя закрывается в пн 00:00 по этому поясу. Поездки не сдвигают границу.", style = type.caption, color = colors.textSecondary)
+                (error ?: validationError)?.let { Text(it, style = type.caption, color = colors.danger) }
+                Text("Продолжить ↵", Modifier.align(Alignment.End).background(if (local && !busy) colors.accent else colors.controlOff, AssisterTheme.shapes.control).clickable(enabled = local && !busy, role = Role.Button) { runCatching { TimeZone.of(zoneText) }.onSuccess { validationError = null; onContinue(it) }.onFailure { validationError = "Укажите часовой пояс в формате Europe/Minsk" } }.semantics { contentDescription = "Продолжить" }.padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.m), style = type.bodyStrong, color = colors.onAccent)
+            } else {
+                PasswordSignIn(busy, onSignIn)
+                signInError?.let { Text(it, style = type.caption, color = colors.danger) }
+            }
         }
     }
 }

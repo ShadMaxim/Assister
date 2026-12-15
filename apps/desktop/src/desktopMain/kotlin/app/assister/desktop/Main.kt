@@ -1,5 +1,6 @@
 package app.assister.desktop
 
+import app.assister.settings.api.messageForUser
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -33,6 +34,7 @@ import com.arkivanov.essenty.lifecycle.LifecycleRegistry
 import com.arkivanov.essenty.lifecycle.destroy
 import dev.zacsweers.metro.createGraphFactory
 import app.assister.core.database.DatabaseProfile
+import app.assister.core.auth.removeDeletedProfile
 import app.assister.core.auth.AccountProfileSwitcher
 import app.assister.core.auth.AccountSessionCoordinator
 import app.assister.core.auth.AssisterAuthConfig
@@ -41,6 +43,7 @@ import app.assister.core.auth.HttpsAuthTransport
 import app.assister.core.auth.MacProtectedSessionStore
 import app.assister.core.auth.ProtectedSessionStore
 import app.assister.core.auth.ScopedAccountController
+import app.assister.core.auth.SignOutScope
 import app.assister.core.auth.SupabasePasswordAuth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -91,13 +94,17 @@ internal fun startApplication(
             override suspend fun discardBeforeExit(ids: Set<String>, clearCredentials: suspend () -> Boolean): Boolean =
                 checkNotNull(host.session.value).graph.revisionDownload.discardBeforeExit(ids, clearCredentials)
 
+            override suspend fun deletionIds() = checkNotNull(host.session.value).graph.revisionDownload.deletionIds()
+            override suspend fun removeDeletedAccount(id: String) {
+                checkNotNull(host.session.value).graph.appDirectories.removeDeletedProfile(id)
+            }
             override fun resumeAfterBlockedExit() { checkNotNull(host.session.value).graph.revisionDownload.resumeAfterBlockedExit() }
             override suspend fun openLocal() { host.switchTo(DatabaseProfile.Local) }
         },
         store = sessionStore,
         epochSeconds = { System.currentTimeMillis() / 1000 },
     )
-    host = DesktopProfileHost(createGraphFactory<DesktopAppGraph.Factory>(), ScopedAccountController(coordinator, accountScope, supportsDiscard = true))
+    host = DesktopProfileHost(createGraphFactory<DesktopAppGraph.Factory>(), ScopedAccountController(coordinator, accountScope, discardScopes = SignOutScope.entries.toSet()))
     runBlocking { host.switchTo(DatabaseProfile.Local) }
     accountScope.launch { coordinator.monitorSession() }
     try {
@@ -204,6 +211,7 @@ private fun ApplicationScope.DesktopProfileWindows(
                 ),
                 content = {
                     AssisterTheme(formFactor = AssisterFormFactor.Desktop, shortcuts = shortcuts) {
+                        val login by graph.accountController.status.collectAsState()
                         WelcomeScreen(
                             onContinue = { zone ->
                                 onboardingBusy.value = true
@@ -217,7 +225,9 @@ private fun ApplicationScope.DesktopProfileWindows(
                                 }
                             },
                             error = currentOnboardingError,
-                            busy = isOnboardingBusy,
+                            onSignIn = graph.accountController::signIn,
+                            signInError = (login as? app.assister.core.auth.AccountStatus.LocalError)?.messageForUser(),
+                            busy = isOnboardingBusy || login == app.assister.core.auth.AccountStatus.SigningIn,
                         )
                     }
                 },
@@ -274,6 +284,10 @@ private fun ApplicationScope.DesktopProfileWindows(
                 }
                 AssisterTheme(formFactor = AssisterFormFactor.Desktop, shortcuts = shortcuts) {
                     graph.rootUi.Content(root, Modifier.fillMaxSize())
+                    val status by graph.accountController.status.collectAsState()
+                    if (status == app.assister.core.auth.AccountStatus.Deleted) {
+                        app.assister.core.ui.components.TransientNotice("Аккаунт удалён")
+                    }
                 }
             },
         )

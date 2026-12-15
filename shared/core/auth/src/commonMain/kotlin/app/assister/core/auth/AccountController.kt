@@ -11,8 +11,10 @@ enum class DiscardResult { QueueChanged, Blocked, SignedOut }
 interface AccountController {
     val status: StateFlow<AccountStatus>
     fun signIn(email: String, password: String)
+    suspend fun deletionIds(): Set<String> = error("No active profile")
+    fun deleteAccount(password: String, ids: Set<String>) = Unit
     fun signOut(scope: SignOutScope = SignOutScope.Local)
-    val supportsDiscard: Boolean get() = false
+    val discardScopes: Set<SignOutScope> get() = emptySet()
     suspend fun discardAndSignOut(ids: Set<String>, scope: SignOutScope = SignOutScope.Local): DiscardResult = DiscardResult.Blocked
 }
 
@@ -24,7 +26,7 @@ fun interface AccountSyncAccess {
 class ScopedAccountController(
     private val coordinator: AccountSessionCoordinator,
     private val applicationScope: CoroutineScope,
-    override val supportsDiscard: Boolean = false,
+    override val discardScopes: Set<SignOutScope> = emptySet(),
 ) : AccountController, AccountSyncAccess {
     override val status: StateFlow<AccountStatus> = coordinator.status
     override suspend fun tokenFor(accountId: String): String? = coordinator.accessTokenFor(accountId)
@@ -37,6 +39,17 @@ class ScopedAccountController(
             finally { signingIn.value = false }
         }
     }
+    override suspend fun deletionIds() = coordinator.deletionIds()
+
+    override fun deleteAccount(password: String, ids: Set<String>) {
+        val current = status.value as? AccountStatus.SignedIn ?: return
+        if (!signingOut.compareAndSet(false, true)) return
+        applicationScope.launch {
+            try { coordinator.deleteAccount(current.userId, password, ids) }
+            finally { signingOut.value = false }
+        }
+    }
+
     override fun signOut(scope: SignOutScope) {
         if (status.value !is AccountStatus.SignedIn || !signingOut.compareAndSet(false, true)) return
         applicationScope.launch {
@@ -46,7 +59,7 @@ class ScopedAccountController(
     }
 
     override suspend fun discardAndSignOut(ids: Set<String>, scope: SignOutScope): DiscardResult {
-        if (!supportsDiscard || ids.isEmpty() || status.value !is AccountStatus.SignedIn) return DiscardResult.Blocked
+        if (scope !in discardScopes || ids.isEmpty() || status.value !is AccountStatus.SignedIn) return DiscardResult.Blocked
         if (!signingOut.compareAndSet(false, true)) return DiscardResult.Blocked
         val confirmed = ids.toSet()
         // The profile scope is cancelled by a successful switch. Finish the exit in the shell.

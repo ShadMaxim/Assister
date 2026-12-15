@@ -81,6 +81,25 @@ class SupabasePasswordAuth(
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    internal suspend fun deletion(action: String, ticket: String? = null, token: String? = null): String? {
+        val body = buildJsonObject {
+            put("action", action)
+            if (ticket != null) put("ticket", ticket)
+        }
+        return try {
+            val reply = transport.post(DELETE_ACCOUNT, body.toString(), token)
+            when (reply.status) {
+                200 -> json.parseToJsonElement(reply.body).jsonObject.string("result")
+                401, 403 -> "invalid"
+                else -> null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     suspend fun signIn(email: String, password: String): SignInResult {
         if (email.isBlank() || password.isEmpty()) return SignInResult.InvalidCredentials
         val body = buildJsonObject { put("email", email.trim()); put("password", password) }.toString()
@@ -160,5 +179,6 @@ class SupabasePasswordAuth(
     private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
 }
 
+internal const val DELETE_ACCOUNT = "/functions/v1/delete-account"
 internal const val WORKSPACE_RPC = "/rest/v1/rpc/ensure_personal_workspace"
 data class PersonalWorkspace(val id: String, val timeZone: String)

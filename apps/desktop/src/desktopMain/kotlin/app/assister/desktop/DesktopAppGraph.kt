@@ -38,6 +38,7 @@ interface DesktopAppGraph {
     val rootComponentFactory: RootComponent.Factory
 
     /** Оболочка desktop из `root:ui-desktop` с экранами фич из их `ui-desktop`. */
+    val accountController: AccountController
     val rootUi: RootUi
 
     val hostOs: HostOs

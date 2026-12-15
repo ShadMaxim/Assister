@@ -43,7 +43,14 @@ internal fun RootContent(component: RootComponent, ui: MobileRootUi, modifier: M
                         is RootComponent.Child.Inbox -> ui.inbox.Content(instance.component, Modifier.fillMaxSize())
                         is RootComponent.Child.Archive -> ui.archive.Content(instance.component, instance.selectedProjectId, Modifier.fillMaxSize())
                         is RootComponent.Child.WeekArchive -> ui.weekArchive.Content(instance.component, Modifier.fillMaxSize())
-                        is RootComponent.Child.Settings -> ui.settings.Content(instance.component, Modifier.fillMaxSize())
+                        is RootComponent.Child.Settings -> {
+                            val section: @Composable () -> Unit = {
+                                component.sync?.let { ui.sync.Content(it, app.assister.sync.api.SyncPlacement.Settings) }
+                            }
+                            CompositionLocalProvider(app.assister.settings.api.LocalSyncSection provides section) {
+                                ui.settings.Content(instance.component, Modifier.fillMaxSize())
+                            }
+                        }
                         is RootComponent.Child.Board -> {
                             val id = projectId
                             if (id == null) ProjectsScreen(boardState, archiveState?.projects?.size, board::onIntent, component::showProject, component::showArchive, component::showSettings)

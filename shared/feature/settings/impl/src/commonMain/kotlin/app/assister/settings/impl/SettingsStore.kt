@@ -1,9 +1,13 @@
 package app.assister.settings.impl
 
+import app.assister.settings.api.messageForUser
+import app.assister.domain.api.model.SyncStatus
+import app.assister.domain.api.usecase.ObserveSyncStatusUseCase
 import app.assister.core.coroutines.AppDispatchers
 import app.assister.domain.api.model.SyncOutcome
 import app.assister.domain.api.usecase.ObserveUnsentChangesUseCase
 import app.assister.domain.api.usecase.SynchronizeUseCase
+import app.assister.settings.api.DeletionDialog
 import app.assister.settings.api.LogoutChange
 import app.assister.settings.api.LogoutDialog
 import kotlinx.coroutines.flow.first
@@ -41,13 +45,22 @@ import kotlinx.datetime.toLocalDateTime
 
 internal interface SettingsStore : Store<SettingsStore.Intent, SettingsStore.State, Nothing> {
     sealed interface Intent { data class Zone(val value: String) : Intent; data class Filter(val value: Boolean) : Intent; data class WeeklyTarget(val value: Int?) : Intent; data class SpeechContext(val value: Boolean) : Intent; data class BackgroundMode(val value: Boolean) : Intent; data class HotKeyEnabled(val value: Boolean) : Intent; data class LaunchAtLogin(val value: Boolean) : Intent; data object Export : Intent; class SignIn(val email: String, val password: String) : Intent { override fun toString() = "SignIn([REDACTED])" }; data object SignOut : Intent
+        data object StartDeletion : Intent
+        data object ConfirmDeletion : Intent
+        data object CancelDeletion : Intent
+        class Delete(val password: String) : Intent {
+            override fun toString() = "Delete([REDACTED])"
+        }
         data object SignOutEverywhere : Intent
         data object CancelLogout : Intent
         data object WaitForSync : Intent
         data class Discard(val ids: Set<String>) : Intent
         data object Retry : Intent
     }
-    data class State(val logout: LogoutDialog? = null, val zone: AccountTimeZoneSettings? = null, val week: CurrentWeekState? = null, val filter: Boolean? = null, val weeklyTarget: Int? = null, val busy: Boolean = false, val error: String? = null, val speechContext: Boolean? = null, val speechCapabilities: SpeechCapabilities? = null, val speechChecking: Boolean = true, val speechError: String? = null, val speechPreferenceError: String? = null, val accountEmail: String? = null, val accountBusy: Boolean = false, val accountError: String? = null, val exportBusy: Boolean = false, val exportPath: String? = null, val exportError: String? = null, val system: SystemIntegrationState? = null)
+    data class State(val sync: SyncStatus? = null, val deletion: DeletionDialog? = null, val accountDeleted: Boolean = false, val logout: LogoutDialog? = null, val zone: AccountTimeZoneSettings? = null, val week: CurrentWeekState? = null, val filter: Boolean? = null, val weeklyTarget: Int? = null, val busy: Boolean = false, val error: String? = null, val speechContext: Boolean? = null, val speechCapabilities: SpeechCapabilities? = null, val speechChecking: Boolean = true, val speechError: String? = null, val speechPreferenceError: String? = null, val accountEmail: String? = null, val accountBusy: Boolean = false, val accountError: String? = null, val exportBusy: Boolean = false, val exportPath: String? = null, val exportError: String? = null, val system: SystemIntegrationState? = null) {
+        val activeSync: SyncStatus?
+            get() = sync?.takeIf { !it.local && it.email != null && it.email == accountEmail }
+    }
 }
 
 @Inject
@@ -66,6 +79,7 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
     private val clock: kotlin.time.Clock,
     private val changes: ObserveUnsentChangesUseCase,
     private val synchronize: SynchronizeUseCase,
+    private val observeSync: ObserveSyncStatusUseCase,
     private val account: AccountController = LocalOnlyAccountController) {
     fun create(): SettingsStore = object : SettingsStore, Store<SettingsStore.Intent, SettingsStore.State, Nothing> by factory.create(
         name = "SettingsStore", initialState = SettingsStore.State(), bootstrapper = SimpleBootstrapper(Unit), executorFactory = { Executor() }, reducer = ReducerImpl) {}
@@ -83,7 +97,9 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
         data class ExportBusy(val value: Boolean) : Msg
         data class ExportResult(val path: String?, val error: String?) : Msg
         data class System(val value: SystemIntegrationState) : Msg
+        data class Deletion(val dialog: DeletionDialog?, val failure: String? = null) : Msg
         data class Logout(val dialog: LogoutDialog?, val failure: String? = null) : Msg
+        data class Sync(val value: SyncStatus?) : Msg
         data class Account(val value: AccountStatus) : Msg
     }
     private inner class Executor : CoroutineExecutor<SettingsStore.Intent, Unit, SettingsStore.State, Msg, Nothing>(dispatchers.main + kotlinx.coroutines.SupervisorJob(dispatchers.profileJob)) {
@@ -102,6 +118,16 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
                 scope.launch { try { observeSpeechContext().collect { dispatch(Msg.SpeechContext(it)) } } catch (e: CancellationException) { throw e } catch (_: Exception) { dispatch(Msg.SpeechError("Не удалось загрузить настройку подсказок")) } },
                 scope.launch { try { dispatch(Msg.SpeechCapabilitiesResult(speechAvailability(), null)) } catch (e: CancellationException) { throw e } catch (_: Exception) { dispatch(Msg.SpeechCapabilitiesResult(null, "Не удалось проверить доступность распознавания")) } },
                 scope.launch { system.observe().collect { dispatch(Msg.System(it)) } },
+                scope.launch {
+                    try {
+                        observeSync().collect { dispatch(Msg.Sync(it)) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        dispatch(Msg.Sync(null))
+                        dispatch(Msg.Error("Не удалось загрузить состояние синхронизации"))
+                    }
+                },
                 scope.launch { account.status.collect { dispatch(Msg.Account(it)) } },
                 // Ошибка обращения к системе приходит как статус автозапуска, а не исключением.
                 scope.launch { system.refreshLaunchAtLogin() },
@@ -119,6 +145,29 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
                 is SettingsStore.Intent.LaunchAtLogin -> scope.launch { system.setLaunchAtLogin(intent.value) }
                 SettingsStore.Intent.Export -> export()
                 is SettingsStore.Intent.SignIn -> account.signIn(intent.email, intent.password)
+                SettingsStore.Intent.StartDeletion -> {
+                    if (state().accountBusy || state().accountEmail == null || state().logout != null) return
+                    scope.launch {
+                        try {
+                            val ids = account.deletionIds()
+                            if (!state().accountBusy && state().accountEmail != null) dispatch(Msg.Deletion(DeletionDialog(ids)))
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            dispatch(Msg.Deletion(null, "Не удалось проверить неотправленные правки."))
+                        }
+                    }
+                }
+                SettingsStore.Intent.CancelDeletion -> if (!state().accountBusy) dispatch(Msg.Deletion(null))
+                SettingsStore.Intent.ConfirmDeletion -> state().deletion?.let {
+                    if (!state().accountBusy && !state().exportBusy) dispatch(Msg.Deletion(it.copy(confirm = true)))
+                }
+                is SettingsStore.Intent.Delete -> {
+                    val dialog = state().deletion ?: return
+                    if (dialog.confirm && !state().accountBusy && intent.password.isNotEmpty()) {
+                        account.deleteAccount(intent.password, dialog.ids)
+                    }
+                }
                 SettingsStore.Intent.SignOut -> checkExit(SignOutScope.Local)
                 SettingsStore.Intent.SignOutEverywhere -> checkExit(SignOutScope.Global)
                 SettingsStore.Intent.CancelLogout -> {
@@ -155,7 +204,7 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
 
         private fun checkExit(exitScope: SignOutScope) {
             if (state().logout != null || state().accountBusy) return
-            if (!account.supportsDiscard) return account.signOut(exitScope)
+            if (exitScope !in account.discardScopes) return account.signOut(exitScope)
             if (waiting?.isActive == true) return
             waiting = scope.launch {
                 try {
@@ -247,11 +296,24 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
             is Msg.ExportBusy -> copy(exportBusy = msg.value)
             is Msg.ExportResult -> copy(exportPath = msg.path, exportError = msg.error)
             is Msg.System -> copy(system = msg.value)
+            is Msg.Deletion -> copy(deletion = msg.dialog, accountError = msg.failure)
             is Msg.Logout -> copy(logout = msg.dialog, accountError = msg.failure)
+            is Msg.Sync -> copy(sync = msg.value)
             is Msg.Account -> when (val value = msg.value) {
+                AccountStatus.Deleted -> copy(accountDeleted = true, deletion = null, accountEmail = null, accountBusy = false, accountError = null)
                 AccountStatus.Local -> copy(accountEmail = null, accountBusy = false, accountError = null)
-                AccountStatus.SigningIn, AccountStatus.SigningOut -> copy(accountBusy = true, accountError = null)
-                is AccountStatus.SignedIn -> copy(accountEmail = value.email, accountBusy = false, accountError = when (value.error) {
+                AccountStatus.SigningIn, AccountStatus.SigningOut -> copy(accountDeleted = false, accountBusy = true, accountError = null)
+                is AccountStatus.SignedIn -> copy(
+                    deletion = if (value.error == AccountError.DeleteChanged) null else deletion,
+                    accountDeleted = false,
+                    accountEmail = value.email,
+                    accountBusy = false,
+                    accountError = when (value.error) {
+                    AccountError.DeleteChanged -> "Список правок изменился. Откройте удаление заново и проверьте количество."
+                    AccountError.DeleteExpired -> "Подтверждение истекло или отклонено. Повторите вход."
+                    AccountError.InvalidCredentials -> "Неверный пароль."
+                    AccountError.Network -> "Нет связи с сервером. Проверьте подключение."
+                    AccountError.RateLimited -> "Слишком много попыток. Попробуйте позже."
                     AccountError.GlobalRejected -> "Сервер отклонил выход на всех устройствах. Повторите попытку."
                     AccountError.GlobalUnconfirmed -> "Сервер не подтвердил выход на всех устройствах. Проверьте соединение и повторите попытку."
                     AccountError.SecureStorageUnavailable -> "Не удалось очистить защищённое хранилище. Повторите выход."
@@ -259,18 +321,7 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
                     AccountError.QueueUnavailable -> "Не удалось проверить неотправленные правки. Повторите выход."
                     else -> null
                 })
-                is AccountStatus.LocalError -> copy(accountEmail = null, accountBusy = false, accountError = when (value.reason) {
-                    AccountError.GlobalCleanupFailed -> "Сессии завершены, но локальная очистка не завершена. Войдите снова для проверки данных."
-                    AccountError.GlobalRejected, AccountError.GlobalUnconfirmed -> "Выход на всех устройствах не подтверждён."
-                    AccountError.InvalidCredentials -> "Неверный email или пароль."
-                    AccountError.RateLimited -> "Слишком много попыток. Попробуйте позже."
-                    AccountError.Network -> "Нет связи с сервером. Попробуйте ещё раз."
-                    AccountError.InvalidResponse -> "Не удалось проверить ответ сервера."
-                    AccountError.UnsentChanges, AccountError.QueueUnavailable, AccountError.ProfileUnavailable -> "Не удалось открыть профиль. Попробуйте ещё раз."
-                    AccountError.RemoteSignOutUnavailable -> "Выход на устройстве выполнен. Серверную сессию завершить не удалось."
-                    AccountError.SecureStorageUnavailable -> "Не удалось использовать защищённое хранилище сессии."
-                    AccountError.SessionExpired -> "Сессия истекла. Войдите снова."
-                })
+                is AccountStatus.LocalError -> copy(deletion = null, accountDeleted = false, accountEmail = null, accountBusy = false, accountError = value.messageForUser())
             }
         }
     }

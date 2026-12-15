@@ -1,6 +1,13 @@
 package app.assister.android
 
 import android.content.BroadcastReceiver
+import app.assister.sync.api.SyncIntent
+import app.assister.root.api.RootLayout
+import app.assister.core.database.entity.ProjectEntity
+import com.arkivanov.decompose.DefaultComponentContext
+import com.arkivanov.essenty.lifecycle.LifecycleRegistry
+import com.arkivanov.essenty.lifecycle.destroy
+import com.arkivanov.essenty.lifecycle.resume
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
@@ -11,6 +18,7 @@ import android.content.ContextWrapper
 import dev.zacsweers.metro.createGraphFactory
 import android.content.Intent
 import android.util.Log
+import app.assister.core.auth.AccountError
 import app.assister.core.auth.AccountStatus
 import app.assister.core.auth.AndroidProtectedSessionStore
 import app.assister.core.auth.ProtectedSessionRead
@@ -35,12 +43,63 @@ class ProfileTestReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (context.packageName != "app.assister.android.h06test") return
         val command = intent.getStringExtra("profile")
-        if (command !in setOf("local", "a", "b", "seedReminder", "graphFailure", "deliverLocal", "deliverA", "deliverB", "micDialog", "watchActivity", "recreateActivity", "pickerSwitchRace", "secureStore", "authSeed", "authCheck", "authLoggedOut")) return
+        if (command !in setOf("a24Global", "a22Discard", "a22Delete", "a22Recover", "a21Prepare", "a21Restart", "local", "a", "b", "seedReminder", "graphFailure", "deliverLocal", "deliverA", "deliverB", "micDialog", "watchActivity", "recreateActivity", "pickerSwitchRace", "secureStore", "authSeed", "authCheck", "authLoggedOut")) return
         val pending = goAsync()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         scope.launch {
             try {
                 when (command) {
+                    "a24Global", "a22Discard", "a22Delete", "a22Recover" -> withTimeout(25_000) {
+                        val app = context.applicationContext as ProfileTestApplication
+                        when (command) {
+                            "a24Global" -> app.checkGlobalExit()
+                            "a22Discard" -> app.checkDiscard()
+                            "a22Delete" -> app.checkInterruptedDeletion()
+                            "a22Recover" -> app.checkRecoveredDeletion()
+                        }
+                    }
+                    "a21Prepare", "a21Restart" -> withTimeout(15_000) {
+                        val app = context.applicationContext as AssisterApplication
+                        val prepare = command == "a21Prepare"
+                        if (prepare) {
+                            app.accountCoordinator.status.first { it !is AccountStatus.SigningIn }
+                            check(app.isLocalProfile)
+                            val project = ProjectEntity(
+                                "33333333-aaaa-4aaa-8aaa-111111111111", "A21", "a", false,
+                                createdAt = 1, updatedAt = 1, deletedAt = null,
+                            )
+                            app.graph.boardDao.createProject(project, emptyList(), emptyList())
+                            app.accountCoordinator.signIn("a@example.invalid", "fake-password")
+                        }
+                        app.accountCoordinator.status.first { it is AccountStatus.SignedIn }
+                        app.profileReady.first { it }
+                        val lifecycle = LifecycleRegistry()
+                        try {
+                            val root = app.graph.rootComponentFactory(DefaultComponentContext(lifecycle), RootLayout.Mobile)
+                            lifecycle.resume()
+                            val sync = checkNotNull(root.sync)
+                            if (prepare) {
+                                sync.uiState.first { it.canImport }
+                                sync.onIntent(SyncIntent.PreviewImport)
+                                sync.uiState.first { it.preview?.names?.contains("A21") == true }
+                                sync.onIntent(SyncIntent.CancelImport)
+                                sync.uiState.first { !it.importBusy && it.preview == null }
+                                check(app.graph.boardDao.meta("sync.h07.operation") == null)
+                                sync.onIntent(SyncIntent.PreviewImport)
+                                sync.uiState.first { it.preview != null }
+                                sync.onIntent(SyncIntent.ConfirmImport)
+                            }
+                            // Room публикует метаданные профиля и содержимое очереди разными потоками.
+                            sync.uiState.first { !it.importBusy && !it.canImport && it.importNotice != null }
+                            val id = checkNotNull(app.graph.boardDao.meta("sync.h07.operation"))
+                            val queued = sync.uiState.first { state -> state.changes.any { it.id == id } }
+                            check(queued.changes.count { it.id == id } == 1)
+                            check(queued.sendLabel != null)
+                            Log.i("H06Test", if (prepare) "A21_PREPARE_OK" else "A21_RESTART_OK")
+                        } finally {
+                            lifecycle.destroy()
+                        }
+                    }
                     "authLoggedOut" -> {
                         val app = context.applicationContext as AssisterApplication
                         withTimeout(15_000) { app.accountCoordinator.status.first { it !is AccountStatus.SigningIn } }
@@ -65,7 +124,17 @@ class ProfileTestReceiver : BroadcastReceiver() {
                         val signedIn = withTimeout(30_000) { app.accountCoordinator.status.first { it is AccountStatus.SignedIn } } as AccountStatus.SignedIn
                         check(signedIn.userId == "11111111-aaaa-4aaa-8aaa-111111111111")
                         check(app.graph.boardDao.meta("h06-auth-check") == "A")
-                        app.accountCoordinator.signOut()
+                        val testApp = app as ProfileTestApplication
+                        testApp.offlineLogout = true
+                        try {
+                            app.accountCoordinator.signOut()
+                        } finally {
+                            testApp.offlineLogout = false
+                        }
+                        check(app.accountCoordinator.status.value == AccountStatus.LocalError(
+                            AccountError.RemoteSignOutUnavailable
+                        ))
+                        check(AndroidProtectedSessionStore(context).read() == ProtectedSessionRead.Missing)
                         check(app.isLocalProfile && app.graph.boardDao.meta("h06-auth-check") == "local")
                         app.accountCoordinator.signIn("b@example.invalid", "fake-password")
                         check((app.accountCoordinator.status.value as AccountStatus.SignedIn).userId == "22222222-bbbb-4bbb-8bbb-222222222222")
@@ -78,7 +147,7 @@ class ProfileTestReceiver : BroadcastReceiver() {
                         check(app.isLocalProfile && app.graph.boardDao.meta("h06-auth-check") == "local")
                         Log.i("H06Test", "H06_ANDROID_RESTART_SWITCH_LOGOUT_OK")
                     }
-                    "secureStore" -> {
+                    "secureStore" -> kotlinx.coroutines.withContext(Dispatchers.IO) {
                         val store = AndroidProtectedSessionStore(context)
                         val prefs = context.getSharedPreferences("assister.auth.secure", Context.MODE_PRIVATE)
                         val sample = "only-test-data-17fa"
@@ -94,6 +163,12 @@ class ProfileTestReceiver : BroadcastReceiver() {
                             check(prefs.getString("session", null) == "broken")
                             check(prefs.edit().putString("session", encrypted).commit())
                             check((store.read() as ProtectedSessionRead.Found).value == sample)
+                            java.security.KeyStore.getInstance("AndroidKeyStore").apply {
+                                load(null)
+                                deleteEntry("assister.auth.session.v1")
+                            }
+                            check(store.read() == ProtectedSessionRead.Unavailable)
+                            check(prefs.getString("session", null) == encrypted)
                         } finally {
                             check(store.clear())
                         }

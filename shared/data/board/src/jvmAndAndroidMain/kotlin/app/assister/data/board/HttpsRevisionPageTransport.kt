@@ -8,7 +8,7 @@ import kotlinx.coroutines.withContext
 
 /** Fixed endpoint, HTTPS only, bounded response and no redirects or logging. */
 internal class HttpsRevisionPageTransport(projectUrl: String, private val publishableKey: String) : RevisionPageTransport, SnapshotPageTransport, OperationTransport {
-    private val base = URI(projectUrl.trimEnd('/')).also {
+    private val base = if (projectUrl.isBlank()) null else URI(projectUrl.trimEnd('/')).also {
         require(it.scheme == "https" && !it.host.isNullOrBlank() && it.userInfo == null && it.query == null && it.fragment == null && it.path.isNullOrEmpty())
     }.toString()
 
@@ -19,7 +19,7 @@ internal class HttpsRevisionPageTransport(projectUrl: String, private val publis
         postRpc("y04_read_snapshot", body, accessToken)
 
     override suspend fun postRpc(rpc: String, body: String, accessToken: String): SyncRpcResponse = withContext(Dispatchers.IO) {
-        val connection = URI(base + "/rest/v1/rpc/" + rpc).toURL().openConnection() as HttpsURLConnection
+        val connection = URI(checkNotNull(base) + "/rest/v1/rpc/" + rpc).toURL().openConnection() as HttpsURLConnection
         try {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 10_000

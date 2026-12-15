@@ -1,5 +1,7 @@
 package app.assister.settings.ui.mobile
 
+import app.assister.settings.ui.account.DeleteAccountRow
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -29,13 +31,24 @@ import app.assister.settings.ui.preview.previewSettingsExported
 import app.assister.settings.ui.preview.previewSettingsErrors
 
 @Composable
-internal fun SettingsScreen(state: SettingsState, onZone: (String) -> Unit, onFilter: (Boolean) -> Unit, onSpeechContext: (Boolean) -> Unit, onExport: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier, onSignIn: (String, String) -> Unit = { _, _ -> }, onSignOut: () -> Unit = {}, onGlobalExit: () -> Unit = {}) {
+internal fun SettingsScreen(state: SettingsState, onZone: (String) -> Unit, onFilter: (Boolean) -> Unit, onSpeechContext: (Boolean) -> Unit, onExport: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier, onSignIn: (String, String) -> Unit = { _, _ -> }, onSignOut: () -> Unit = {}, onGlobalExit: () -> Unit = {}, onDelete: () -> Unit = {}) {
     val colors = AssisterTheme.colors
     val type = AssisterTheme.typography
     var zonesOpen by remember { mutableStateOf(false) }
-    LazyColumn(modifier.fillMaxSize().background(colors.bgBase).padding(horizontal = AssisterSpacing.xl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s), contentPadding = PaddingValues(vertical = AssisterSpacing.l)) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val syncSection = app.assister.settings.api.LocalSyncSection.current.takeIf { state.accountEmail != null }
+    LazyColumn(modifier.fillMaxSize().background(colors.bgBase).padding(horizontal = AssisterSpacing.xl), state = list, verticalArrangement = Arrangement.spacedBy(AssisterSpacing.s), contentPadding = PaddingValues(vertical = AssisterSpacing.l)) {
         item { Text("Настройки", style = type.screenTitle, color = colors.textPrimary) }
-        item { AccountSettings(state, onSignIn, onSignOut, onGlobalExit = onGlobalExit) }
+        item { AccountSettings(state, onSignIn, onSignOut, manualSync = syncSection != null, onGlobalExit = onGlobalExit, onData = {
+            scope.launch {
+                val extra = if (zonesOpen) state.zones.take(100).size else 0
+                // Перед данными идут заголовок, аккаунт, четыре строки времени и три строки голоса.
+                val dataIndex = 2 + 4 + 3 + extra + if (syncSection != null) 1 else 0
+                list.animateScrollToItem(dataIndex)
+            }
+        }) }
+        if (syncSection != null) item(key = "sync") { syncSection() }
         item { SettingsGroupTitle("ВРЕМЯ") }
         item { SettingRow("Часовой пояс", state.pending?.let { "$it · запланирован" } ?: state.zone, enabled = !state.busy) { zonesOpen = !zonesOpen } }
         if (zonesOpen) items(state.zones.take(100), key = { it }) { zone -> Text(zone, Modifier.fillMaxWidth().heightIn(min = AssisterSizes.Android.touchTarget).clickable { onZone(zone); zonesOpen = false }.padding(vertical = AssisterSpacing.s), style = type.body, color = colors.textPrimary) }
@@ -46,6 +59,7 @@ internal fun SettingsScreen(state: SettingsState, onZone: (String) -> Unit, onFi
         item { ToggleRow("Подсказывать названия", state.speechContextEnabled == true, "Названия проектов и карточек используются только как контекст распознавания.", state.speechContextEnabled != null, onSpeechContext) }
         item { SettingsGroupTitle("ДАННЫЕ") }
         item { Column(Modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.card).padding(AssisterSpacing.m)) { Text("Выгрузить профиль", style = type.bodyStrong, color = colors.textPrimary); Text("Сохранить проекты, карточки и историю в JSON-файл.", style = type.caption, color = colors.textSecondary); Text(if (state.exportBusy) "Выгружаем…" else "Выбрать место", Modifier.padding(top = AssisterSpacing.s).clickable(enabled = !state.exportBusy, role = Role.Button, onClick = onExport).semantics { contentDescription = "Выгрузить профиль" }, style = type.bodyStrong, color = if (state.exportBusy) colors.textMuted else colors.accent); state.exportPath?.let { Text("Сохранено: $it", style = type.caption, color = colors.textSecondary) }; state.exportError?.let { Text(it, style = type.caption, color = colors.danger) } } }
+        item { DeleteAccountRow(state, onDelete) }
         state.error?.let { error -> item { Text(error, style = type.caption, color = colors.danger); Text("Обновить", Modifier.clickable(onClick = onRetry), style = type.bodyStrong, color = colors.accent) } }
     }
 }

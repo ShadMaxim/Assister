@@ -82,6 +82,9 @@ abstract class BoardDao {
     @Query("SELECT EXISTS(SELECT 1 FROM sync_queue WHERE account_id != :account OR (workspace_id != :workspace AND workspace_id != 'unresolved'))")
     abstract suspend fun hasForeignPackets(account: String, workspace: String): Boolean
 
+    @Query("SELECT operation_id FROM sync_queue WHERE account_id = :account AND state IN ('pending','rejected')")
+    abstract suspend fun deletionIds(account: String): List<String>
+
     @Query("SELECT * FROM sync_queue WHERE account_id = :account AND workspace_id = 'unresolved' ORDER BY sequence LIMIT 100")
     abstract suspend fun unboundPackets(account: String): List<SyncQueueEntity>
 

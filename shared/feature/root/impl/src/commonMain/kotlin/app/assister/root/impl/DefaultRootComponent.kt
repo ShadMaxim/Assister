@@ -97,7 +97,7 @@ class DefaultRootComponent(
         },
     )
 
-    override val sync = if (layout == RootLayout.Desktop) syncFactory(childContext("sync"), ::showSettings) else null
+    override val sync = syncFactory(childContext("sync"), ::showSettings)
     override val inbox = inboxFactory(childContext(key = "inbox"), ::showInboxArchive)
     override val archive by lazy { archiveFactory(childContext(key = "archive"), ::closeArchive) }
 

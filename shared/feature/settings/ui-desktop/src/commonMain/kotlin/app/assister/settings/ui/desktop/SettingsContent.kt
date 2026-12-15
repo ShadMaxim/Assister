@@ -1,5 +1,9 @@
 package app.assister.settings.ui.desktop
 
+import app.assister.settings.ui.account.DeleteAccountRow
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,6 +42,7 @@ import app.assister.settings.ui.preview.previewSettingsComponent
 @Composable
 fun SettingsContent(component: SettingsComponent) {
     val state by component.uiState.collectAsState()
+    app.assister.settings.ui.account.DeletionWindow(state, component)
     state.logout?.let { dialog ->
         androidx.compose.ui.window.Dialog(
             onDismissRequest = component::cancelLogout,
@@ -67,8 +72,10 @@ fun SettingsContent(component: SettingsComponent) {
             Text("Голос", Modifier.fillMaxWidth().background(if (voiceSelected) colors.surfaceSelected else colors.bgBase, AssisterTheme.shapes.item).clickable { voiceSelected = true; appSelected = false }.padding(AssisterSpacing.s), color = colors.textPrimary, style = type.body)
             Text("Приложение", Modifier.fillMaxWidth().background(if (appSelected) colors.surfaceSelected else colors.bgBase, AssisterTheme.shapes.item).clickable { appSelected = true; voiceSelected = false }.padding(AssisterSpacing.s), color = colors.textPrimary, style = type.body)
         }
+        val dataSection = remember { BringIntoViewRequester() }
+        val scope = rememberCoroutineScope()
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(AssisterSpacing.xxl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.toast)) {
-            AccountSettings(state, component::signIn, component::signOut, manualSync = true, onGlobalExit = component::signOutEverywhere)
+            AccountSettings(state, component::signIn, component::signOut, manualSync = true, onGlobalExit = component::signOutEverywhere, onData = { scope.launch { dataSection.bringIntoView() } })
             app.assister.settings.api.LocalSyncSection.current?.invoke()
             if (appSelected) {
                 Text("ПРИЛОЖЕНИЕ", style = type.label, color = colors.textMuted)
@@ -167,19 +174,22 @@ fun SettingsContent(component: SettingsComponent) {
                     }
                 }
             }
-            state.error?.let { Text(it, color = colors.textPrimary); Text("Обновить", Modifier.clickable { component.retry() }, color = colors.textPrimary) }
-            Text("ДАННЫЕ", style = type.label, color = colors.textMuted)
-            Column(Modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.popover).border(AssisterSizes.Stroke.hairline, colors.borderDefault, AssisterTheme.shapes.popover)) {
-                Row(Modifier.fillMaxWidth().padding(AssisterSpacing.xl), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) {
-                        Text("Выгрузить профиль", style = type.bodyStrong, color = colors.textPrimary)
-                        Text("Сохранить проекты, карточки и историю в JSON-файл.", style = type.caption, color = colors.textMuted)
-                    }
-                    Text(if (state.exportBusy) "Выгружаем…" else "Выгрузить", Modifier.clickable(enabled = !state.exportBusy) { component.exportProfile() }.padding(AssisterSpacing.s), color = colors.accent, style = type.bodyStrong)
-                }
-                state.exportPath?.let { path -> Text("Сохранено: $path", Modifier.padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.s), color = colors.textSecondary, style = type.caption) }
-                state.exportError?.let { error -> Text(error, Modifier.padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.s), color = colors.danger, style = type.caption) }
             }
+            state.error?.let { Text(it, color = colors.textPrimary); Text("Обновить", Modifier.clickable { component.retry() }, color = colors.textPrimary) }
+            Column(Modifier.fillMaxWidth().bringIntoViewRequester(dataSection), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.toast)) {
+                Text("ДАННЫЕ", style = type.label, color = colors.textMuted)
+                Column(Modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.popover).border(AssisterSizes.Stroke.hairline, colors.borderDefault, AssisterTheme.shapes.popover)) {
+                    Row(Modifier.fillMaxWidth().padding(AssisterSpacing.xl), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.xs)) {
+                            Text("Выгрузить профиль", style = type.bodyStrong, color = colors.textPrimary)
+                            Text("Сохранить проекты, карточки и историю в JSON-файл.", style = type.caption, color = colors.textMuted)
+                        }
+                        Text(if (state.exportBusy) "Выгружаем…" else "Выгрузить", Modifier.clickable(enabled = !state.exportBusy) { component.exportProfile() }.padding(AssisterSpacing.s), color = colors.accent, style = type.bodyStrong)
+                    }
+                    state.exportPath?.let { path -> Text("Сохранено: $path", Modifier.padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.s), color = colors.textSecondary, style = type.caption) }
+                    state.exportError?.let { error -> Text(error, Modifier.padding(horizontal = AssisterSpacing.xl, vertical = AssisterSpacing.s), color = colors.danger, style = type.caption) }
+                }
+                DeleteAccountRow(state, component::startDeletion)
             }
         }
     }

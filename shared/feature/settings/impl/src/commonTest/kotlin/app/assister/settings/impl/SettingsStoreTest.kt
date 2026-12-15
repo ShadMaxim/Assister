@@ -2,6 +2,7 @@ package app.assister.settings.impl
 
 import app.assister.core.coroutines.AppDispatchers
 import app.assister.core.auth.DiscardResult
+import app.assister.core.auth.SignOutScope
 import app.assister.domain.api.model.SyncOutcome
 import app.assister.domain.api.model.UnsentChange
 import kotlinx.coroutines.CompletableDeferred
@@ -29,18 +30,20 @@ import kotlinx.datetime.TimeZone
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsStoreTest {
-    @Test fun settingsObserveChangesAndReportSaveFailures() = exerciseSettings(false)
-    @Test fun logoutCancellationFailureQueueChangeAndAcknowledgement() = exerciseSettings(true)
+    @Test fun settingsObserveChangesAndReportSaveFailures() = exerciseSettings(emptySet())
+    @Test fun logoutCancellationFailureQueueChangeAndAcknowledgement() = exerciseSettings(SignOutScope.entries.toSet())
+    @Test fun globalExitKeepsScopeThroughQueueChangesAndSync() =
+        exerciseSettings(SignOutScope.entries.toSet(), SignOutScope.Global)
+    @Test fun mobileGlobalExitBlocksWithPendingChanges() =
+        exerciseSettings(setOf(SignOutScope.Local), SignOutScope.Global)
+    @Test fun mobileLocalExitAllowsExplicitDiscard() = exerciseSettings(setOf(SignOutScope.Local))
 
-    @Test fun globalExitKeepsScopeThroughQueueChangesAndSync() = exerciseSettings(true, true)
-    @Test fun mobileGlobalExitBlocksWithPendingChanges() = exerciseSettings(false, true)
-
-    private fun exerciseSettings(desktop: Boolean, global: Boolean = false) {
-        val exit = if (global) SettingsStore.Intent.SignOutEverywhere else SettingsStore.Intent.SignOut
-        val expected = if (global) app.assister.core.auth.SignOutScope.Global else app.assister.core.auth.SignOutScope.Local
+    private fun exerciseSettings(allowed: Set<SignOutScope>, expected: SignOutScope = SignOutScope.Local) {
+        val exit = if (expected == SignOutScope.Global) SettingsStore.Intent.SignOutEverywhere else SettingsStore.Intent.SignOut
         val first = UnsentChange("a", "Карточка", "Статус", 1, null)
         val rows = MutableStateFlow(listOf(first))
         var sync = CompletableDeferred<SyncOutcome>()
+        var deletes = 0
         var exits = 0
         var forced = 0
         val previous = isAssertOnMainThreadEnabled; isAssertOnMainThreadEnabled = false
@@ -75,6 +78,7 @@ class SettingsStoreTest {
             override fun restoreFocus(sourceProcessId: Int?) = Unit
         }
         val week = CurrentWeekState(WeekPeriod(49, LocalDate(2026, 11, 30), LocalDate(2026, 12, 6), boundary), 1.days)
+        val syncStatus = MutableStateFlow(app.assister.domain.api.model.SyncStatus(false, "test@example.invalid", true, 0))
         val store = SettingsStoreFactory(DefaultStoreFactory(), dispatchers,
             ObserveAccountTimeZoneUseCase { zone }, ObserveCurrentWeekUseCase { flowOf(week) },
             object : ObserveHideCompletedUseCase { override fun invoke() = filter },
@@ -91,20 +95,26 @@ class SettingsStoreTest {
             object : ExportProfileUseCase { override suspend fun invoke(destinationPath: String) = ExportProfileResult.Success(destinationPath) },
             kotlin.time.Clock.System,
             changes = ObserveUnsentChangesUseCase { rows },
-            synchronize = SynchronizeUseCase { check(desktop); sync.await() },
+            synchronize = SynchronizeUseCase { check(expected in allowed); sync.await() },
+            observeSync = ObserveSyncStatusUseCase { syncStatus },
             account = object : app.assister.core.auth.AccountController {
                 override val status = MutableStateFlow<app.assister.core.auth.AccountStatus>(
                     app.assister.core.auth.AccountStatus.SignedIn("test", "test@example.invalid")
                 )
                 override fun signIn(email: String, password: String) = Unit
-                override val supportsDiscard = desktop
-                override suspend fun discardAndSignOut(ids: Set<String>, scope: app.assister.core.auth.SignOutScope): DiscardResult {
+                override suspend fun deletionIds() = setOf("a")
+                override fun deleteAccount(password: String, ids: Set<String>) {
+                    assertEquals(setOf("a"), ids)
+                    deletes++
+                }
+                override val discardScopes = allowed
+                override suspend fun discardAndSignOut(ids: Set<String>, scope: SignOutScope): DiscardResult {
                     assertEquals(expected, scope)
                     forced++
                     assertEquals(setOf("a"), ids)
                     return DiscardResult.QueueChanged
                 }
-                override fun signOut(scope: app.assister.core.auth.SignOutScope) {
+                override fun signOut(scope: SignOutScope) {
                     assertEquals(expected, scope)
                     exits++
                     status.value = app.assister.core.auth.AccountStatus.SignedIn(
@@ -114,8 +124,21 @@ class SettingsStoreTest {
             },
         ).create()
         try {
+            val deletion = SettingsStore.Intent.Delete("secret")
+            assertFalse("secret" in deletion.toString())
+            store.accept(SettingsStore.Intent.StartDeletion)
+            assertEquals(setOf("a"), store.state.deletion?.ids)
+            store.accept(deletion)
+            store.accept(SettingsStore.Intent.CancelDeletion)
+            assertNull(store.state.deletion)
+            assertEquals(0, deletes)
+            store.accept(SettingsStore.Intent.StartDeletion)
+            store.accept(SettingsStore.Intent.ConfirmDeletion)
+            store.accept(deletion)
+            assertEquals(1, deletes)
+            store.accept(SettingsStore.Intent.CancelDeletion)
             store.accept(exit)
-            if (desktop) {
+            if (expected in allowed) {
                 assertEquals("a", assertNotNull(store.state.logout).changes.single().id)
                 store.accept(SettingsStore.Intent.WaitForSync)
                 assertTrue(assertNotNull(store.state.logout).waiting)
@@ -146,6 +169,16 @@ class SettingsStoreTest {
                 assertNull(store.state.logout)
                 return
             }
+            assertNull(store.state.logout)
+            assertEquals(1, exits)
+            assertEquals(0, forced)
+            assertEquals(0L, store.state.sync?.revision)
+            syncStatus.value = syncStatus.value.copy(revision = 42)
+            assertEquals(42L, store.state.activeSync?.revision)
+            assertNull(store.state.copy(accountEmail = null).activeSync)
+            assertNull(store.state.copy(accountEmail = "other@example.invalid").activeSync)
+            syncStatus.value = syncStatus.value.copy(local = true)
+            assertNull(store.state.activeSync)
             assertEquals("test@example.invalid", store.state.accountEmail)
             assertEquals("Есть неотправленные правки. Синхронизируйте данные и повторите выход.", store.state.accountError)
             assertFalse(store.state.accountBusy)

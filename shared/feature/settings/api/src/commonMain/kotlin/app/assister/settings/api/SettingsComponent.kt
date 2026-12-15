@@ -12,7 +12,11 @@ data class LogoutDialog(
     val error: String? = null,
 )
 
+data class DeletionDialog(val ids: Set<String>, val confirm: Boolean = false)
+
 data class SettingsState(
+    val deletion: DeletionDialog? = null,
+    val accountDeleted: Boolean = false,
     val logout: LogoutDialog? = null,
     val zone: String = "", val pending: String? = null, val boundary: String = "",
     val appliesFrom: String? = null, val hideCompleted: Boolean = false,
@@ -26,6 +30,7 @@ data class SettingsState(
     val hotKeyEnabled: Boolean = true,
     val launchAtLogin: Boolean = false,
     val launchStatus: String = "Проверяем…", val hotKeyStatus: String = "Проверяем…",
+    val workspaceReady: Boolean? = null, val revision: Long? = null,
     val accountEmail: String? = null, val accountBusy: Boolean = false, val accountError: String? = null,
     val exportBusy: Boolean = false, val exportPath: String? = null, val exportError: String? = null,
 )
@@ -43,6 +48,10 @@ interface SettingsComponent {
     fun signIn(email: String, password: String) = Unit
     fun signOut() = Unit
     fun signOutEverywhere() = Unit
+    fun startDeletion() = Unit
+    fun confirmDeletion() = Unit
+    fun cancelDeletion() = Unit
+    fun deleteAccount(password: String) = Unit
     fun cancelLogout() = Unit
     fun waitForSync() = Unit
     fun discardAndSignOut(ids: Set<String>) = Unit

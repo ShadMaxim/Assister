@@ -48,15 +48,12 @@ button,select{font:inherit}
     </fieldset>
 
     <div style="display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 10px; background: #171B22; border: 1px solid #222832">
-      <label for="tz" style="font-weight: 600">Часовой пояс</label>
-      <select id="tz" style="height: 34px; padding: 0 10px; border: 1px solid #2B3240; border-radius: 7px; background: #0E1014; color: #E7EAF0">
-        <option>Europe/Minsk · UTC+3 — из системы</option>
-      </select>
-      <span style="font-size: 12px; color: #9AA3B2">Неделя закрывается в пн 00:00 по этому поясу. Поездки и смена системного времени границу не сдвигают.</span>
+      <label style="display:flex;flex-direction:column;gap:4px">Email<input type="email" autocomplete="username" style="height:34px;padding:0 12px;color:#E7EAF0;background:#0E1014;border:1px solid #2B3240;border-radius:7px"></label>
+      <label style="display:flex;flex-direction:column;gap:4px">Пароль<input type="password" autocomplete="current-password" style="height:34px;padding:0 12px;color:#E7EAF0;background:#0E1014;border:1px solid #2B3240;border-radius:7px"></label>
     </div>
 
     <footer style="margin-top: auto; display: flex; justify-content: flex-end">
-      <button style="height: 38px; padding: 0 18px; border: none; border-radius: 8px; background: #C6F36B; color: #0E1014; font-weight: 600; cursor: pointer">Продолжить <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px">↵</span></button>
+      <button style="height: 38px; padding: 0 18px; border: none; border-radius: 8px; background: #C6F36B; color: #0E1014; font-weight: 600; cursor: pointer">Войти <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px">↵</span></button>
     </footer>
   </section>
 </div>
@@ -70,8 +67,8 @@ class Component extends DCLogic {
       { key: '⌥⌘N', label: 'быстро добавить поверх приложений' }
     ];
     const options = [
-      { title: 'Войти по email', text: 'Синхронизация между macOS, Windows и Android. Вход по одноразовому коду, без пароля.', checked: true },
-      { title: 'Начать без аккаунта', text: 'Данные только на этом устройстве. Аккаунт можно подключить позже — проекты перенесутся.' }
+      { title: 'Войти по email', text: 'Вход в существующий аккаунт по паролю.', checked: true },
+      { title: 'Начать без аккаунта', text: 'Данные только на этом устройстве. Аккаунт можно подключить позже. Перенос проектов запускается отдельно.' }
     ].map((o) => ({ ...o, checked: !!o.checked, border: o.checked ? '#C6F36B' : '#2B3240', bg: o.checked ? '#171B22' : 'transparent' }));
     return { keys, options };
   }

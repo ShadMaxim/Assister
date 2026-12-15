@@ -8,6 +8,7 @@
     <application
         android:name="app.assister.android.AssisterApplication"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="Ritm"
         android:roundIcon="@mipmap/ic_launcher_round"

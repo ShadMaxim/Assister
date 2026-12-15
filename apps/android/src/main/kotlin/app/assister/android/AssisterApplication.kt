@@ -10,6 +10,7 @@ import app.assister.core.system.impl.AndroidDeadlineReminders
 import android.util.Log
 import app.assister.core.startup.StartupResult
 import app.assister.core.database.DatabaseProfile
+import app.assister.core.auth.removeDeletedProfile
 import app.assister.core.auth.AccountProfileSwitcher
 import app.assister.core.auth.AccountSessionCoordinator
 import app.assister.core.auth.AssisterAuthConfig
@@ -18,6 +19,7 @@ import app.assister.core.auth.ProtectedSessionStore
 import app.assister.core.auth.HttpsAuthTransport
 import app.assister.core.auth.AndroidProtectedSessionStore
 import app.assister.core.auth.ScopedAccountController
+import app.assister.core.auth.SignOutScope
 import app.assister.core.auth.SupabasePasswordAuth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -141,11 +143,21 @@ open class AssisterApplication : Application() {
                 val active = this@AssisterApplication.graph
                 return active.revisionDownload.pauseAndCheckQueue(active.unsentChanges())
             }
+            override suspend fun matchesPendingIds(ids: Set<String>): Boolean =
+                this@AssisterApplication.graph.unsentChanges().first().map { it.id }.toSet() == ids
+
+            override suspend fun discardBeforeExit(ids: Set<String>, clearCredentials: suspend () -> Boolean): Boolean =
+                this@AssisterApplication.graph.revisionDownload.discardBeforeExit(ids, clearCredentials)
+
+            override suspend fun deletionIds() = this@AssisterApplication.graph.revisionDownload.deletionIds()
+            override suspend fun removeDeletedAccount(id: String) {
+                this@AssisterApplication.graph.appDirectories.removeDeletedProfile(id)
+            }
             override fun resumeAfterBlockedExit() { this@AssisterApplication.graph.revisionDownload.resumeAfterBlockedExit() }
             override suspend fun openLocal() { switchProfile(DatabaseProfile.Local) }
         }, createSessionStore()) { System.currentTimeMillis() / 1000 }
         accountCoordinator = coordinator
-        profileGraphs = AndroidProfileGraphs(this, createGraphFactory<AndroidAppGraph.Factory>(), ScopedAccountController(coordinator, accountScope))
+        profileGraphs = AndroidProfileGraphs(this, createGraphFactory<AndroidAppGraph.Factory>(), ScopedAccountController(coordinator, accountScope, discardScopes = setOf(SignOutScope.Local)))
         profileSession = runBlocking { profileGraphs.switchTo(DatabaseProfile.Local) {} }
         graph = profileSession.graph
         firstLaunch = AndroidFirstLaunchState(this, graph.appDirectories)

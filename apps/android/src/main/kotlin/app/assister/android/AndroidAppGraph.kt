@@ -23,6 +23,7 @@ import dev.zacsweers.metro.Provides
 /** Граф зависимостей Android-приложения: привязки `AppScope` из модулей плюс `Context` приложения. */
 @DependencyGraph(AppScope::class)
 interface AndroidAppGraph {
+    val accountController: AccountController
     val database: AssisterDatabase
     val syncCoordinator: ProfileSyncCoordinator
     val unsentChanges: app.assister.domain.api.usecase.ObserveUnsentChangesUseCase

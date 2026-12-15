@@ -63,9 +63,15 @@ class Component extends DCLogic {
     });
     const sections = [
       { title: 'АККАУНТ', rows: [
-        { label: 'you@example.com', sub: 'синхронизация включена · 2 устройства' },
+        { label: 'you@example.com', sub: 'Ручная синхронизация · ревизия 7' },
         { label: 'Выйти' },
-        { label: 'Выйти на всех устройствах' }
+        { label: 'Выйти на всех устройствах' },
+        { label: 'Перейти к данным' }
+      ] },
+      { title: 'СИНХРОНИЗАЦИЯ', rows: [
+        { label: 'В очереди 2', sub: 'Изменения сохранены на устройстве.' },
+        { label: 'Синхронизировать' },
+        { label: 'Добавить локальные проекты' }
       ] },
       { title: 'НЕДЕЛЯ И ВРЕМЯ', rows: [
         { label: 'Часовой пояс', sub: 'Изменение применится с W49', value: 'Europe/Minsk' }
@@ -76,7 +82,7 @@ class Component extends DCLogic {
       ] },
       { title: 'ДАННЫЕ', rows: [
         { label: 'Выгрузить в JSON', sub: 'Проекты, карточки и архив недель' },
-        { label: 'Удалить аккаунт', sub: 'Нужно подтвердить вход кодом', danger: true }
+        { label: 'Удалить аккаунт', sub: 'Нужно подтвердить вход паролем', danger: true }
       ] }
     ].map((s) => ({ ...s, rows: s.rows.map(row) }));
     return { sections };

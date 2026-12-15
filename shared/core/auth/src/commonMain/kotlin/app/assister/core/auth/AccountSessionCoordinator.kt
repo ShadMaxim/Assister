@@ -1,5 +1,6 @@
 package app.assister.core.auth
 
+import app.assister.core.platform.cloudProfileDirectoryName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,10 +19,13 @@ interface AccountProfileSwitcher {
     suspend fun hasUnsentChangesBeforeExit(): Boolean = false
     suspend fun matchesPendingIds(ids: Set<String>): Boolean = false
     suspend fun discardBeforeExit(ids: Set<String>, clearCredentials: suspend () -> Boolean): Boolean = false
+    suspend fun deletionIds(): Set<String> = error("No active database")
+    suspend fun removeDeletedAccount(id: String): Unit = error("No database cleanup")
     fun resumeAfterBlockedExit() = Unit
 }
 
 sealed interface AccountStatus {
+    data object Deleted : AccountStatus
     data object Local : AccountStatus
     data object SigningIn : AccountStatus
     data object SigningOut : AccountStatus
@@ -29,7 +33,7 @@ sealed interface AccountStatus {
     data class LocalError(val reason: AccountError) : AccountStatus
 }
 
-enum class AccountError { InvalidCredentials, RateLimited, Network, InvalidResponse, ProfileUnavailable, RemoteSignOutUnavailable, GlobalRejected, GlobalUnconfirmed, GlobalCleanupFailed, SecureStorageUnavailable, SessionExpired, UnsentChanges, QueueUnavailable }
+enum class AccountError { DeleteExpired, DeleteChanged, DeleteUnknown, DeleteCleanup, InvalidCredentials, RateLimited, Network, InvalidResponse, ProfileUnavailable, RemoteSignOutUnavailable, GlobalRejected, GlobalUnconfirmed, GlobalCleanupFailed, SecureStorageUnavailable, SessionExpired, UnsentChanges, QueueUnavailable }
 
 /**
  * Работает в области приложения, переживающей пересоздание графа профиля.
@@ -57,6 +61,7 @@ class AccountSessionCoordinator(
 
     suspend fun signIn(email: String, password: String) = lock.withLock {
         if (session != null) return@withLock
+        if (store != null && recoverDeletion(store)) return@withLock
         mutableStatus.value = AccountStatus.SigningIn
         val result = try { auth.signIn(email, password) } catch (e: CancellationException) {
             mutableStatus.value = AccountStatus.Local
@@ -104,6 +109,7 @@ class AccountSessionCoordinator(
         val storage = store ?: return@withLock
         if (session != null) return@withLock
         mutableStatus.value = AccountStatus.SigningIn
+        if (recoverDeletion(storage)) return@withLock
         val result = try { StoredSessionRestorer(storage, auth, epochSeconds).restore() } catch (e: CancellationException) {
             mutableStatus.value = AccountStatus.Local
             throw e
@@ -174,6 +180,108 @@ class AccountSessionCoordinator(
     private fun resume(current: AuthSession, error: AccountError) {
         profiles.resumeAfterBlockedExit()
         mutableStatus.value = AccountStatus.SignedIn(current.userId, current.email, error)
+    }
+
+    suspend fun deletionIds(): Set<String> = lock.withLock {
+        check(session != null)
+        profiles.deletionIds()
+    }
+
+    suspend fun deleteAccount(owner: String, password: String, ids: Set<String>) = lock.withLock {
+        val current = session?.takeIf { it.userId == owner } ?: return@withLock
+        val storage = store ?: return@withLock resume(current, AccountError.SecureStorageUnavailable)
+        withContext(NonCancellable) {
+            mutableStatus.value = AccountStatus.SigningOut
+            val ticket = auth.deletion("prepare", token = current.accessToken)
+            if (ticket == null || runCatching { cloudProfileDirectoryName(ticket) }.isFailure) {
+                return@withContext resume(current, if (ticket == "invalid") AccountError.DeleteExpired else AccountError.Network)
+            }
+            val fresh = when (val result = auth.signIn(current.email, password)) {
+                is SignInResult.Success -> result.session
+                SignInResult.InvalidCredentials -> return@withContext resume(current, AccountError.InvalidCredentials)
+                SignInResult.RateLimited -> return@withContext resume(current, AccountError.RateLimited)
+                else -> return@withContext resume(current, AccountError.Network)
+            }
+            try {
+                if (fresh.userId != owner) return@withContext resume(current, AccountError.InvalidCredentials)
+                val unchanged = try {
+                    profiles.hasUnsentChangesBeforeExit()
+                    profiles.deletionIds() == ids
+                } catch (_: Exception) {
+                    return@withContext resume(current, AccountError.QueueUnavailable)
+                }
+                if (!unchanged) return@withContext resume(current, AccountError.DeleteChanged)
+                // Journal before commit. No password or second session is persisted.
+                val original = StoredSessionCodec.encode(StoredAuthSession(current, expiresAt))
+                if (!runCatching { storage.write("H11:$ticket:$original") }.getOrDefault(false)) {
+                    return@withContext resume(current, AccountError.SecureStorageUnavailable)
+                }
+                val result = auth.deletion("commit", ticket, fresh.accessToken)
+                when (if (result == "deleted" || result == "cancelled") result else auth.deletion("resolve", ticket)) {
+                    "deleted" -> finishDeletion(storage, owner)
+                    "cancelled" -> {
+                        if (runCatching { storage.write(original) }.getOrDefault(false)) {
+                            resume(current, AccountError.DeleteExpired)
+                        } else hidePending(AccountError.SecureStorageUnavailable)
+                    }
+                    else -> hidePending(AccountError.DeleteUnknown)
+                }
+            } finally {
+                if (mutableStatus.value != AccountStatus.Deleted) auth.signOut(fresh.accessToken)
+            }
+        }
+    }
+
+    private suspend fun hidePending(reason: AccountError) {
+        session = null
+        val hidden = runCatching { profiles.openLocal() }.isSuccess
+        mutableStatus.value = AccountStatus.LocalError(if (hidden) reason else AccountError.ProfileUnavailable)
+    }
+
+    private suspend fun finishDeletion(storage: ProtectedSessionStore, id: String) {
+        session = null
+        mutableStatus.value = try {
+            // Replace credentials with a local-only cleanup record before touching the files.
+            // If this write fails the previous receipt can still be resolved after restart.
+            runCatching { storage.write("H11-done:$id") }
+            profiles.openLocal()
+            profiles.removeDeletedAccount(id)
+            check(storage.clear())
+            AccountStatus.Deleted
+        } catch (_: Exception) {
+            AccountStatus.LocalError(AccountError.DeleteCleanup)
+        }
+    }
+
+    /** Do not replace an unresolved receipt with another login. Resolve never submits a deletion. */
+    private suspend fun recoverDeletion(storage: ProtectedSessionStore): Boolean {
+        val saved = runCatching { storage.read() }.getOrNull()
+        if (saved == ProtectedSessionRead.Missing) return false
+        if (saved is ProtectedSessionRead.Found && saved.value.startsWith("H11-done:")) {
+            val owner = runCatching { cloudProfileDirectoryName(saved.value.substringAfter(':')) }.getOrNull()
+            if (owner == null) mutableStatus.value = AccountStatus.LocalError(AccountError.DeleteCleanup)
+            else finishDeletion(storage, owner)
+            return true
+        }
+        if (saved is ProtectedSessionRead.Found && !saved.value.startsWith("H11:")) return false
+        if (saved !is ProtectedSessionRead.Found) {
+            mutableStatus.value = AccountStatus.LocalError(AccountError.SecureStorageUnavailable)
+            return true
+        }
+        val ticket = saved.value.substringAfter(':').substringBefore(':')
+        val original = saved.value.substringAfter(":$ticket:")
+        val stored = StoredSessionCodec.decode(original) as? SessionDecodeResult.Valid
+        if (stored != null) {
+            when (auth.deletion("resolve", ticket)) {
+                "deleted" -> {
+                    finishDeletion(storage, stored.value.session.userId)
+                    return true
+                }
+                "cancelled" -> if (runCatching { storage.write(original) }.getOrDefault(false)) return false
+            }
+        }
+        mutableStatus.value = AccountStatus.LocalError(AccountError.DeleteUnknown)
+        return true
     }
 
     suspend fun signOut(confirmed: Set<String> = emptySet(), scope: SignOutScope = SignOutScope.Local) = lock.withLock {

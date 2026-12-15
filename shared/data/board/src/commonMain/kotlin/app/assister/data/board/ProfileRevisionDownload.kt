@@ -58,6 +58,11 @@ class ProfileRevisionDownload internal constructor(
 
     private val requests = MutableStateFlow(emptySet<Job>())
 
+    suspend fun deletionIds(): Set<String> {
+        val cloud = profile as DatabaseProfile.Cloud
+        return database.boardDao().deletionIds(cloud.accountId).toSet()
+    }
+
     suspend fun pauseAndCheckQueue(changes: Flow<List<UnsentChange>>): Boolean {
         val cloud = profile as DatabaseProfile.Cloud
         cloud.signingOut.value = true

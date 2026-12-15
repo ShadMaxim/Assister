@@ -1,5 +1,13 @@
 package app.assister.desktop
 
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
@@ -9,19 +17,45 @@ import java.io.File
 import kotlin.test.Test
 import org.jetbrains.skia.EncodedImageFormat
 
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class WelcomeScreenRenderTest {
     @Test fun rendersFirstLaunchWelcome() {
+        render(false)
+        render(true)
+    }
+
+    private fun render(signIn: Boolean) {
+        var submitted: Pair<String, String>? = null
         val scene = ImageComposeScene(width = 960, height = 640, density = Density(1f)) {
             AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
-                WelcomeScreen(onContinue = {}, error = null, busy = false)
+                WelcomeScreen(onContinue = {}, error = null, busy = false, onSignIn = { email, password -> submitted = email to password })
             }
         }
         try {
+            fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
+            fun all() = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
+            fun click(label: String) {
+                val button = all().single { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == label } == true }
+                requireNotNull(button.config[SemanticsActions.OnClick].action)()
+                scene.render()
+            }
+            scene.render()
+            if (signIn) click("Войти по email")
             val directory = File(System.getProperty("assister.renderDir") ?: "build/render-preview").apply { mkdirs() }
-            File(directory, "welcome-first-launch.png").writeBytes(
+            File(directory, if (signIn) "welcome-login.png" else "welcome-first-launch.png").writeBytes(
                 requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG)).bytes,
             )
+            if (signIn) {
+                fun fields() = all().filter { it.config.getOrNull(SemanticsActions.SetText) != null }
+                assertEquals(2, fields().size)
+                listOf(" user@example.invalid ", "test-password").forEachIndexed { index, text ->
+                    requireNotNull(fields()[index].config[SemanticsActions.SetText].action)(AnnotatedString(text))
+                    scene.render()
+                }
+                click("Войти")
+                assertEquals("user@example.invalid" to "test-password", submitted)
+                assertTrue(fields().last().config[SemanticsProperties.EditableText].text.isEmpty())
+            }
         } finally {
             scene.close()
         }

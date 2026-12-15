@@ -1,5 +1,6 @@
 package app.assister.android
 
+import app.assister.settings.api.messageForUser
 import android.Manifest
 import android.app.AlarmManager
 import android.app.AlertDialog
@@ -37,6 +38,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import app.assister.core.ui.theme.AssisterFormFactor
+import app.assister.core.auth.AccountStatus
+import app.assister.core.ui.components.TransientNotice
 import app.assister.core.ui.theme.AssisterTheme
 import app.assister.root.api.RootLayout
 import com.arkivanov.decompose.defaultComponentContext
@@ -208,6 +211,7 @@ class MainActivity : ComponentActivity() {
                     var onboarding by remember { mutableStateOf(showWelcome) }
                     var busy by remember { mutableStateOf(false) }
                     var error by remember { mutableStateOf<String?>(null) }
+                    val login by graph.accountController.status.collectAsState()
                     val profileReady by app.profileReady.collectAsState()
                     val scope = rememberCoroutineScope()
                     when {
@@ -224,7 +228,9 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             error = error,
-                            busy = busy,
+                            onSignIn = graph.accountController::signIn,
+                            signInError = (login as? AccountStatus.LocalError)?.messageForUser(),
+                            busy = busy || login == AccountStatus.SigningIn,
                             modifier = Modifier.fillMaxSize().safeDrawingPadding(),
                         )
                         // Доска показывается после закрытия пропущенных недель, как на desktop.
@@ -232,6 +238,10 @@ class MainActivity : ComponentActivity() {
                         else -> {
                             val root = remember { graph.rootComponentFactory(defaultComponentContext(), RootLayout.Mobile) }
                             graph.rootUi.Content(root, Modifier.fillMaxSize().safeDrawingPadding())
+                            val status by app.accountCoordinator.status.collectAsState()
+                            if (status == AccountStatus.Deleted) {
+                                TransientNotice("Аккаунт удалён")
+                            }
                         }
                     }
                 }

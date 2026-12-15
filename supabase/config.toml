@@ -1,0 +1,5 @@
+project_id = "assister"
+
+[functions.delete-account]
+# The function verifies JWTs with Auth. Recovery must also work after revocation.
+verify_jwt = false

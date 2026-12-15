@@ -3,6 +3,7 @@ package app.assister.core.auth
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -20,6 +21,14 @@ class AccountSessionCoordinatorTest {
         var pending = false
         var failClear = false
         var resumed = 0
+        var removals = 0
+        var failRemoval = false
+        override suspend fun deletionIds() = if (pending) setOf("edit") else emptySet()
+        override suspend fun removeDeletedAccount(id: String) {
+            check(local && id == "11111111-aaaa-4aaa-8aaa-111111111111")
+            if (failRemoval) error("locked")
+            removals++
+        }
         override suspend fun read() = encoded?.let { ProtectedSessionRead.Found(it) } ?: ProtectedSessionRead.Missing
         override suspend fun write(value: String): Boolean { encoded = value; return true }
         override suspend fun clear(): Boolean {
@@ -37,6 +46,95 @@ class AccountSessionCoordinatorTest {
             pending = false
             return true
         }
+    }
+
+    private class DeletionTransport(private val json: String) : AuthTransport {
+        var commit = "deleted"
+        var resolution = "deleted"
+        var passwordStatus = 200
+        var prepareStatus = 200
+        var commits = 0
+        val ticket = "22222222-aaaa-4aaa-8aaa-222222222222"
+        override suspend fun post(path: String, body: String?, bearerToken: String?): AuthResponse {
+            if ("logout" in path) return AuthResponse(204, "")
+            if ("token?" in path) return AuthResponse(passwordStatus, json)
+            assertEquals(DELETE_ACCOUNT, path)
+            fun result(value: String): AuthResponse {
+                if (value == "lost") error("offline")
+                return AuthResponse(200, """{"result":"$value"}""")
+            }
+            return when {
+                "prepare" in body.orEmpty() -> if (prepareStatus == 200) result(ticket) else AuthResponse(prepareStatus, "")
+                "commit" in body.orEmpty() -> {
+                    check(ticket in body.orEmpty() && bearerToken == "access")
+                    commits++
+                    result(commit)
+                }
+                else -> {
+                    check(ticket in body.orEmpty() && bearerToken == null)
+                    result(resolution)
+                }
+            }
+        }
+    }
+
+    @Test fun deletionNeedsFreshPasswordAndSameQueue() = runBlocking {
+        val client = Client().apply { pending = true }
+        val server = DeletionTransport(sessionJson)
+        val coordinator = AccountSessionCoordinator(SupabasePasswordAuth(server), client, client) { 100 }
+        coordinator.signIn("user@example.com", "secret")
+        val owner = assertIs<AccountStatus.SignedIn>(coordinator.status.value).userId
+        val original = client.encoded
+        suspend fun blocked(error: AccountError, ids: Set<String> = setOf("edit")) {
+            coordinator.deleteAccount(owner, "secret", ids)
+            assertEquals(error, assertIs<AccountStatus.SignedIn>(coordinator.status.value).error)
+            assertEquals(original, client.encoded)
+            assertEquals(0, client.removals)
+            assertEquals(true, client.pending && !client.local)
+        }
+        server.prepareStatus = 503
+        blocked(AccountError.Network)
+        server.prepareStatus = 200
+        server.passwordStatus = 400
+        blocked(AccountError.InvalidCredentials)
+        server.passwordStatus = 200
+        blocked(AccountError.DeleteChanged, setOf("different"))
+        assertEquals(0, server.commits)
+        server.commit = "cancelled"
+        blocked(AccountError.DeleteExpired)
+        server.commit = "lost"
+        coordinator.deleteAccount(owner, "secret", setOf("edit"))
+        assertEquals(AccountStatus.Deleted, coordinator.status.value)
+        assertEquals(null, client.encoded)
+        assertEquals(1, client.removals)
+        coordinator.deleteAccount(owner, "secret", setOf("edit"))
+        assertEquals(2, server.commits)
+    }
+
+    @Test fun lostResponseAndFailedCleanupRecoverWithoutRepeatingDeletion() = runBlocking {
+        val client = Client()
+        val server = DeletionTransport(sessionJson).apply { commit = "lost"; resolution = "lost" }
+        fun shell() = AccountSessionCoordinator(SupabasePasswordAuth(server), client, client) { 100 }
+        val first = shell()
+        first.signIn("user@example.com", "secret")
+        first.deleteAccount(assertIs<AccountStatus.SignedIn>(first.status.value).userId, "secret", emptySet())
+        assertEquals(AccountStatus.LocalError(AccountError.DeleteUnknown), first.status.value)
+        assertEquals(true, client.local && client.encoded!!.startsWith("H11:"))
+        assertEquals(0, client.removals)
+        server.resolution = "deleted"
+        client.failRemoval = true
+        val second = shell()
+        second.restore()
+        assertEquals(AccountStatus.LocalError(AccountError.DeleteCleanup), second.status.value)
+        client.failRemoval = false
+        server.resolution = "lost"
+        assertEquals(true, client.encoded!!.startsWith("H11-done:"))
+        val third = shell()
+        third.restore()
+        assertEquals(AccountStatus.Deleted, third.status.value)
+        assertEquals(1, server.commits)
+        assertEquals(1, client.removals)
+        assertEquals(null, client.encoded)
     }
 
     @Test fun globalExitRequiresCurrentConsentAndServerConfirmationBeforeDiscard() = runBlocking {
@@ -72,6 +170,55 @@ class AccountSessionCoordinatorTest {
         assertEquals(4, calls)
         assertEquals(AccountStatus.Local, manager.status.value)
         assertEquals(true, !client.pending && client.encoded == null && client.local)
+    }
+
+    @Test fun localExitRevokesOnlyCurrentSessionEvenAfterRepeatedClick() = runBlocking {
+        val first = Client()
+        val second = Client()
+        val started = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        val requests = mutableListOf<Pair<String, String?>>()
+        var login = 0
+        val auth = SupabasePasswordAuth(object : AuthTransport {
+            override suspend fun post(path: String, body: String?, bearerToken: String?): AuthResponse {
+                if (path.endsWith("grant_type=password")) {
+                    login++
+                    return AuthResponse(200, sessionJson.replace(":\"access\"", ":\"access-$login\"")
+                        .replace(":\"refresh\"", ":\"refresh-$login\""))
+                }
+                requests += path to bearerToken
+                started.complete(Unit)
+                finish.await()
+                return AuthResponse(204, "")
+            }
+        })
+        fun coordinator(client: Client) = AccountSessionCoordinator(auth, client, client) { 100 }
+        val a = coordinator(first)
+        val b = coordinator(second)
+        a.signIn("user@example.com", "pass")
+        b.signIn("user@example.com", "pass")
+        val id = assertIs<AccountStatus.SignedIn>(b.status.value).userId
+        val saved = second.encoded
+        withTimeout(5000) {
+            val exit = launch { a.signOut() }
+            started.await()
+            val repeated = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { a.signOut() }
+            assertEquals(AccountStatus.Local, a.status.value)
+            assertEquals(true, first.local)
+            assertNull(first.encoded)
+            finish.complete(Unit)
+            exit.join()
+            repeated.join()
+        }
+        assertEquals(1, requests.size)
+        assertEquals("/auth/v1/logout?scope=local" to "access-1", requests.single())
+        assertEquals(saved, second.encoded)
+        assertEquals("access-2", b.accessTokenFor(id))
+        val restarted = coordinator(first)
+        restarted.restore()
+        assertEquals(AccountStatus.Local, restarted.status.value)
+        restarted.signIn("user@example.com", "pass")
+        assertEquals("access-3", restarted.accessTokenFor(id))
     }
 
     @Test fun globalExitLocksBothClientsEvenWhenFirstCannotClearAndSecondHasEdits() = runBlocking {
@@ -304,7 +451,9 @@ class AccountSessionCoordinatorTest {
         }
         val manager = AccountSessionCoordinator(auth, profiles, store) { 5000 }
         manager.signIn("user@example.com", "pass")
-        val controller = ScopedAccountController(manager, this, supportsDiscard = true)
+        val controller = ScopedAccountController(manager, this, discardScopes = setOf(SignOutScope.Local))
+        assertEquals(DiscardResult.Blocked, controller.discardAndSignOut(setOf("current"), SignOutScope.Global))
+        assertNull(assertIs<AccountStatus.SignedIn>(manager.status.value).error)
         assertEquals(DiscardResult.QueueChanged, controller.discardAndSignOut(setOf("old")))
         assertEquals(0, clears)
         assertEquals(DiscardResult.Blocked, controller.discardAndSignOut(setOf("current")))

@@ -1,5 +1,6 @@
 package app.assister.settings.ui.desktop
 
+import app.assister.settings.ui.account.changeCount
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
@@ -21,6 +22,33 @@ import org.jetbrains.skia.EncodedImageFormat
 
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class SettingsRenderTest {
+    @Test fun deletionStates() {
+        val dir = File(System.getProperty("assister.renderDir")).apply { mkdirs() }
+        val account = SettingsState(accountEmail = "user@example.com", workspaceReady = true, revision = 42, loading = false)
+        val warning = app.assister.settings.api.DeletionDialog(setOf("edit-a", "edit-b"))
+        val confirm = account.copy(deletion = warning.copy(confirm = true))
+        for ((name, state) in mapOf(
+            "account" to account,
+            "empty" to account.copy(deletion = warning.copy(ids = emptySet())),
+            "warning" to account.copy(deletion = warning),
+            "confirm" to confirm,
+            "busy" to confirm.copy(accountBusy = true),
+            "error" to confirm.copy(accountError = "Неверный пароль."),
+        )) {
+            val component = app.assister.settings.ui.preview.previewSettingsComponent(state)
+            val scene = ImageComposeScene(width = 380, height = 510, density = Density(1f)) {
+                AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
+                    if (state.deletion == null) {
+                        app.assister.settings.ui.account.AccountSettings(state, { _, _ -> }, {}, true, {}, {})
+                    } else app.assister.settings.ui.account.DeletionPanel(state, component)
+                }
+            }
+            try {
+                File(dir, "h11-$name.png").writeBytes(requireNotNull(scene.render().encodeToData(EncodedImageFormat.PNG)).bytes)
+            } finally { scene.close() }
+        }
+    }
+
     @Test fun logoutShowsTheReviewedQueueAndOnlyConfirmsVisibleIds() {
         val rows = listOf(
             app.assister.settings.api.LogoutChange("a", "Проверить авторизацию", "Статус → выполнена"),
