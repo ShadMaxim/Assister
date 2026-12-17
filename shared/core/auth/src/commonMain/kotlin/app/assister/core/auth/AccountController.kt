@@ -9,6 +9,8 @@ enum class DiscardResult { QueueChanged, Blocked, SignedOut }
 
 /** Долгоживущий контроллер принадлежит оболочке приложения, а не отдельному профилю. */
 interface AccountController {
+    val google: StateFlow<GoogleLogin>? get() = null
+    fun googleLogin(cancel: Boolean) = Unit
     val emailCode: StateFlow<EmailCodeState>? get() = null
     fun verifyEmailCode(email: String, code: String) = Unit
     fun requestEmailCode(email: String) = Unit
@@ -34,6 +36,33 @@ class ScopedAccountController(
     override val discardScopes: Set<SignOutScope> = emptySet(),
     codeTransport: EmailCodeTestTransport? = null,
 ) : AccountController, AccountSyncAccess {
+    private val login = if (coordinator.googleEnabled) kotlinx.coroutines.flow.MutableStateFlow(GoogleLogin.Ready) else null
+    override val google: StateFlow<GoogleLogin>? = login
+    private val pending = kotlinx.coroutines.flow.MutableStateFlow<kotlinx.coroutines.Job?>(null)
+    override fun googleLogin(cancel: Boolean) {
+        val state = login ?: return
+        if (cancel) {
+            pending.value?.cancel()
+            return
+        }
+        submit {
+            pending.value = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+            state.value = GoogleLogin.Waiting
+            try {
+                state.value = coordinator.googleLogin()
+            } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
+                state.value = GoogleLogin.TimedOut
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                state.value = GoogleLogin.Cancelled
+                throw e
+            } catch (_: Exception) {
+                state.value = GoogleLogin.Failed
+            } finally {
+                pending.value = null
+            }
+        }
+    }
+
     private val codes = codeTransport?.let { EmailCodeRequests(it, applicationScope) }
     override val emailCode = codes?.state
     override fun verifyEmailCode(email: String, code: String) {

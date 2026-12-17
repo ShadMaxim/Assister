@@ -19,7 +19,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.flow.first
 
-/** Выполняет только безопасные действия: добавление и создание колонки без выбора кандидата. */
+/** Создаёт проекты, колонки и карточки. Завершение карточки требует отдельного подтверждения. */
 @ContributesBinding(AppScope::class)
 class DefaultExecuteCommandUseCase(
     private val dates: ResolveCommandDatesUseCase,
@@ -29,6 +29,13 @@ class DefaultExecuteCommandUseCase(
     override suspend fun invoke(request: CommandExecutionRequest): CommandExecutionResult {
         val matched = match(request.draft, request.activeProjectId)
         return when (val draft = matched.draft) {
+            is CommandDraft.CreateProject -> {
+                val name = draft.title?.trim()?.takeIf { it.isNotEmpty() } ?: return CommandExecutionResult.NoMatch("")
+                if (repository.observeProjects().first().any { it.archivedAt == null && it.name.equals(name, ignoreCase = true) }) {
+                    return CommandExecutionResult.ProjectExists(name)
+                }
+                CommandExecutionResult.ProjectCreated(repository.createProject(name), name)
+            }
             is CommandDraft.AddCard -> addCard(request, matched, dates(draft))
             is CommandDraft.CreateColumn -> addColumn(matched, draft)
             is CommandDraft.CompleteCard -> completeCard(matched)

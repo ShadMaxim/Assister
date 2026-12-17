@@ -58,7 +58,7 @@ class DefaultSettingsComponent internal constructor(factory: SettingsStoreFactor
                 val sync = state.activeSync
                 settings.copy(workspaceReady = sync?.workspaceReady, revision = sync?.revision)
             }
-            .copy(exportBusy = state.exportBusy, exportPath = state.exportPath, exportError = state.exportError, emailCode = state.emailCode, recovery = state.recovery, confirmationEmail = state.confirmationEmail, accountEmail = state.accountEmail, accountBusy = state.accountBusy, accountError = state.accountError, logout = state.logout, deletion = state.deletion, accountDeleted = state.accountDeleted)
+            .copy(exportBusy = state.exportBusy, exportPath = state.exportPath, exportError = state.exportError, google = state.google, emailCode = state.emailCode, recovery = state.recovery, confirmationEmail = state.confirmationEmail, accountEmail = state.accountEmail, accountBusy = state.accountBusy, accountError = state.accountError, logout = state.logout, deletion = state.deletion, accountDeleted = state.accountDeleted)
     }
     override fun setZone(value: String) = store.accept(SettingsStore.Intent.Zone(value))
     override fun setHideCompleted(value: Boolean) = store.accept(SettingsStore.Intent.Filter(value))
@@ -68,6 +68,7 @@ class DefaultSettingsComponent internal constructor(factory: SettingsStoreFactor
     override fun setBackgroundMode(value: Boolean) = store.accept(SettingsStore.Intent.BackgroundMode(value))
     override fun setLaunchAtLogin(value: Boolean) = store.accept(SettingsStore.Intent.LaunchAtLogin(value))
     override fun exportProfile() = store.accept(SettingsStore.Intent.Export)
+    override fun googleLogin(cancel: Boolean) = store.accept(SettingsStore.Intent.Google(cancel))
     override fun verifyEmailCode(email: String, code: String) = store.accept(SettingsStore.Intent.VerifyCode(email, code))
     override fun requestEmailCode(email: String) = store.accept(SettingsStore.Intent.RequestCode(email))
     override fun recover(action: RecoveryAction) = store.accept(SettingsStore.Intent.Recover(action))
@@ -88,14 +89,15 @@ class DefaultSettingsComponent internal constructor(factory: SettingsStoreFactor
 internal fun speechStatus(caps: app.assister.core.speech.SpeechCapabilities?, checking: Boolean): Pair<String, String> {
     val speechStatus = when {
             checking -> "Проверяем доступность…"
-            caps == null || !caps.localeSupported || !caps.available -> "ru-RU · недоступно"
+            caps == null || !caps.canBegin -> "ru-RU · недоступно"
             caps.microphonePermission == SpeechPermission.Denied || caps.microphonePermission == SpeechPermission.Restricted || caps.speechPermission == SpeechPermission.Denied || caps.speechPermission == SpeechPermission.Restricted -> "ru-RU · нет разрешения"
+            caps.microphonePermission == SpeechPermission.Undetermined -> "ru-RU · нужен доступ к микрофону"
             caps.onDeviceSupported -> "ru-RU · на устройстве"
             else -> "ru-RU · может использовать сеть Apple"
         }
     val speechDetail = when {
             caps == null -> ""
-            !caps.localeSupported || !caps.available -> "Распознавание сейчас недоступно. Можно вводить команды текстом."
+            !caps.canBegin -> "Распознавание сейчас недоступно. Можно вводить команды текстом."
             caps.microphonePermission == SpeechPermission.Denied || caps.microphonePermission == SpeechPermission.Restricted -> "Нет доступа к микрофону. Измените разрешение в системных настройках."
             caps.speechPermission == SpeechPermission.Denied || caps.speechPermission == SpeechPermission.Restricted -> "Нет доступа к распознаванию речи. Измените разрешение в системных настройках."
             caps.microphonePermission == SpeechPermission.Undetermined || caps.speechPermission == SpeechPermission.Undetermined -> "Разрешения будут запрошены при начале записи."

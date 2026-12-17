@@ -25,7 +25,7 @@ class MatchCommandTest {
     private val repository = Proxy.newProxyInstance(BoardRepository::class.java.classLoader, arrayOf(BoardRepository::class.java)) { _, method, args ->
         when (method.name) {
             "observeProjects" -> flowOf(boards.map { it.project })
-            "observeInbox" -> flowOf(emptyList<InboxCard>())
+            "observeInbox" -> flowOf(listOf(InboxCard(CardId("milk"), "Купить молоко", false, kotlin.time.Instant.fromEpochMilliseconds(0))))
             else -> if (method.name.startsWith("observeBoard")) flowOf(boards.firstOrNull { it.project.id.value == args!![0] }) else error("Unexpected call ${method.name}")
         }
     } as BoardRepository
@@ -34,6 +34,11 @@ class MatchCommandTest {
 
     private fun draft(text: String) = (parse(text, CommandInputMode.Explicit) as CommandParseResult.Parsed).draft
     private fun <T> found(matches: CommandMatches<T>) = assertIs<CommandMatches.Found<T>>(matches).candidates
+
+    @Test fun spokenCompletionFindsInboxTask() = runBlocking {
+        val result = match(draft("Отметь выполненной купить молоко"), null)
+        assertEquals(CardId("milk"), found(result.cards).single().id)
+    }
 
     @Test fun transliterationAndOptionalProject() = runBlocking {
         val first = match(draft("Добавь проверить уведомления в проекте Андроид"), null)

@@ -36,6 +36,8 @@ class ExecuteCommandTest {
     private val repository = Proxy.newProxyInstance(BoardRepository::class.java.classLoader, arrayOf(BoardRepository::class.java)) { _, method, args ->
         when (method.name) {
             else -> when {
+                method.name == "observeProjects" -> flowOf(listOf(project))
+                method.name.startsWith("createProject") -> "new".also { added += "project:${args!![0]}" }
                 method.name.startsWith("observeBoard") -> flowOf(Board(project, listOf(current, next)))
                 method.name.startsWith("addCommandCard") -> CommandCardCreation(CardId("card-${added.size}"), 42L).also { added += "board:${args!![0]}:${args[1]}:${args[2]}" }
                 method.name.startsWith("addCommandInboxCard") -> CommandCardCreation(CardId("inbox"), 43L).also { added += "inbox:${args!![0]}:${args[1]}" }
@@ -50,6 +52,16 @@ class ExecuteCommandTest {
         MatchCommandUseCase { _, _ -> MatchedCommand(draft, projects, CommandMatches.NotRequested, CommandMatches.NotRequested) },
         repository,
     )
+
+    @Test fun createsOnlyNewNamedProjects() = runBlocking {
+        suspend fun create(name: String): CommandExecutionResult {
+            val draft = CommandDraft.CreateProject(name)
+            return executor(draft, CommandMatches.NotRequested)(CommandExecutionRequest(draft, null, CardSource.Voice))
+        }
+        assertIs<CommandExecutionResult.ProjectExists>(create("android"))
+        assertIs<CommandExecutionResult.ProjectCreated>(create("Работа"))
+        assertEquals(listOf("project:Работа"), added)
+    }
 
     @Test fun addsToCurrentOrNextAndFallsBackToInbox() = runBlocking {
         val active = CommandMatches.Found(listOf(ProjectCandidate(project.id, project.name, app.assister.domain.api.command.CommandMatchRank.Exact)))

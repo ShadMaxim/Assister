@@ -8,7 +8,7 @@ import kotlinx.serialization.json.*
 
 /** Only the isolated desktopTest launcher uses these synthetic credentials. */
 internal class DesktopEmailCodeTransport : VerifiableEmailCodeTestTransport {
-    private var requested: String? = null
+    private val requested = mutableSetOf<String>()
     private var workspace: UUID? = null
     var checks = 0
         private set
@@ -23,21 +23,21 @@ internal class DesktopEmailCodeTransport : VerifiableEmailCodeTestTransport {
                 "limit@example.invalid" -> AuthResponse(429, "", 90)
                 "fail@example.invalid" -> AuthResponse(500, "")
                 else -> {
-                    requested = requireNotNull(email)
+                    requested.add(requireNotNull(email))
                     AuthResponse(200, "{}")
                 }
             }
             "/auth/v1/verify" -> {
                 checks++
                 val token = data?.get("token")?.jsonPrimitive?.content
-                if (requested == null || requested != email || token == "000000") {
-                    requested = null
+                if (email == null || email !in requested || token == "000000") {
+                    requested.remove(email)
                     return AuthResponse(403, """{"error_code":"otp_expired"}""")
                 }
                 if (token != "123456" || data["type"]?.jsonPrimitive?.content != "email") {
                     return AuthResponse(400, """{"error_code":"invalid_otp"}""")
                 }
-                requested = null
+                requested.clear()
                 val id = UUID.nameUUIDFromBytes("h04:$email".encodeToByteArray())
                 workspace = UUID.nameUUIDFromBytes("space:$id".encodeToByteArray())
                 val session = buildJsonObject {

@@ -34,6 +34,11 @@ sealed interface CommandDraft {
         override val possibleProject: PossibleProject? = null,
     ) : CommandDraft
 
+    data class CreateProject(override val title: String?) : CommandDraft {
+        override val project: String? = null
+        override val possibleProject: PossibleProject? = null
+    }
+
     data class CreateColumn(
         override val title: String?,
         override val project: String? = null,
@@ -53,6 +58,8 @@ enum class CommandSyntaxError {
 
 /** Результат синтаксического разбора. Сопоставление имён и выполнение команды происходят после него. */
 sealed interface CommandParseResult {
+    /** Только запрос подтверждения, без автоматического выполнения. */
+    data class ArchiveProject(val name: String) : CommandParseResult
     data object Empty : CommandParseResult
     data object Unsupported : CommandParseResult
     data class Parsed(val draft: CommandDraft) : CommandParseResult

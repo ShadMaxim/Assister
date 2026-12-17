@@ -15,7 +15,7 @@ internal const val DEFAULT_HINT = "Без проекта задача уйдёт
 internal fun QuickAddStore.State.toUiState(): QuickAddUiState {
     val preview = preview
     val chips = when (preview.kind) {
-        QuickAddStore.Preview.Kind.Complete -> emptyList()
+        QuickAddStore.Preview.Kind.Project, QuickAddStore.Preview.Kind.Complete -> emptyList()
         QuickAddStore.Preview.Kind.Column -> listOf(projectChip(preview))
         QuickAddStore.Preview.Kind.Card -> listOf(
             projectChip(preview),

@@ -241,6 +241,8 @@ class SupabasePasswordAuth(
         }
     }
 
+    internal val googleTest get() = transport as? GoogleTestTransport
+
     internal fun parseSession(body: String): SignInResult {
         return try {
             val root = json.parseToJsonElement(body).jsonObject

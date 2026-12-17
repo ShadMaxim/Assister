@@ -46,6 +46,7 @@ import kotlinx.datetime.toLocalDateTime
 
 internal interface SettingsStore : Store<SettingsStore.Intent, SettingsStore.State, Nothing> {
     sealed interface Intent { data class Zone(val value: String) : Intent; data class Filter(val value: Boolean) : Intent; data class WeeklyTarget(val value: Int?) : Intent; data class SpeechContext(val value: Boolean) : Intent; data class BackgroundMode(val value: Boolean) : Intent; data class HotKeyEnabled(val value: Boolean) : Intent; data class LaunchAtLogin(val value: Boolean) : Intent; data object Export : Intent; class SignIn(val email: String, val password: String) : Intent { override fun toString() = "SignIn([REDACTED])" }
+        data class Google(val cancel: Boolean) : Intent
         class VerifyCode(val email: String, val code: String) : Intent {
             override fun toString() = "VerifyCode([REDACTED])"
         }
@@ -67,7 +68,7 @@ internal interface SettingsStore : Store<SettingsStore.Intent, SettingsStore.Sta
         data class Discard(val ids: Set<String>) : Intent
         data object Retry : Intent
     }
-    data class State(val sync: SyncStatus? = null, val deletion: DeletionDialog? = null, val accountDeleted: Boolean = false, val logout: LogoutDialog? = null, val zone: AccountTimeZoneSettings? = null, val week: CurrentWeekState? = null, val filter: Boolean? = null, val weeklyTarget: Int? = null, val busy: Boolean = false, val error: String? = null, val speechContext: Boolean? = null, val speechCapabilities: SpeechCapabilities? = null, val speechChecking: Boolean = true, val speechError: String? = null, val speechPreferenceError: String? = null, val emailCode: app.assister.core.auth.EmailCodeState? = null, val recovery: AccountStatus.Recovery? = null, val confirmationEmail: String? = null, val accountEmail: String? = null, val accountBusy: Boolean = false, val accountError: String? = null, val exportBusy: Boolean = false, val exportPath: String? = null, val exportError: String? = null, val system: SystemIntegrationState? = null) {
+    data class State(val sync: SyncStatus? = null, val deletion: DeletionDialog? = null, val accountDeleted: Boolean = false, val logout: LogoutDialog? = null, val zone: AccountTimeZoneSettings? = null, val week: CurrentWeekState? = null, val filter: Boolean? = null, val weeklyTarget: Int? = null, val busy: Boolean = false, val error: String? = null, val speechContext: Boolean? = null, val speechCapabilities: SpeechCapabilities? = null, val speechChecking: Boolean = true, val speechError: String? = null, val speechPreferenceError: String? = null, val google: app.assister.core.auth.GoogleLogin? = null, val emailCode: app.assister.core.auth.EmailCodeState? = null, val recovery: AccountStatus.Recovery? = null, val confirmationEmail: String? = null, val accountEmail: String? = null, val accountBusy: Boolean = false, val accountError: String? = null, val exportBusy: Boolean = false, val exportPath: String? = null, val exportError: String? = null, val system: SystemIntegrationState? = null) {
         val activeSync: SyncStatus?
             get() = sync?.takeIf { !it.local && it.email != null && it.email == accountEmail }
     }
@@ -110,6 +111,7 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
         data class Deletion(val dialog: DeletionDialog?, val failure: String? = null) : Msg
         data class Logout(val dialog: LogoutDialog?, val failure: String? = null) : Msg
         data class Sync(val value: SyncStatus?) : Msg
+        data class Google(val value: app.assister.core.auth.GoogleLogin) : Msg
         data class Code(val value: app.assister.core.auth.EmailCodeState) : Msg
         data class Account(val value: AccountStatus) : Msg
     }
@@ -139,6 +141,7 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
                         dispatch(Msg.Error("Не удалось загрузить состояние синхронизации"))
                     }
                 },
+                scope.launch { account.google?.collect { dispatch(Msg.Google(it)) } },
                 scope.launch { account.emailCode?.collect { dispatch(Msg.Code(it)) } },
                 scope.launch { account.status.collect { dispatch(Msg.Account(it)) } },
                 // Ошибка обращения к системе приходит как статус автозапуска, а не исключением.
@@ -156,6 +159,7 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
                 is SettingsStore.Intent.HotKeyEnabled -> save { kotlinx.coroutines.withContext(dispatchers.io) { system.setHotKeyEnabled(intent.value) } }
                 is SettingsStore.Intent.LaunchAtLogin -> scope.launch { system.setLaunchAtLogin(intent.value) }
                 SettingsStore.Intent.Export -> export()
+                is SettingsStore.Intent.Google -> account.googleLogin(intent.cancel)
                 is SettingsStore.Intent.VerifyCode -> account.verifyEmailCode(intent.email, intent.code)
                 is SettingsStore.Intent.RequestCode -> account.requestEmailCode(intent.email)
                 is SettingsStore.Intent.Recover -> account.recover(intent.action)
@@ -315,6 +319,7 @@ internal class SettingsStoreFactory(private val factory: StoreFactory, private v
             is Msg.Deletion -> copy(deletion = msg.dialog, accountError = msg.failure)
             is Msg.Logout -> copy(logout = msg.dialog, accountError = msg.failure)
             is Msg.Sync -> copy(sync = msg.value)
+            is Msg.Google -> copy(google = msg.value)
             is Msg.Code -> copy(emailCode = msg.value)
             is Msg.Account -> when (val value = msg.value) {
                 is AccountStatus.Recovery -> copy(

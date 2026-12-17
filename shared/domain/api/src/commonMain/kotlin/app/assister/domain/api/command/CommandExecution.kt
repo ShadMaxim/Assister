@@ -21,6 +21,8 @@ sealed interface CommandExecutionResult {
         val undoId: Long,
     ) : CommandExecutionResult
 
+    data class ProjectCreated(val projectId: ProjectId, val name: String) : CommandExecutionResult
+    data class ProjectExists(val name: String) : CommandExecutionResult
     data class ColumnCreated(val projectId: ProjectId, val projectName: String, val columnName: String) : CommandExecutionResult
     data class NeedsProject(val draft: CommandDraft) : CommandExecutionResult
     data class NeedsProjectSelection(val candidates: List<ProjectCandidate>) : CommandExecutionResult

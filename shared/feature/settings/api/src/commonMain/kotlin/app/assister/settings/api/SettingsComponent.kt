@@ -33,7 +33,7 @@ data class SettingsState(
     val launchAtLogin: Boolean = false,
     val launchStatus: String = "Проверяем…", val hotKeyStatus: String = "Проверяем…",
     val workspaceReady: Boolean? = null, val revision: Long? = null,
-    val emailCode: app.assister.core.auth.EmailCodeState? = null, val recovery: AccountStatus.Recovery? = null, val confirmationEmail: String? = null, val accountEmail: String? = null, val accountBusy: Boolean = false, val accountError: String? = null,
+    val google: app.assister.core.auth.GoogleLogin? = null, val emailCode: app.assister.core.auth.EmailCodeState? = null, val recovery: AccountStatus.Recovery? = null, val confirmationEmail: String? = null, val accountEmail: String? = null, val accountBusy: Boolean = false, val accountError: String? = null,
     val exportBusy: Boolean = false, val exportPath: String? = null, val exportError: String? = null,
 )
 
@@ -47,6 +47,7 @@ interface SettingsComponent {
     fun setBackgroundMode(value: Boolean)
     fun setLaunchAtLogin(value: Boolean)
     fun exportProfile() = Unit
+    fun googleLogin(cancel: Boolean) = Unit
     fun verifyEmailCode(email: String, code: String) = Unit
     fun requestEmailCode(email: String) = Unit
     fun recover(action: RecoveryAction) = Unit

@@ -3,6 +3,9 @@ plugins {
 }
 
 kotlin {
+    android {
+        androidResources.enable = true
+    }
     sourceSets {
         commonMain.dependencies {
             api(libs.compose.foundation)
@@ -10,6 +13,7 @@ kotlin {
             api(libs.compose.runtime)
             api(libs.compose.ui)
             implementation(libs.compose.components.resources)
+            implementation(projects.shared.core.resources)
             implementation(projects.shared.core.time)
         }
 

@@ -23,6 +23,7 @@ import kotlinx.datetime.LocalTime
 /** Следит за изменениями задач, пока процесс жив; система доставляет запланированные напоминания. */
 @ContributesIntoSet(AppScope::class)
 class DeadlineRemindersStep(
+    private val profile: app.assister.core.database.DatabaseProfile,
     private val dao: BoardDao,
     private val repository: BoardRepository,
     private val reminders: DeadlineReminders,
@@ -35,9 +36,17 @@ class DeadlineRemindersStep(
     override val ongoing = true
 
     override suspend fun run(): String {
-        combine(dao.observeReminderCards(), repository.observeAccountTimeZone()) { cards, settings ->
+        val owner = when (profile) {
+            app.assister.core.database.DatabaseProfile.Local -> "local"
+            is app.assister.core.database.DatabaseProfile.Cloud -> "cloud_" + profile.accountId.lowercase()
+        }
+        val cardsInZone = combine(dao.observeReminderCards(), repository.observeAccountTimeZone()) { cards, settings ->
             cards to (settings ?: zone.settings())
-        }.map { (cards, settings) ->
+        }
+        combine(cardsInZone, app.assister.core.system.ReminderOwner.profile) { snapshot, active ->
+            snapshot.takeIf { active == owner }
+        }.map { snapshot ->
+            val (cards, settings) = snapshot ?: return@map
             val now = clock.now().toEpochMilliseconds()
             val schedule = cards.mapNotNull { card ->
                 val date = card.deadline?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return@mapNotNull null
@@ -53,7 +62,7 @@ class DeadlineRemindersStep(
                     expiresAtMillis = expires,
                 )
             }
-            reminders.replace(schedule)
+            reminders.replaceForProfile(owner, schedule)
         }.retryWhen { _, _ ->
             delay(30_000)
             true

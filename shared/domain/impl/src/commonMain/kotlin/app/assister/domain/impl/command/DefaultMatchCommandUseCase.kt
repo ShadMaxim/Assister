@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.first
 @ContributesBinding(AppScope::class)
 class DefaultMatchCommandUseCase(private val repository: BoardRepository) : MatchCommandUseCase {
     override suspend fun invoke(draft: CommandDraft, activeProjectId: ProjectId?): MatchedCommand {
+        if (draft is CommandDraft.CreateProject) {
+            return MatchedCommand(draft, CommandMatches.NotRequested, CommandMatches.NotRequested, CommandMatches.NotRequested)
+        }
         val projects = repository.observeProjects().first().filter { it.archivedAt == null }
         val explicit = draft.project
         val possible = draft.possibleProject
@@ -33,7 +36,7 @@ class DefaultMatchCommandUseCase(private val repository: BoardRepository) : Matc
         val columnQuery = when (effectiveDraft) {
             is CommandDraft.AddCard -> effectiveDraft.column
             is CommandDraft.CompleteCard -> effectiveDraft.column
-            is CommandDraft.CreateColumn -> null
+            is CommandDraft.CreateColumn, is CommandDraft.CreateProject -> null
         }
         val columnCandidates = if (columnQuery != null) boards.flatMap { board ->
             board.columns.mapNotNull { column -> rank(columnQuery, column.title)?.let {
@@ -70,6 +73,7 @@ private fun <T> List<T>.asMatches(query: String): CommandMatches<T> =
 private fun CommandDraft.withTitle(title: String): CommandDraft = when (this) {
     is CommandDraft.AddCard -> copy(title = title)
     is CommandDraft.CompleteCard -> copy(title = title)
+    is CommandDraft.CreateProject -> copy(title = title)
     is CommandDraft.CreateColumn -> copy(title = title)
 }
 

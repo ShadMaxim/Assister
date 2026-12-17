@@ -9,6 +9,8 @@ import kotlin.test.assertTrue
 class SpeechStatusTest {
     private val caps = SpeechCapabilities(true, true, true, SpeechModelStatus.SystemManaged, SpeechPermission.Granted, SpeechPermission.Granted)
     @Test fun reflectsAdapterAvailabilityModeAndPermissions() {
+        val firstRun = caps.copy(available = false, microphonePermission = SpeechPermission.Undetermined, speechPermission = SpeechPermission.Granted)
+        assertTrue(speechStatus(firstRun, false).second.contains("при начале записи"))
         assertTrue(speechStatus(null, true).first.contains("Проверяем"))
         assertTrue(speechStatus(null, false).first.contains("недоступно"))
         assertTrue(speechStatus(caps.copy(localeSupported = false), false).first.contains("недоступно"))

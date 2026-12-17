@@ -22,7 +22,11 @@ data class SpeechCapabilities(
     val modelStatus: SpeechModelStatus,
     val microphonePermission: SpeechPermission,
     val speechPermission: SpeechPermission,
-)
+) {
+    val canBegin: Boolean
+        get() = localeSupported && (available ||
+            (microphonePermission == SpeechPermission.Undetermined && speechPermission == SpeechPermission.Granted))
+}
 
 enum class SpeechModelStatus { SystemManaged }
 

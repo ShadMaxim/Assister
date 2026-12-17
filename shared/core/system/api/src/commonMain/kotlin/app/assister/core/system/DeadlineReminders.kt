@@ -15,4 +15,19 @@ data class DeadlineReminder(
 fun interface DeadlineReminders {
     /** Заменяет расписание целиком, сохраняя отметки уже доставленных напоминаний. */
     suspend fun replace(reminders: List<DeadlineReminder>)
+    suspend fun replaceForProfile(owner: String, reminders: List<DeadlineReminder>) = replace(reminders)
 }
+
+/** Временный локальный граф при восстановлении сессии не владеет расписанием. */
+object ReminderOwner {
+    private val current = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val profile: kotlinx.coroutines.flow.StateFlow<String?> get() = current
+    fun select(key: String) { current.value = key }
+    fun pauseCloud() {
+        val owner = current.value
+        if (owner?.startsWith("cloud_") == true) current.compareAndSet(owner, null)
+    }
+}
+
+fun DeadlineReminder.canDeliver(now: Long, delivered: String?): Boolean =
+    delivered != deadlineKey && now >= remindAtMillis && now < expiresAtMillis + DEADLINE_REMINDER_GRACE_MILLIS

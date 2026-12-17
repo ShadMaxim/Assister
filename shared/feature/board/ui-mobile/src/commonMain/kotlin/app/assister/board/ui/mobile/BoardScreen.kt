@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -38,6 +39,36 @@ import app.assister.board.ui.preview.previewCardDetails
 import app.assister.core.ui.preview.AssisterMobilePreview
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
+
+@Composable
+private fun ColumnTabs(selectedIndex: Int, projectId: String, content: @Composable () -> Unit) {
+    val scroll = key(projectId) { rememberScrollState() }
+    var selectedCenter by remember(projectId, selectedIndex) { mutableStateOf<Int?>(null) }
+    val viewport = scroll.viewportSize
+    LaunchedEffect(scroll, selectedIndex, selectedCenter, viewport, scroll.maxValue) {
+        val center = selectedCenter ?: return@LaunchedEffect
+        if (viewport > 0) scroll.animateScrollTo((center - viewport / 2).coerceIn(0, scroll.maxValue))
+    }
+    Layout(
+        content = content,
+        modifier = Modifier.fillMaxWidth().horizontalScroll(scroll),
+        measurePolicy = { measurables, constraints ->
+            val padding = AssisterSpacing.s.roundToPx()
+            val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+            val tabs = measurables.map { it.measure(childConstraints) }
+            val width = tabs.sumOf { it.width } + 2 * padding
+            val height = tabs.maxOfOrNull { it.height } ?: 0
+            layout(width.coerceAtLeast(constraints.minWidth), height.coerceAtLeast(constraints.minHeight)) {
+                var left = padding
+                tabs.forEachIndexed { index, tab ->
+                    if (index == selectedIndex) selectedCenter = left + tab.width / 2
+                    tab.placeRelative(left, 0)
+                    left += tab.width
+                }
+            }
+        },
+    )
+}
 
 @Composable
 internal fun BoardScreen(
@@ -120,10 +151,9 @@ internal fun BoardScreen(
                             color = colors.textSecondary,
                             maxLines = 2,
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = AssisterSpacing.s),
+                        ColumnTabs(
+                            selectedIndex = pagerState.currentPage,
+                            projectId = board.projectId,
                             content = {
                                 board.columns.forEachIndexed { index, column ->
                                     val active = pagerState.currentPage == index

@@ -1,6 +1,7 @@
 package app.assister.android
 
 import android.content.BroadcastReceiver
+import app.assister.data.board.SortKeys
 import app.assister.sync.api.SyncIntent
 import app.assister.root.api.RootLayout
 import app.assister.core.database.entity.ProjectEntity
@@ -45,12 +46,13 @@ class ProfileTestReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (context.packageName != "app.assister.android.h06test") return
         val command = intent.getStringExtra("profile")
-        if (command !in setOf("h03Code", "h15Recover", "h14Register", "y06Auto", "a23Loss", "a23Retry", "a24Global", "a22Discard", "a22Delete", "a22Recover", "a21Prepare", "a21Restart", "local", "a", "b", "seedReminder", "graphFailure", "deliverLocal", "deliverA", "deliverB", "micDialog", "watchActivity", "recreateActivity", "pickerSwitchRace", "secureStore", "authSeed", "authCheck", "authLoggedOut")) return
+        if (command !in setOf("rem01Cloud", "rem01Offline", "rem01Online", "loc02", "h03Code", "h15Recover", "h14Register", "y06Auto", "a23Loss", "a23Retry", "a24Global", "a22Discard", "a22Delete", "a22Recover", "a21Prepare", "a21Restart", "local", "a", "b", "seedReminder", "graphFailure", "deliverLocal", "deliverA", "deliverB", "micDialog", "watchActivity", "recreateActivity", "pickerSwitchRace", "secureStore", "authSeed", "authCheck", "authLoggedOut")) return
         val pending = goAsync()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         scope.launch {
             try {
                 when (command) {
+                    "loc02" -> checkLocalizedStrings()
                     "h03Code" -> withTimeout(12_000) {
                         val app = context.applicationContext as ProfileTestApplication
                         val controller = app.graph.accountController
@@ -365,9 +367,47 @@ class ProfileTestReceiver : BroadcastReceiver() {
                     "deliverLocal" -> AndroidDeadlineReminders.deliver(context, "h06-reminder", "local")
                     "deliverA" -> AndroidDeadlineReminders.deliver(context, "h06-reminder", "cloud_11111111-aaaa-4aaa-8aaa-111111111111")
                     "deliverB" -> AndroidDeadlineReminders.deliver(context, "h06-reminder", "cloud_22222222-bbbb-4bbb-8bbb-222222222222")
+                    "rem01Cloud", "rem01Offline", "rem01Online" -> {
+                        val app = context.applicationContext as AssisterApplication
+                        val status = withTimeout(8_000) {
+                            app.accountCoordinator.status.first { it !is AccountStatus.SigningIn }
+                        }
+                        if (command == "rem01Offline") {
+                            check(status == AccountStatus.LocalError(AccountError.Network))
+                            check(app.isLocalProfile && app.graph.boardDao.meta("h06-auth-check") == "local")
+                            check(AndroidProtectedSessionStore(context).read() is ProtectedSessionRead.Found)
+                            Log.i("H06Test", "REM01_NETWORK_ERROR_LOCAL_SESSION_RETAINED")
+                        } else {
+                            check(status is AccountStatus.SignedIn && status.userId == "11111111-aaaa-4aaa-8aaa-111111111111")
+                            val dao = app.graph.boardDao
+                            check(dao.meta("h06-auth-check") == "A")
+                            if (command == "rem01Cloud") {
+                                check(context.getSharedPreferences("rem01", Context.MODE_PRIVATE)
+                                    .edit().putBoolean("checkNetwork", true).commit())
+                                val now = java.time.ZonedDateTime.now(java.time.ZoneId.of("Europe/Minsk"))
+                                val due = now.plusMinutes(17).withSecond(0).withNano(0)
+                                val millis = now.toInstant().toEpochMilli()
+                                val card = checkNotNull(dao.addInboxCard(
+                                    id = java.util.UUID.randomUUID().toString(),
+                                    title = "REM01 Cloud",
+                                    source = "manual",
+                                    now = millis,
+                                    nextKey = SortKeys::after,
+                                ))
+                                check(dao.setInboxCardDeadlineWithTime(
+                                    cardId = card.id,
+                                    deadline = due.toLocalDate().toString(),
+                                    deadlineTime = due.toLocalTime().toString(),
+                                    now = millis + 1,
+                                ))
+                            }
+                            check(dao.observeReminderCards().first().any { it.title == "REM01 Cloud" })
+                            Log.i("H06Test", "REM01_CLOUD_CARD_OK")
+                        }
+                    }
                     "seedReminder" -> {
                         val now = System.currentTimeMillis()
-                        AndroidDeadlineReminders(context).replace(listOf(DeadlineReminder("h06-reminder", "H06_PRIVATE", "h06", now + 600_000, now + 900_000)))
+                        AndroidDeadlineReminders(context).replace(listOf(DeadlineReminder("h06-reminder", "H06_PRIVATE", "h06", now + intent.getLongExtra("delayMillis", 600_000L).coerceIn(0L, 600_000L), now + 900_000)))
                     }
                     else -> {
                         val profile = when (command) {

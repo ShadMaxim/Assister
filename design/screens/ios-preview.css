@@ -1,0 +1,129 @@
+:root { color-scheme: light dark; --width: 402px; }
+body { margin: 0; background: light-dark(#e3e5e9, #303138); font: 15px system-ui; }
+.preview { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; padding:12px 4px; }
+.preview button, .preview select { font:inherit; border:0; border-radius:12px; padding:9px 13px; }
+button, select { cursor:pointer; }
+
+#ritm-screens .ritm { --paper:light-dark(#f2f2f7,#101116); --box:light-dark(white,#202127); --ink:light-dark(#14141b,#f9f9ff); --sub:light-dark(#696974,#abaeb9); --key:light-dark(#45760c,#c6f36b); --on:light-dark(white,#152401); --line:color-mix(in srgb,var(--ink) 11%,transparent); position:relative; isolation:isolate; overflow:hidden; width:min(100%,var(--width)); height:874px; box-sizing:content-box; margin:14px auto 20px; background:var(--paper); color:var(--ink); border:0; border-radius:49px; box-shadow:0 0 0 2px #898b90,0 12px 24px #1112; font:15px/1.26 -apple-system,BlinkMacSystemFont,Arial,sans-serif; letter-spacing:-.28px; display:flex; flex-direction:column; container-type:inline-size }
+#ritm-screens .ritm * { box-sizing:border-box }
+#ritm-screens .ritm button,#ritm-screens .ritm input,#ritm-screens .ritm select { appearance:none; letter-spacing:inherit; background:none; border:0; border-radius:0; padding:0; color:inherit; font:inherit; text-align:inherit }
+#ritm-screens .ritm button:active { opacity:.6 }
+#ritm-screens .ritm svg { display:block; flex:none }
+#ritm-screens .ritm .flex,#ritm-screens .ritm .status,#ritm-screens .ritm .task,#ritm-screens .ritm .group,#ritm-screens .ritm .dock,#ritm-screens .ritm .bar { display:flex; align-items:center; gap:9px }
+#ritm-screens .ritm .status { height:59px; flex:none; justify-content:space-between; padding:0 8%; font-weight:650; position:relative; z-index:1 }
+#ritm-screens .ritm .status:before { content:""; position:absolute; left:50%; transform:translateX(-50%); width:98px; height:27px; border-radius:30px; background:black }
+#ritm-screens .ritm .scroll { overflow:auto; scrollbar-width:none; flex:1; padding:13px 17px 18px }
+#ritm-screens .ritm .grow { flex:1; min-width:0; overflow-wrap:anywhere }
+#ritm-screens .ritm .title { font-size:32px; font-weight:750; letter-spacing:-1.3px }
+#ritm-screens .ritm .meta { font-size:13px; color:var(--sub); margin-top:4px }
+#ritm-screens .ritm .ring { width:58px; height:58px; border-radius:50%; background:conic-gradient(var(--key) var(--pct),var(--line) 0); display:grid; place-items:center }
+#ritm-screens .ritm .ring b { width:46px; height:46px; border-radius:50%; display:grid; place-items:center; background:var(--paper); font-size:14px }
+#ritm-screens .ritm .group { width:100%; margin-top:12px; min-height:44px; font-weight:650; font-size:17px }
+#ritm-screens .ritm .dot { width:10px; height:10px; background:var(--dot); border-radius:50%; display:inline-block }
+#ritm-screens .ritm .group small { color:var(--sub); font-weight:500; font-size:13px }
+#ritm-screens .ritm .rows { background:var(--box); border-radius:19px; overflow:hidden }
+#ritm-screens .ritm .task { padding:0 13px 0 5px; gap:0; min-height:58px }
+#ritm-screens .ritm .task+.task .body { border-top:1px solid var(--line) }
+#ritm-screens .ritm .body { min-height:58px; padding:10px 0; font-weight:500 }
+#ritm-screens .ritm .tick { width:44px; height:46px; display:grid; place-items:center; flex:none }
+#ritm-screens .ritm .tick span { border:1.6px solid color-mix(in srgb,var(--sub) 62%,transparent); border-radius:50%; height:22px; width:22px; display:grid; place-items:center }
+#ritm-screens .ritm .checked span { background:var(--key); color:var(--on); border:0 }
+#ritm-screens .ritm .late { color:light-dark(#c33424,#ff8678) }
+#ritm-screens .ritm .bar { padding:9px 14px 0; gap:10px }
+#ritm-screens .ritm .dock { background:var(--box); border-radius:36px; padding:4px; box-shadow:0 3px 14px #0001,inset 0 0 0 1px var(--line); gap:0; flex:1 }
+#ritm-screens .ritm .dock button { display:grid; justify-items:center; gap:3px; flex:1; font-size:10px; font-weight:550; padding:6px 1px; border-radius:32px }
+#ritm-screens .ritm .dock .active,#ritm-screens .ritm .chosen { color:var(--key); background:color-mix(in srgb,var(--key) 13%,transparent) }
+#ritm-screens .ritm .plus { width:55px; height:55px; border-radius:50%; background:var(--key); color:var(--on); display:grid; place-items:center }
+#ritm-screens .ritm .home { width:115px; height:4px; border-radius:5px; background:var(--ink); margin:22px auto 8px }
+#ritm-screens .ritm .eyebrow { color:var(--key); text-transform:uppercase }
+#ritm-screens .ritm .stats { display:flex; justify-content:space-between; gap:6px }
+#ritm-screens .ritm .stats b { font-size:21px; display:block }
+#ritm-screens .ritm .stats small { color:var(--sub) }
+#ritm-screens .ritm .strips { display:flex; gap:4px; margin:12px 0 4px }
+#ritm-screens .ritm .strips i { height:5px; flex:1; border-radius:2px; background:var(--line) }
+#ritm-screens .ritm .sky { position:absolute; inset:0 0 auto; height:235px; z-index:-1; background:linear-gradient(170deg,light-dark(#f5ddbd,#302c41),light-dark(#ffb084,#ac6250)); overflow:hidden }
+#ritm-screens .ritm .sky svg { width:100%; height:100% }
+#ritm-screens .ritm .tabs { display:flex; gap:5px; margin:14px 0 20px }
+#ritm-screens .ritm .tabs button { flex:1; border-radius:25px; padding:12px 3px; text-align:center; background:var(--box); font-size:13px }
+#ritm-screens .ritm .tabs .selected { background:var(--ink); color:var(--paper) }
+#ritm-screens .ritm .feature { font:24px/1.18 Georgia,serif; letter-spacing:-.65px }
+#ritm-screens .ritm .done { font-size:14px; min-height:44px; color:var(--sub); margin-top:6px }
+#ritm-screens .ritm .shade { position:absolute; inset:0; background:#090c154d; z-index:3; display:flex; align-items:end }
+#ritm-screens .ritm .sheet { background:var(--box); width:100%; border-radius:32px 32px 0 0; padding:10px 21px 42px; overflow-wrap:anywhere }
+#ritm-screens .ritm .handle { width:40px; height:5px; border-radius:8px; background:var(--line); margin:0 auto 10px }
+#ritm-screens .ritm .sheet button,#ritm-screens .ritm select { min-height:44px; color:var(--key); font-weight:600 }
+#ritm-screens .ritm .sheet input { width:100%; padding:18px 0; font-size:19px; border-bottom:1px solid var(--line); margin-bottom:10px }
+#ritm-screens .ritm .sheet .feature { margin:18px 0 }
+#ritm-screens .ritm .sheet select { max-width:60% }
+@container(max-width:325px) { #ritm-screens .ritm .scroll { padding-inline:11px }#ritm-screens .ritm .title { font-size:27px }#ritm-screens .ritm .stats small { font-size:10px }#ritm-screens .ritm .bar { padding-inline:8px }#ritm-screens .ritm .task { font-size:14px } }
+
+
+#ritm-screens .ritm { color-scheme:light; --lime:#c6f36b; --green:#182806; --key:light-dark(#436c10,#c6f36b); --paper:light-dark(#f3f4f6,#101116); --box:light-dark(#fff,#212226) }
+#ritm-screens .ritm .plus,#ritm-screens .ritm .cta,#ritm-screens .ritm .checked span,#ritm-screens .ritm .active { background:var(--lime); color:var(--green) }
+#ritm-screens .ritm .ring { background:conic-gradient(#a6de40 var(--pct),var(--line) 0) }
+#ritm-screens .ritm .cta { display:grid; place-items:center; min-height:49px; border-radius:25px; font-weight:650; width:100%; margin:16px 0 6px; font-size:16px }
+#ritm-screens .ritm .link { min-height:44px; font-weight:550; color:var(--key); display:flex; align-items:center; gap:4px }
+#ritm-screens .ritm .round { background:var(--box); width:39px; height:39px; border-radius:50%; display:grid; place-items:center; box-shadow:0 2px 6px #0000000a }
+#ritm-screens .ritm .cell { display:flex; width:100%; gap:10px; align-items:center; min-height:50px; padding:10px 14px; overflow-wrap:anywhere }
+#ritm-screens .ritm .cell+.cell { border-top:1px solid var(--line) }
+#ritm-screens .ritm .muted { color:var(--sub); font-size:13px; font-weight:400 }
+#ritm-screens .ritm .label { margin:21px 0 7px 10px; color:var(--sub); font-weight:550; font-size:12px; letter-spacing:.25px; text-transform:uppercase }
+#ritm-screens .ritm .seg { display:flex; background:var(--line); border-radius:13px; padding:3px; margin:17px 0 14px }
+#ritm-screens .ritm .seg button { flex:1; font-size:13px; font-weight:550; text-align:center; min-height:33px; padding:0 4px }
+#ritm-screens .ritm .seg .sel { background:var(--box); box-shadow:0 1px 5px #0002; border-radius:10px }
+#ritm-screens .ritm .track { height:5px; border-radius:10px; background:var(--line); margin-top:8px; overflow:hidden }
+#ritm-screens .ritm .track div { height:100%; background:#a9df49; border-radius:10px }
+#ritm-screens .ritm .block { padding:16px; background:var(--box); border-radius:20px; line-height:1.45 }
+#ritm-screens .ritm .lead { font-size:23px; letter-spacing:-.7px; font-weight:700; line-height:1.15; overflow-wrap:anywhere }
+#ritm-screens .ritm .field { display:block; width:100%; font-size:16px; border-radius:15px; background:var(--box); padding:14px 12px }
+#ritm-screens .ritm .sheet .field { background:var(--paper); border:0 }
+#ritm-screens .ritm .sheet { background:var(--paper); padding:10px 16px 30px }
+#ritm-screens .ritm .sheet .field { background:var(--box) }
+#ritm-screens .ritm .sheet .cta { color:var(--green) }
+#ritm-screens .ritm .sheet select { max-width:65%; min-height:30px; font-size:14px; text-align:right }
+#ritm-screens .ritm .switch { display:flex; background:var(--line); padding:3px; width:46px; border-radius:18px }
+#ritm-screens .ritm .switch:before { content:''; border-radius:50%; background:white; width:23px; height:23px; box-shadow:0 1px 4px #0003 }
+#ritm-screens .ritm .yes { justify-content:end; background:#a0d647 }
+#ritm-screens .ritm .heroIcon { display:grid; place-items:center; width:78px; height:78px; border-radius:24px; margin:22px auto 16px; background:var(--lime); color:var(--green) }
+#ritm-screens .ritm .center { text-align:center }
+#ritm-screens .ritm .scroll { padding-top:6px }
+#ritm-screens .ritm .tag { border-radius:10px; background:color-mix(in srgb,var(--key) 11%,var(--box)); color:var(--key); padding:4px 9px; font-size:13px }
+#ritm-screens .ritm .bar { padding-top:4px }
+#ritm-screens .ritm .empty { color:var(--sub); padding:24px 12px; text-align:center }
+#ritm-screens .ritm .center .link { margin:auto }
+#ritm-screens .ritm .welcome { margin:65px auto 0; text-align:center }
+#ritm-screens .ritm .welcome .lead { font-size:32px; letter-spacing:-1.3px }
+#ritm-screens .ritm .welcome .rows { text-align:left }
+#ritm-screens .ritm .detail { margin:16px auto 30px; color:var(--sub); line-height:1.55; max-width:32ch }
+#ritm-screens .ritm .modal { align-items:center; justify-content:center }
+#ritm-screens .ritm .notice { width:min(290px,90%); padding-top:21px; background:var(--box); text-align:center; border-radius:26px; overflow:hidden; box-shadow:0 12px 50px #0002 }
+#ritm-screens .ritm .notice b { display:block; font-size:17px; padding:0 16px }
+#ritm-screens .ritm .notice p { margin:8px 20px 20px; font-size:14px; line-height:1.4; overflow-wrap:anywhere }
+#ritm-screens .ritm .notice div { display:flex; border-top:1px solid var(--line) }
+#ritm-screens .ritm .answer { flex:1; min-height:50px; font-size:14px; text-align:center; color:var(--key) }
+#ritm-screens .ritm .answer+.answer { border-left:1px solid var(--line); font-weight:650 }
+#ritm-screens .ritm .danger,#ritm-screens .ritm .answer.late { color:light-dark(#bc2929,#ff8378) }
+#ritm-screens .ritm .danger { width:100%; text-align:center; min-height:48px; margin-top:12px; border-radius:24px; background:var(--box); font-weight:550 }
+#ritm-screens .ritm textarea { font:inherit; line-height:1.45; color:inherit; background:var(--box); padding:14px; width:100%; border:0; border-radius:15px; height:117px; resize:none }
+#ritm-screens .ritm .calendar { margin:14px 0; background:var(--box); padding:10px 6px; border-radius:20px; display:grid; grid-template-columns:repeat(7,1fr); text-align:center }
+#ritm-screens .ritm .calendar small { color:var(--sub); padding:8px 0 }
+#ritm-screens .ritm .calendar button { min-height:44px; border-radius:30px; text-align:center }
+#ritm-screens .ritm .calendar .picked { color:var(--green); background:var(--lime); font-weight:650 }
+#ritm-screens .ritm input[type=time] { padding:5px; width:110px; margin:0 0 0 auto; border:0 }
+#ritm-screens .ritm .toast { position:absolute; bottom:114px; left:14px; right:14px; padding:6px 16px; border-radius:18px; background:#242629; display:flex; align-items:center; color:white }
+#ritm-screens .ritm .toast .link { color:var(--lime) }
+#ritm-screens .ritm .skeleton { height:16px; margin:24px; width:65%; background:var(--line); border-radius:12px }
+#ritm-screens .ritm .skeleton:nth-child(2) { width:43% }
+#ritm-screens .ritm .wave { display:flex; align-items:center; gap:4px; justify-content:center; height:130px }
+#ritm-screens .ritm .wave i { width:4px; border-radius:5px; background:var(--key) }
+#ritm-screens .ritm .sheet input.field { padding:15px 14px; margin-top:8px }
+#ritm-screens .ritm .shade { overflow:auto }
+#ritm-screens .ritm .sheet { padding-bottom:40px }
+#ritm-screens .ritm .home { z-index:4; pointer-events:none; flex:none }
+#ritm-screens .ritm .round { width:44px; height:44px }
+#ritm-screens .ritm .seg button { min-height:44px }
+#ritm-screens .ritm .sheet .cell { color:var(--ink); font-weight:450 }
+#ritm-screens .ritm .title { overflow-wrap:anywhere }
+body.canvas { background:transparent; overflow:hidden }
+.canvas .preview { display:none }
+.canvas #ritm-screens .ritm { margin:0; box-shadow:none }

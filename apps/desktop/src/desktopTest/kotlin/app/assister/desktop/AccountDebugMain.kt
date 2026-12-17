@@ -8,7 +8,9 @@ fun main() {
     System.setProperty("user.home", home.toString())
     System.setProperty("java.util.prefs.PreferencesFactory", ProfileWindowTestPreferencesFactory::class.java.name)
     try {
-        if (System.getProperty("assister.testEmailCode") == "true") {
+        if (System.getProperty("assister.testGoogle") == "true") {
+            startApplication(authTransport = DesktopGoogleTransport())
+        } else if (System.getProperty("assister.testEmailCode") == "true") {
             startApplication(authTransport = DesktopEmailCodeTransport())
         } else startApplication()
     } finally {

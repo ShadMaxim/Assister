@@ -11,11 +11,19 @@ import app.assister.domain.api.command.PossibleProject
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 
-private val commandPrefix = Regex(
-    pattern = """^(добавь|отметь\s+выполненной|создай\s+колонку)(?=\s|$|[.,;:!?])""",
+private const val CREATE = "(?:создай|создать|добавь|добавить)"
+private const val END = """(?=\s|$|[.,;:!?])"""
+private val archivePrefix = Regex("""^(?:удали(?:ть)?|архивируй|заархивируй)\s+проект$END""", RegexOption.IGNORE_CASE)
+private val moveToArchive = Regex("""^перемести(?:ть)?\s+проект(?:\s+(.+?))?\s+в\s+архив$""", RegexOption.IGNORE_CASE)
+private val projectPrefix = Regex("""^$CREATE\s+(?:новый\s+)?проект$END""", RegexOption.IGNORE_CASE)
+private val columnPrefix = Regex("""^$CREATE\s+(?:новую\s+)?колонку$END""", RegexOption.IGNORE_CASE)
+private val completePrefix = Regex(
+    pattern = """^(?:(?:отметь|отметить)(?:\s+задачу)?\s+(?:как\s+)?выполнен(?:ной|ную|ным|о)|заверши(?:ть)?|закрой|закрыть)(?:\s+задачу)?$END""",
     option = RegexOption.IGNORE_CASE,
 )
-private val reservedVerb = Regex("""^(добавь|отметь|создай)(?=\s|$|[.,;:!?])""", RegexOption.IGNORE_CASE)
+private val simpleAddPrefix = Regex("""^(добавь|добавить)$END""", RegexOption.IGNORE_CASE)
+private val addPrefix = Regex("""^(?:$CREATE\s+(?:новую\s+)?задачу|добавь|добавить)$END""", RegexOption.IGNORE_CASE)
+private val reservedVerb = Regex("""^(добавь|отметь|создай)$END""", RegexOption.IGNORE_CASE)
 
 // «До» становится аргументом перед числом или известным словом даты. В остальных случаях оно остаётся в заголовке.
 private const val DEADLINE_START = """(?:\d|(?:сегодня|завтра|послезавтра|понедельника|вторника|среды|четверга|пятницы|субботы|воскресенья)(?=\s|$|[.,;!?]))"""
@@ -34,13 +42,35 @@ class DefaultParseCommandUseCase : ParseCommandUseCase {
         val input = text.trim()
         if (input.isEmpty()) return CommandParseResult.Empty
 
-        val prefix = commandPrefix.find(input)
+        val phrase = input.trimEnd('.', '!', '?').trimEnd()
+        val archive = archivePrefix.find(phrase)
+        val move = moveToArchive.matchEntire(phrase)
+        if (archive != null || move != null) {
+            if (mode != CommandInputMode.Explicit) return CommandParseResult.Unsupported
+            val name = if (archive != null) phrase.drop(archive.value.length).trim() else move!!.groupValues[1]
+            if (maskQuotes(name) == null) return CommandParseResult.Invalid(CommandSyntaxError.UnclosedQuote)
+            return CommandParseResult.ArchiveProject(name.unquote().trim())
+        }
+
+        val projectMatch = projectPrefix.find(input)
+        if (projectMatch != null) {
+            val name = input.drop(projectMatch.value.length).trimStart { it in ".,;:!?" }.trim()
+            if (maskQuotes(name) == null) return CommandParseResult.Invalid(CommandSyntaxError.UnclosedQuote)
+            val draft = CommandDraft.CreateProject(name.argumentText()?.takeIf { it.isNotBlank() }?.let(Action.AddCard::title))
+            return if (draft.title == null) CommandParseResult.Incomplete(draft) else CommandParseResult.Parsed(draft)
+        }
+        val column = columnPrefix.find(input)
+        val completion = completePrefix.find(input)
+        val add = addPrefix.find(input)?.takeUnless {
+            it.value.contains(' ') && input.drop(it.value.length).trim().let { rest ->
+                rest.isBlank() || argumentMarker.find(rest)?.range?.first == 0
+            } && input.startsWith("добав", ignoreCase = true)
+        } ?: simpleAddPrefix.find(input)
+        val prefix = column ?: completion ?: add
         val action = when {
-            prefix != null -> when (prefix.value.takeWhile { !it.isWhitespace() }.lowercase()) {
-                "добавь" -> Action.AddCard
-                "отметь" -> Action.CompleteCard
-                else -> Action.CreateColumn
-            }
+            column != null -> Action.CreateColumn
+            completion != null -> Action.CompleteCard
+            add != null -> Action.AddCard
             mode == CommandInputMode.QuickAdd && !reservedVerb.containsMatchIn(input) -> Action.AddCard
             else -> return CommandParseResult.Unsupported
         }

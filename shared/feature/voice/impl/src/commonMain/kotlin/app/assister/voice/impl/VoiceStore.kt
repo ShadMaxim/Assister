@@ -9,6 +9,7 @@ import app.assister.domain.api.model.CardSource
 import app.assister.domain.api.model.ColumnKind
 import app.assister.domain.api.model.ProjectId
 import app.assister.domain.api.model.UndoResult
+import app.assister.domain.api.usecase.ArchiveProjectUseCase
 import app.assister.domain.api.usecase.ObserveBoardUseCase
 import app.assister.domain.api.usecase.ObserveProjectsUseCase
 import app.assister.domain.api.usecase.UndoActionUseCase
@@ -37,7 +38,9 @@ class VoiceInputUseCase(private val recognizer: SpeechRecognizer) {
 
 internal interface VoiceStore : Store<VoiceIntent, VoiceStore.State, VoiceStore.Label> {
     enum class FinishAction { Edit, AutoAdd, Submit, WaitSilence }
+    data class ArchiveTarget(val id: ProjectId, val name: String, val count: Int)
     data class State(
+        val archiveTarget: ArchiveTarget? = null,
         val ui: VoiceUiState = VoiceUiState(),
         val mode: SpeechMode? = null,
         val finishAction: FinishAction = FinishAction.Edit,
@@ -64,7 +67,8 @@ class VoiceStoreFactory(
     private val confirmCompletion: ConfirmCommandCompletionUseCase,
     private val undoAction: UndoActionUseCase,
     private val speechContextEnabled: ObserveSpeechContextEnabledUseCase,
-    private val observeProjects: ObserveProjectsUseCase = EmptyObserveProjects,
+    private val observeProjects: ObserveProjectsUseCase,
+    private val archiveProject: ArchiveProjectUseCase,
 ) {
     private val batchParser = VoiceBatchParser(parse)
     internal fun create(activeProjectId: ProjectId? = null, target: VoiceInputTarget = VoiceInputTarget.Command, initialText: String = ""): VoiceStore = object : VoiceStore,
@@ -78,6 +82,7 @@ class VoiceStoreFactory(
     }
     private inner class Executor(private val activeProjectId: ProjectId?, private val target: VoiceInputTarget) :
         CoroutineExecutor<VoiceIntent, Nothing, VoiceStore.State, Message, VoiceStore.Label>(dispatchers.main + kotlinx.coroutines.SupervisorJob(dispatchers.profileJob)) {
+        private var recognitionJob: Job? = null
         private var session: SpeechSession? = null
         private var pauseJob: Job? = null
         private var previewJob: Job? = null
@@ -85,17 +90,24 @@ class VoiceStoreFactory(
         init { scope.launch { checkAvailability() } }
 
         private fun update(ui: VoiceUiState, mode: SpeechMode? = state().mode) = dispatch(Message.Update(state().copy(ui = ui, mode = mode)))
-        private fun unavailable(detail: String) = update(state().ui.copy(stage = VoiceStage.Unavailable, title = "Голосовой ввод недоступен", detail = detail))
+        private fun unavailable(detail: String) {
+            val ui = state().ui
+            if (ui.namingProject) {
+                update(ui.copy(stage = VoiceStage.Editing, title = "Как назвать проект?", detail = "$detail Введите название вручную."))
+            } else {
+                update(ui.copy(stage = VoiceStage.Unavailable, title = "Голосовой ввод недоступен", detail = detail))
+            }
+        }
         private suspend fun checkAvailability() {
             try {
                 val caps = voice.capabilities()
-                if (!caps.localeSupported || !caps.available) return unavailable("Распознавание ru-RU сейчас недоступно. Можно ввести команду текстом.")
+                if (!caps.canBegin) return unavailable("Распознавание ru-RU сейчас недоступно. Можно ввести команду текстом.")
                 if (caps.microphonePermission == SpeechPermission.Denied || caps.microphonePermission == SpeechPermission.Restricted)
                     return unavailable("Нет доступа к микрофону. Измените разрешение в системных настройках.")
                 if (caps.speechPermission == SpeechPermission.Denied || caps.speechPermission == SpeechPermission.Restricted)
                     return unavailable("Нет доступа к распознаванию речи. Измените разрешение в системных настройках.")
                 val mode = if (caps.onDeviceSupported) SpeechMode.OnDevice else SpeechMode.NetworkAllowed
-                val detail = if (mode == SpeechMode.OnDevice) "ru-RU · распознавание на устройстве" else "Локальный режим ru-RU недоступен. Распознавание может использовать сеть Apple."
+                val detail = if (mode == SpeechMode.OnDevice) "ru-RU · распознавание на устройстве" else "Локальный режим ru-RU недоступен. Распознавание может использовать сеть."
                 update(VoiceUiState(VoiceStage.Ready, "Голосовая команда", detail), mode)
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { unavailable("Не удалось проверить доступность речи.") }
@@ -104,7 +116,7 @@ class VoiceStoreFactory(
         override fun executeIntent(intent: VoiceIntent) {
             val current = state()
             when (intent) {
-                VoiceIntent.Begin -> if (current.ui.stage == VoiceStage.Ready) begin(requireNotNull(current.mode))
+                VoiceIntent.Begin -> if (current.ui.stage in setOf(VoiceStage.Ready, VoiceStage.Editing, VoiceStage.Result)) begin(requireNotNull(current.mode))
                 VoiceIntent.Stop -> if (current.ui.stage == VoiceStage.Listening) finish(VoiceStore.FinishAction.Edit)
                 VoiceIntent.Edit -> if (current.ui.stage == VoiceStage.Listening || current.ui.stage == VoiceStage.Finishing || current.ui.stage == VoiceStage.Candidates) edit()
                 is VoiceIntent.EditText -> if (current.ui.stage == VoiceStage.Editing) changeText(intent.text)
@@ -126,7 +138,11 @@ class VoiceStoreFactory(
                         if (row.id == intent.id) row.copy(title = intent.title, project = intent.project, column = intent.column) else row
                     }.toImmutableList()))
                 }
-                VoiceIntent.Confirm -> if (current.ui.stage == VoiceStage.Candidates) confirm()
+                VoiceIntent.Confirm -> when (current.ui.stage) {
+                    VoiceStage.Candidates -> confirm()
+                    VoiceStage.ArchiveConfirmation -> current.archiveTarget?.let { requestArchive(it.name, it) }
+                    else -> Unit
+                }
                 VoiceIntent.Undo -> if (current.ui.stage == VoiceStage.Result && current.undoId != null) undo(current.undoId)
                 VoiceIntent.TextInput -> if (current.ui.stage != VoiceStage.Submitting) { stopSession(); publish(VoiceStore.Label.TextInput(current.ui.text)) }
                 VoiceIntent.Dismiss -> if (current.ui.stage != VoiceStage.Submitting) { stopSession(); publish(VoiceStore.Label.Close) }
@@ -134,8 +150,12 @@ class VoiceStoreFactory(
         }
 
         private fun begin(mode: SpeechMode) {
-            update(VoiceUiState(VoiceStage.Requesting, "Проверяем разрешения…"), mode)
-            scope.launch {
+            val ui = VoiceUiState(VoiceStage.Requesting, "Проверяем разрешения…", target = target, namingProject = state().ui.namingProject)
+            stopSession()
+            previewJob?.cancel()
+            batchDrafts = emptyMap()
+            dispatch(Message.Update(VoiceStore.State(ui = ui, mode = mode)))
+            recognitionJob = scope.launch {
                 try {
                     val permissions = voice.requestPermissions()
                     if (permissions.microphone != SpeechPermission.Granted || permissions.speech != SpeechPermission.Granted) {
@@ -219,11 +239,20 @@ class VoiceStoreFactory(
                 publish(VoiceStore.Label.Close)
                 return
             }
+            if (state().ui.namingProject) {
+                update(state().ui.copy(stage = VoiceStage.Editing, title = "Название проекта", detail = "Проверьте название и нажмите «Создать».", text = text.trim().trimEnd('.', '!', '?')))
+                return
+            }
             update(state().ui.copy(stage = VoiceStage.Editing, title = "Голосовая команда", detail = "Проверьте текст команды.", text = text))
             setBatchPreview(text)
             refreshPreview(text)
             val parsed = parse(text, CommandInputMode.Explicit)
-            val isBatch = batchParser.parse(text).size > 1
+            val isBatch = state().ui.batchRows.isNotEmpty()
+            if (parsed is CommandParseResult.ArchiveProject) return requestArchive(parsed.name)
+            if (!isBatch && parsed !is CommandParseResult.Parsed) {
+                explain(parsed)
+                return
+            }
             if (action == VoiceStore.FinishAction.Submit || !isBatch && action == VoiceStore.FinishAction.AutoAdd && parsed is CommandParseResult.Parsed && parsed.draft is CommandDraft.AddCard) submit()
             else if (action == VoiceStore.FinishAction.AutoAdd && parsed is CommandParseResult.Parsed && parsed.draft is CommandDraft.CompleteCard) submit()
         }
@@ -233,14 +262,19 @@ class VoiceStoreFactory(
             update(state().ui.copy(stage = VoiceStage.Editing, title = "Изменить команду", detail = "Проверьте текст перед выполнением.", candidates = kotlinx.collections.immutable.persistentListOf(), selectedCandidateId = null))
             refreshPreview(state().ui.text)
         }
-        private fun stopSession() { pauseJob?.cancel(); session?.cancel(); session = null }
+        private fun stopSession() { pauseJob?.cancel(); recognitionJob?.cancel(); session?.cancel(); session = null }
         private fun changeText(text: String) {
+            if (state().ui.namingProject) {
+                update(state().ui.copy(text = text, detail = "Назовите или введите название проекта."))
+                return
+            }
             update(state().ui.copy(text = text, detail = if (state().ui.stage == VoiceStage.Editing) "Проверьте текст перед выполнением." else state().ui.detail))
             if (state().ui.stage == VoiceStage.Editing) setBatchPreview(text)
             refreshPreview(text)
         }
         private fun setBatchPreview(text: String) {
-            val rows = batchParser.parse(text)
+            val parsed = parse(text, CommandInputMode.Explicit)
+            val rows = if (parsed is CommandParseResult.ArchiveProject || (parsed is CommandParseResult.Parsed && parsed.draft is CommandDraft.CreateProject)) emptyList() else batchParser.parse(text)
             batchDrafts = rows.mapNotNull { row -> row.draft?.let { row.id to it } }.toMap()
             val uiRows = rows.map { row ->
                 app.assister.voice.api.VoiceBatchUiRow(
@@ -257,6 +291,7 @@ class VoiceStoreFactory(
             update(state().ui.copy(batchRows = if (uiRows.size > 1) uiRows.toImmutableList() else kotlinx.collections.immutable.persistentListOf()))
         }
         private fun refreshPreview(text: String) {
+            if (state().ui.namingProject) return
             previewJob?.cancel()
             previewJob = scope.launch {
                 val tokens = highlight(text).map { VoiceToken(if (it.kind == CommandTokenKind.Project) VoiceTokenKind.Project else VoiceTokenKind.Date, it.start, it.end) }
@@ -272,12 +307,12 @@ class VoiceStoreFactory(
             val matched = match(draft, activeProjectId)
             val effective = matched.draft
             return buildList {
-                add(VoiceField("действие", when (effective) { is CommandDraft.AddCard -> "Добавить карточку"; is CommandDraft.CompleteCard -> "Отметить выполненной"; is CommandDraft.CreateColumn -> "Создать колонку" }))
+                add(VoiceField("действие", when (effective) { is CommandDraft.AddCard -> "Добавить карточку"; is CommandDraft.CompleteCard -> "Отметить выполненной"; is CommandDraft.CreateColumn -> "Создать колонку"; is CommandDraft.CreateProject -> "Создать проект" }))
                 effective.title?.let { add(VoiceField("заголовок", it)) }
                 val projects = (matched.projects as? CommandMatches.Found)?.candidates.orEmpty()
                 val project = projects.singleOrNull()
-                val projectName = when { project != null -> project.name; projects.size > 1 -> "Уточнить проект"; matched.projects is CommandMatches.NoMatch -> (matched.projects as CommandMatches.NoMatch).query; else -> when (effective) { is CommandDraft.AddCard -> "Входящие"; is CommandDraft.CompleteCard -> "Все проекты и Входящие"; is CommandDraft.CreateColumn -> "Уточнить проект" } }
-                add(VoiceField("проект", projectName))
+                val projectName = when { project != null -> project.name; projects.size > 1 -> "Уточнить проект"; matched.projects is CommandMatches.NoMatch -> (matched.projects as CommandMatches.NoMatch).query; else -> when (effective) { is CommandDraft.AddCard -> "Входящие"; is CommandDraft.CompleteCard -> "Все проекты и Входящие"; is CommandDraft.CreateColumn -> "Уточнить проект"; is CommandDraft.CreateProject -> null } }
+                if (projectName != null) add(VoiceField("проект", projectName))
                 if (effective is CommandDraft.AddCard) {
                     val columns = (matched.columns as? CommandMatches.Found)?.candidates.orEmpty()
                     val column = columns.singleOrNull()?.title ?: if (columns.size > 1) "Уточнить колонку" else if (matched.columns is CommandMatches.NoMatch) (matched.columns as CommandMatches.NoMatch).query else if (project != null) {
@@ -295,17 +330,96 @@ class VoiceStoreFactory(
             }
         }
 
+        private fun explain(parsed: CommandParseResult) {
+            if (parsed is CommandParseResult.Incomplete && parsed.draft is CommandDraft.CreateProject) {
+                previewJob?.cancel()
+                update(VoiceUiState(VoiceStage.Editing, "Как назвать проект?", "Введите название или нажмите «Сказать».", namingProject = true))
+                return
+            }
+            val hint = when (parsed) {
+                CommandParseResult.Empty -> "Команда пустая. Например, «Добавь купить молоко»."
+                CommandParseResult.Unsupported -> "Неизвестное действие. Начните с «Добавь», «Создай проект», «Создай колонку» или «Заверши»."
+                is CommandParseResult.Incomplete -> when (parsed.draft) {
+                    is CommandDraft.CreateColumn -> "Укажите название колонки. Например, «Создай колонку Идеи в проекте Работа»."
+                    is CommandDraft.CompleteCard -> "Какую задачу завершить? Например, «Закрой купить молоко»."
+                    else -> "Укажите название задачи. Например, «Добавь купить молоко»."
+                }
+                is CommandParseResult.Invalid -> {
+                    val argument = when (parsed.argument) {
+                        CommandArgument.Project -> "проект"
+                        CommandArgument.Column -> "колонка"
+                        CommandArgument.PlannedWeek -> "неделя"
+                        CommandArgument.Deadline -> "срок"
+                        null -> "параметр"
+                    }
+                    when (parsed.reason) {
+                        CommandSyntaxError.UnclosedQuote -> "Закройте кавычки. Например, «Добавь “Купить молоко”»."
+                        CommandSyntaxError.MissingArgument -> "Не задан параметр «$argument». Пример — «Добавь отчёт в проект Работа до пятницы»."
+                        CommandSyntaxError.RepeatedArgument -> "Параметр «$argument» повторяется. Оставьте одно значение."
+                        CommandSyntaxError.ArgumentNotSupported -> "Эта команда не принимает параметр «$argument». Уберите его."
+                        CommandSyntaxError.UnexpectedText -> "Лишний текст после недели. Например, «Добавь отчёт на следующую неделю»."
+                    }
+                }
+                is CommandParseResult.ArchiveProject -> return requestArchive(parsed.name)
+                is CommandParseResult.Parsed -> return
+            }
+            update(state().ui.copy(detail = hint))
+        }
+
+        private fun requestArchive(name: String, confirmed: VoiceStore.ArchiveTarget? = null) {
+            if (name.isBlank()) return clarify("Укажите название проекта. Например, «Перемести проект Работа в архив».")
+            previewJob?.cancel()
+            val ui = VoiceUiState(VoiceStage.Submitting, "Проверяем проект…", text = state().ui.text)
+            dispatch(Message.Update(VoiceStore.State(ui = ui, mode = state().mode)))
+            scope.launch {
+                try {
+                    val matches = observeProjects().first().filter {
+                        it.archivedAt == null && it.name.equals(name, ignoreCase = true)
+                    }
+                    if (matches.isEmpty()) return@launch clarify("Активный проект «$name» не найден. Проверьте название.")
+                    val project = matches.singleOrNull()
+                        ?: return@launch clarify("Есть несколько проектов «$name». Выберите нужный в списке проектов.")
+                    val board = observeBoard(project.id).first()
+                    if (board == null || board.project.archivedAt != null || board.project.name != project.name) {
+                        return@launch clarify("Проект изменился. Проверьте название и повторите команду.")
+                    }
+                    val target = VoiceStore.ArchiveTarget(project.id, project.name, board.columns.sumOf { it.cards.size })
+                    if (confirmed != null) {
+                        if (target != confirmed) return@launch clarify("Проект изменился. Повторите команду для проверки.")
+                        archiveProject(target.id)
+                        result("Проект «${target.name}» в архиве", "Восстановить его можно в разделе «Архив проектов».", null)
+                        return@launch
+                    }
+                    val prompt = ui.copy(
+                        stage = VoiceStage.ArchiveConfirmation,
+                        title = "Переместить проект в архив?",
+                        detail = "Проект «${target.name}». Задач на доске — ${target.count}. Все данные сохранятся. Проект можно восстановить.",
+                    )
+                    dispatch(Message.Update(state().copy(ui = prompt, archiveTarget = target)))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    clarify("Не удалось проверить или архивировать проект. Проверьте список проектов.")
+                }
+            }
+        }
+
         private fun submit() {
             if (state().ui.stage != VoiceStage.Editing) return
             if (state().ui.batchRows.isNotEmpty()) {
                 submitBatch()
                 return
             }
-            val parsed = parse(state().ui.text, CommandInputMode.Explicit)
-            if (parsed !is CommandParseResult.Parsed) {
-                update(state().ui.copy(detail = "Не удалось разобрать команду. Измените текст.")); return
+            val ui = state().ui
+            val draft = if (ui.namingProject) {
+                val name = ui.text.trim()
+                if (name.isBlank()) return update(ui.copy(detail = "Введите название проекта, например «Работа»."))
+                CommandDraft.CreateProject(name)
+            } else {
+                val parsed = parse(ui.text, CommandInputMode.Explicit)
+                if (parsed !is CommandParseResult.Parsed) return explain(parsed)
+                parsed.draft
             }
-            val draft = parsed.draft
             update(state().ui.copy(stage = VoiceStage.Submitting, title = "Выполняем команду…", detail = ""))
             scope.launch {
                 val result = try { execute(CommandExecutionRequest(draft, activeProjectId, CardSource.Voice)) }
@@ -313,17 +427,33 @@ class VoiceStoreFactory(
                 catch (_: Exception) { update(state().ui.copy(stage = VoiceStage.Editing, title = "Голосовая команда", detail = "Не удалось выполнить команду.")); return@launch }
                 when (result) {
                     is CommandExecutionResult.CardCreated -> result("Добавлено «${draft.title.orEmpty()}»", listOfNotNull(result.projectName ?: "Входящие", result.columnName).joinToString(" · "), result.undoId)
+                    is CommandExecutionResult.ProjectCreated -> result("Проект «${result.name}» создан", "Откройте его в списке проектов.", null)
+                    is CommandExecutionResult.ProjectExists -> update(state().ui.copy(stage = VoiceStage.Editing, title = "Проект уже существует", detail = "Выберите другое название вместо «${result.name}»."))
                     is CommandExecutionResult.ColumnCreated -> result("Колонка «${result.columnName}» создана", result.projectName, null)
                     is CommandExecutionResult.RequiresConfirmation -> {
                         val items = result.candidates.map { VoiceCandidate(it.id.value, it.title, listOfNotNull(it.projectName ?: "Входящие", it.columnTitle).joinToString(" · ")) }.toImmutableList()
-                        dispatch(Message.Update(state().copy(ui = state().ui.copy(stage = VoiceStage.Candidates, title = "Какую карточку отметить?", detail = "Выберите карточку и подтвердите действие.", candidates = items, selectedCandidateId = null), candidates = result.candidates)))
+                        val selected = items.singleOrNull()?.id
+                        val ui = state().ui.copy(
+                            stage = VoiceStage.Candidates,
+                            title = if (selected == null) "Какую задачу завершить?" else "Завершить задачу?",
+                            detail = if (selected == null) "Выберите задачу и подтвердите действие." else "Проверьте задачу и нажмите «Подтвердить».",
+                            candidates = items,
+                            selectedCandidateId = selected,
+                        )
+                        dispatch(Message.Update(state().copy(ui = ui, candidates = result.candidates)))
                     }
-                    is CommandExecutionResult.NeedsProject, is CommandExecutionResult.NeedsProjectSelection, is CommandExecutionResult.NeedsColumnSelection, is CommandExecutionResult.NeedsDeadlineSelection ->
-                        update(state().ui.copy(stage = VoiceStage.Editing, title = "Уточните команду", detail = "Выберите назначение или дату в быстром вводе."))
-                    is CommandExecutionResult.NoMatch -> update(state().ui.copy(stage = VoiceStage.Editing, title = "Совпадение не найдено", detail = "Не найдено: ${result.query}. Измените команду."))
-                    is CommandExecutionResult.InvalidDeadline -> update(state().ui.copy(stage = VoiceStage.Editing, title = "Уточните дату", detail = "Не удалось разобрать дату «${result.expression}»."))
+                    is CommandExecutionResult.NeedsProject -> clarify("Укажите проект. Например, «Создай колонку Идеи в проекте Работа».")
+                    is CommandExecutionResult.NeedsProjectSelection -> clarify("Есть несколько проектов. Уточните название после «в проекте».")
+                    is CommandExecutionResult.NeedsColumnSelection -> clarify("Есть несколько колонок. Уточните название после «в колонку».")
+                    is CommandExecutionResult.NeedsDeadlineSelection -> clarify("Дата неоднозначна. Укажите день и месяц, например «до 5 декабря».")
+                    is CommandExecutionResult.NoMatch -> update(state().ui.copy(stage = VoiceStage.Editing, title = "Совпадение не найдено", detail = "Не найдено «${result.query}». Проверьте точное название и проект."))
+                    is CommandExecutionResult.InvalidDeadline -> update(state().ui.copy(stage = VoiceStage.Editing, title = "Уточните дату", detail = "Не удалось разобрать дату «${result.expression}». Скажите «до пятницы»."))
                 }
             }
+        }
+
+        private fun clarify(detail: String) {
+            update(state().ui.copy(stage = VoiceStage.Editing, title = "Уточните команду", detail = detail))
         }
 
         private fun submitBatch() {
@@ -381,7 +511,7 @@ class VoiceStoreFactory(
             }
         }
         private fun result(title: String, detail: String, undoId: Long?) {
-            dispatch(Message.Update(state().copy(ui = state().ui.copy(stage = VoiceStage.Result, title = title, detail = detail, canUndo = undoId != null), undoId = undoId)))
+            dispatch(Message.Update(state().copy(ui = state().ui.copy(stage = VoiceStage.Result, namingProject = false, title = title, detail = detail, canUndo = undoId != null), undoId = undoId)))
         }
         private fun undo(id: Long) {
             update(state().ui.copy(stage = VoiceStage.Submitting, title = "Отменяем…"))
@@ -403,8 +533,4 @@ class VoiceStoreFactory(
     private companion object { const val PAUSE_MS = 2_000L }
 }
 
-private object EmptyObserveProjects : ObserveProjectsUseCase {
-    override fun invoke() = kotlinx.coroutines.flow.flowOf(emptyList<app.assister.domain.api.model.Project>())
-}
-
-private fun modeLabel(mode: SpeechMode) = if (mode == SpeechMode.OnDevice) "ru-RU · на устройстве" else "ru-RU · может использовать сеть Apple"
+private fun modeLabel(mode: SpeechMode) = if (mode == SpeechMode.OnDevice) "ru-RU · на устройстве" else "ru-RU · может использовать сеть"

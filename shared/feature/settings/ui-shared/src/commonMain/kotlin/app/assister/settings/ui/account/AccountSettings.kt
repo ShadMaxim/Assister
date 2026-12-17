@@ -32,7 +32,7 @@ import app.assister.settings.api.SettingsState
 
 /** Поля пароля не сохраняются при пересоздании экрана и не входят в состояние Store. */
 @Composable
-fun AccountSettings(state: SettingsState, onSignIn: (String, String) -> Unit, onSignOut: () -> Unit, manualSync: Boolean = false, onGlobalExit: () -> Unit, onData: () -> Unit, onRegister: (String, String) -> Unit = { _, _ -> }, onRecover: (RecoveryAction) -> Unit = {}, onRequestCode: (String) -> Unit = {}, onVerifyCode: (String, String) -> Unit = { _, _ -> }) {
+fun AccountSettings(state: SettingsState, onSignIn: (String, String) -> Unit, onSignOut: () -> Unit, manualSync: Boolean = false, onGlobalExit: () -> Unit, onData: () -> Unit, onRegister: (String, String) -> Unit = { _, _ -> }, onRecover: (RecoveryAction) -> Unit = {}, onRequestCode: (String) -> Unit = {}, onVerifyCode: (String, String) -> Unit = { _, _ -> }, onGoogle: (Boolean) -> Unit = {}) {
     val colors = AssisterTheme.colors
     val type = AssisterTheme.typography
     Column(Modifier.fillMaxWidth().background(colors.surfaceRaised, AssisterTheme.shapes.card).padding(AssisterSpacing.m)) {
@@ -81,6 +81,7 @@ fun AccountSettings(state: SettingsState, onSignIn: (String, String) -> Unit, on
             if (state.accountDeleted) Text("Аккаунт удалён", color = colors.textPrimary, style = type.bodyStrong)
             Text("Локальный профиль", color = colors.textPrimary, style = type.bodyStrong)
             Text("Данные хранятся только на этом устройстве.", color = colors.textSecondary, style = type.caption)
+            state.google?.let { GoogleAction(it, state.accountBusy, onGoogle) }
             PasswordSignIn(state.accountBusy, onSignIn, onRegister, state.confirmationEmail, state.recovery, onRecover, state.emailCode, onRequestCode, onVerifyCode)
         }
         Text(

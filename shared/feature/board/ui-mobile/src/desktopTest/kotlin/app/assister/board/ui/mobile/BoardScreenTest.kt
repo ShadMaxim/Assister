@@ -1,6 +1,10 @@
 package app.assister.board.ui.mobile
 
 import app.assister.board.ui.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
@@ -32,6 +36,52 @@ import kotlinx.collections.immutable.toImmutableList
 
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class BoardScreenTest {
+    @Test fun activeTabFollowsClicksAndPagerSwipesWithinScrollBounds() {
+        val titles = listOf("Текущая неделя", "Следующая неделя", "Позже", "Для обсуждения", "Архив проекта", "Финал")
+        val columns = titles.mapIndexed { i, title -> ColumnItem("c$i", title, "$i", null, persistentListOf()) }.toImmutableList()
+        val board = BoardItem("Project", "0/0", columns, "p")
+        val scene = ImageComposeScene(width = 320, height = 600, density = Density(1f)) {
+            AssisterTheme(formFactor = AssisterFormFactor.Mobile) {
+                BoardScreen(previewBoardState.copy(board = board), {}, {}, {}, {})
+            }
+        }
+        try {
+            var frame = 0L
+            fun render(count: Int = 55) { repeat(count) { frame += 16_000_000; scene.render(frame).close() } }
+            fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
+            fun tabs() = scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
+                .filter { it.config.getOrNull(SemanticsProperties.Role) == Role.Tab }
+            fun click(index: Int) {
+                requireNotNull(tabs()[index].config[SemanticsActions.OnClick].action)()
+                render()
+            }
+            fun centered(index: Int) {
+                val tab = tabs()[index]
+                assertTrue(tab.config[SemanticsProperties.Selected])
+                assertEquals(160f, tab.boundsInRoot.center.x, 1f)
+            }
+            fun touch(type: PointerEventType, x: Float) {
+                scene.sendPointerEvent(type, Offset(x, 310f), timeMillis = frame / 1_000_000, type = PointerType.Touch)
+                render(2)
+            }
+            render()
+            val inset = tabs().first().boundsInRoot.left
+            click(1)
+            centered(1)
+            touch(PointerEventType.Press, 285f)
+            for (x in 265 downTo 45 step 20) touch(PointerEventType.Move, x.toFloat())
+            touch(PointerEventType.Release, 45f)
+            render()
+            centered(2)
+            click(3)
+            centered(3)
+            click(titles.lastIndex)
+            assertEquals(320f - inset, tabs().last().boundsInRoot.right, 1f)
+            click(0)
+            assertEquals(inset, tabs().first().boundsInRoot.left, 1f)
+        } finally { scene.close() }
+    }
+
     @Test fun moveMenuSupportsReorderAndOtherColumns() {
         val cards = persistentListOf(CardItem("a", "First", false), CardItem("b", "Second", false), CardItem("c", "Third", false))
         val board = BoardItem("Project", "0/3", persistentListOf(

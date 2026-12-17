@@ -13,7 +13,7 @@ class DesktopEmailCodeTest {
         val home = Files.createTempDirectory("assister-h04")
         val previous = System.getProperty("user.home")
         System.setProperty("user.home", home.toString())
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
         val server = DesktopEmailCodeTransport()
         lateinit var graphs: DesktopProfileGraphs
         lateinit var current: DesktopProfileGraphSession
@@ -35,9 +35,9 @@ class DesktopEmailCodeTest {
         graphs = DesktopProfileGraphs(createGraphFactory<DesktopAppGraph.Factory>(), controller) {}
         val state = requireNotNull(controller.emailCode)
         val email = "test@example.invalid"
-        suspend fun request() {
-            controller.requestEmailCode(email)
-            state.first { it.sent && !it.verifying }
+        suspend fun request(address: String = email) {
+            controller.requestEmailCode(address)
+            state.first { it.email == address && it.sent && !it.verifying }
         }
         suspend fun login(): String {
             repeat(2) { controller.verifyEmailCode(email, "123456") }
@@ -49,6 +49,8 @@ class DesktopEmailCodeTest {
             withTimeout(15_000) {
                 switcher.openLocal()
                 current.graph.database.boardDao().upsertMeta("h04", "local")
+                request()
+                request("other@example.invalid")
                 request()
                 controller.verifyEmailCode("other@example.invalid", "123456")
                 delay(50)

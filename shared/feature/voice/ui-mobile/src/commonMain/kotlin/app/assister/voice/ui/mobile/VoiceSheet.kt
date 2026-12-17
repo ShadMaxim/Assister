@@ -13,9 +13,11 @@ fun VoiceSheet(component: VoiceComponent) {
     val state by component.uiState.collectAsState()
     Dialog(
         onDismissRequest = { component.onIntent(VoiceIntent.Dismiss) },
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = true),
+        properties = voiceDialogProperties(),
         content = {
             VoiceSheetContent(state, component::onIntent)
         },
     )
 }
+
+internal expect fun voiceDialogProperties(): DialogProperties

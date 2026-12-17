@@ -30,7 +30,7 @@ interface DesktopAppGraph {
     @Provides
     @dev.zacsweers.metro.SingleIn(AppScope::class)
     fun syncTransport(controller: AccountController): OperationTransport =
-        if (controller.emailCode == null) defaultSyncTransport()
+        if (controller.emailCode == null && controller.google == null) defaultSyncTransport()
         else OperationTransport { _, _, _ -> throw app.assister.data.board.SyncConnectionFailure() }
 
     val database: AssisterDatabase

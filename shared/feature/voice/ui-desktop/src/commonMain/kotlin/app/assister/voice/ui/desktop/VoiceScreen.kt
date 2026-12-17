@@ -1,5 +1,7 @@
 package app.assister.voice.ui.desktop
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -89,7 +91,7 @@ internal fun VoiceScreen(state: VoiceUiState, onIntent: (VoiceIntent) -> Unit) {
                 if (state.detail.isNotBlank() && state.stage == VoiceStage.Listening) Text(state.detail, style = AssisterTheme.typography.meta, color = colors.textMuted)
             }
             HorizontalDivider(thickness = AssisterSizes.Stroke.hairline, color = colors.borderStrong)
-            Column(Modifier.weight(1f).fillMaxWidth().padding(AssisterSpacing.xl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.m)) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(AssisterSpacing.xl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.m)) {
                 if (state.stage == VoiceStage.Listening) VoiceWave()
                 if (state.stage in listOf(VoiceStage.Listening, VoiceStage.Finishing, VoiceStage.Editing, VoiceStage.Candidates, VoiceStage.Submitting, VoiceStage.Result)) {
                     val project = SpanStyle(color = colors.accentText, background = colors.accentSoft)
@@ -114,7 +116,7 @@ internal fun VoiceScreen(state: VoiceUiState, onIntent: (VoiceIntent) -> Unit) {
                         decorationBox = { field ->
                             Box {
                                 if (state.text.isEmpty()) Text(
-                                    text = "Скажите команду…",
+                                    text = if (state.namingProject) "Название проекта" else "Скажите команду…",
                                     color = colors.textMuted,
                                     style = AssisterTheme.typography.searchInput,
                                 );
@@ -145,6 +147,10 @@ internal fun VoiceScreen(state: VoiceUiState, onIntent: (VoiceIntent) -> Unit) {
                         } }
                     }
                 }
+                if (state.target == VoiceInputTarget.Command && !state.namingProject &&
+                    (state.stage == VoiceStage.Ready || state.stage == VoiceStage.Editing)) {
+                    Text(VOICE_EXAMPLES, style = AssisterTheme.typography.caption, color = colors.textSecondary)
+                }
                 if (state.stage == VoiceStage.Candidates) state.candidates.forEach { candidate ->
                     Column(
                         modifier = Modifier.fillMaxWidth().clip(AssisterTheme.shapes.card).background(if (state.selectedCandidateId == candidate.id) colors.surfaceSelected else colors.surfaceRaised)
@@ -165,7 +171,7 @@ internal fun VoiceScreen(state: VoiceUiState, onIntent: (VoiceIntent) -> Unit) {
                 }
                 when (state.stage) {
                     VoiceStage.Ready, VoiceStage.Unavailable -> VoiceButton("Ввести текстом", false) { onIntent(VoiceIntent.TextInput) }
-                    VoiceStage.Editing -> VoiceButton("Быстрый ввод", false) { onIntent(VoiceIntent.TextInput) }
+                    VoiceStage.Editing -> if (state.namingProject) VoiceButton("Сказать", false) { onIntent(VoiceIntent.Begin) } else VoiceButton("Быстрый ввод", false) { onIntent(VoiceIntent.TextInput) }
                     VoiceStage.Result -> if (state.canUndo) VoiceButton("Отменить ⌘Z", false) { onIntent(VoiceIntent.Undo) }
                     else -> Unit
                 }
@@ -178,7 +184,8 @@ internal fun VoiceScreen(state: VoiceUiState, onIntent: (VoiceIntent) -> Unit) {
                     else -> Unit
                 }
                 when (state.stage) {
-                    VoiceStage.Listening, VoiceStage.Editing -> VoiceButton("Выполнить ↵", true) { onIntent(VoiceIntent.Submit) }
+                    VoiceStage.Listening, VoiceStage.Editing -> VoiceButton(if (state.namingProject && state.stage == VoiceStage.Editing) "Создать ↵" else "Выполнить ↵", true) { onIntent(VoiceIntent.Submit) }
+                    VoiceStage.ArchiveConfirmation -> VoiceButton("В архив", true) { onIntent(VoiceIntent.Confirm) }
                     VoiceStage.Candidates -> if (state.selectedCandidateId != null) VoiceButton("Подтвердить ↵", true) { onIntent(VoiceIntent.Confirm) }
                     else -> Unit
                 }

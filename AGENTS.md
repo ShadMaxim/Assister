@@ -70,9 +70,16 @@ shared/feature/weekarchive/{api,impl,ui-*} архив закрытых неде�
 | `assister.metro` | добавить к модулю с аннотациями Metro |
 | `assister.feature.api` | `feature/<name>/api` |
 | `assister.feature.impl` | `feature/<name>/impl` (уже включает Metro, MVIKotlin, Decompose, core и domain api) |
-| `assister.feature.ui` | `feature/<name>/ui-desktop`, `ui-mobile`, `ui-shared` (уже включает Compose, Decompose, Metro, `shared:core:ui`, `shared:core:render`; проверяет зависимости UI-модулей) |
+| `assister.feature.ui` | `feature/<name>/ui-desktop`, `ui-mobile`, `ui-ios`, `ui-shared` (уже включает Compose, Decompose, Metro, `shared:core:ui`, `shared:core:render`; проверяет зависимости UI-модулей) |
 
 Версии библиотек — только в `gradle/libs.versions.toml`.
+
+## UI для iPhone
+
+Решение IOS02 от 17.12.2026. Фичи iOS получают отдельные модули `shared/feature/<name>/ui-ios` и реализации `IosXxxUi` в `app.assister.<фича>.ui.ios`. Используй `assister.feature.ui`, контракт XxxUi, Metro и общий стек Decompose. Общие элементы — в ui-shared своей фичи. Запрещены зависимости на ui-mobile, ui-desktop, impl и UI других фич. В Android сохраняется ui-mobile.
+
+- [Локальный холст iOS](design/ios.html) и [правила](design/DESIGN.md#ios--список-ios). Размеры — AssisterSizes.Ios. Кнопка назад и свайп от левого края обращаются к одному стеку. Сначала закрывается открытая панель.
+- `./gradlew -Passister.ios=true projects` показывает десять каркасов ui-ios. Без свойства эти модули исключены. Пока применяется существующий KMP-плагин с целями JVM и Android. Kotlin/Native и Xcode планируются в IOS04–07, экраны Compose в IOS09. Регистрация каркасов не подтверждает наличие сборки iOS.
 
 ## Как добавить
 

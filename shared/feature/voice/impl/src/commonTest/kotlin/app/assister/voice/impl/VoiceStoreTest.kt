@@ -3,6 +3,7 @@ package app.assister.voice.impl
 import app.assister.core.coroutines.AppDispatchers
 import app.assister.domain.api.command.*
 import app.assister.domain.api.model.*
+import app.assister.domain.api.usecase.ArchiveProjectUseCase
 import app.assister.domain.api.usecase.ObserveBoardUseCase
 import app.assister.domain.api.usecase.ObserveProjectsUseCase
 import app.assister.domain.api.usecase.UndoActionUseCase
@@ -46,6 +47,9 @@ class VoiceStoreTest {
     private class FakeSpeech : SpeechRecognizer {
         var caps = SpeechCapabilities(true, true, true, SpeechModelStatus.SystemManaged, SpeechPermission.Undetermined, SpeechPermission.Undetermined)
         var permissions = SpeechPermissions(SpeechPermission.Granted, SpeechPermission.Granted)
+        var projects = listOf(Project(ProjectId("p"), "Compose"))
+        var board: Board? = null
+        val archived = mutableListOf<ProjectId>()
         var requests = 0
         val starts = mutableListOf<SpeechMode>()
         val contexts = mutableListOf<List<String>>()
@@ -58,7 +62,13 @@ class VoiceStoreTest {
         var result: CommandExecutionResult = CommandExecutionResult.CardCreated(CardId("created"), "Проект", "Текущая неделя", null, 17)
         var confirmation: CommandCompletionResult = CommandCompletionResult.CandidateUnavailable
         override suspend fun capabilities(locale: String) = caps
-        override suspend fun requestPermissions(): SpeechPermissions { requests++; return permissions }
+        override suspend fun requestPermissions(): SpeechPermissions {
+            requests++
+            if (permissions.microphone == SpeechPermission.Granted && caps.speechPermission == SpeechPermission.Granted) {
+                caps = caps.copy(available = true, microphonePermission = SpeechPermission.Granted)
+            }
+            return permissions
+        }
         override fun start(scope: CoroutineScope, locale: String, mode: SpeechMode, contextualStrings: List<String>): SpeechSession {
             contexts += contextualStrings
             return start(scope, locale, mode)
@@ -104,7 +114,7 @@ class VoiceStoreTest {
 
     @Test fun networkWarningPrecedesPermissionAndOnlyExplicitBeginStartsNetworkMode() = runTest {
         val old = isAssertOnMainThreadEnabled; isAssertOnMainThreadEnabled = false
-        val fake = FakeSpeech().apply { caps = caps.copy(onDeviceSupported = false) }
+        val fake = FakeSpeech().apply { caps = caps.copy(onDeviceSupported = false, available = false, speechPermission = SpeechPermission.Granted) }
         val store = factory(StandardTestDispatcher(testScheduler), fake).create()
         try {
             advanceUntilIdle()
@@ -120,13 +130,17 @@ class VoiceStoreTest {
 
     @Test fun refusedPermissionAndUnsupportedLocaleKeepTextInputAvailable() = runTest {
         val old = isAssertOnMainThreadEnabled; isAssertOnMainThreadEnabled = false
-        val fake = FakeSpeech().apply { permissions = SpeechPermissions(SpeechPermission.Denied, SpeechPermission.Undetermined) }
+        val fake = FakeSpeech().apply {
+            caps = caps.copy(available = false, speechPermission = SpeechPermission.Granted)
+            permissions = SpeechPermissions(SpeechPermission.Denied, SpeechPermission.Undetermined)
+        }
         val store = factory(StandardTestDispatcher(testScheduler), fake).create()
         val labels = mutableListOf<VoiceStore.Label>()
         val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { store.labels.collect { labels += it } }
         try {
             advanceUntilIdle(); store.accept(VoiceIntent.Begin); advanceUntilIdle()
             assertEquals(VoiceStage.Unavailable, store.state.ui.stage)
+            assertEquals(1, fake.requests)
             assertTrue(store.state.ui.detail.contains("микрофон"))
             assertTrue(fake.starts.isEmpty())
             store.accept(VoiceIntent.TextInput)
@@ -205,6 +219,66 @@ class VoiceStoreTest {
         } finally { store.dispose(); isAssertOnMainThreadEnabled = old }
     }
 
+    @Test fun unsupportedCommandExplainsHowToCorrectItAndAllowsTypedName() = runTest {
+        val old = isAssertOnMainThreadEnabled; isAssertOnMainThreadEnabled = false
+        val fake = FakeSpeech().apply { result = CommandExecutionResult.ProjectCreated(ProjectId("new"), "Работа") }
+        val store = factory(StandardTestDispatcher(testScheduler), fake).create()
+        try {
+            advanceUntilIdle()
+            store.accept(VoiceIntent.Begin); runCurrent()
+            fake.speechState.value = SpeechState.Success("Удали задачу"); advanceUntilIdle()
+            assertTrue(store.state.ui.detail.contains("Неизвестное действие"))
+            store.accept(VoiceIntent.EditText("Создай проект"))
+            store.accept(VoiceIntent.Submit)
+            assertTrue(store.state.ui.namingProject)
+            store.accept(VoiceIntent.EditText(" Работа "))
+            store.accept(VoiceIntent.Submit); advanceUntilIdle()
+            assertEquals(CommandDraft.CreateProject("Работа"), fake.executions.single().draft)
+        } finally { store.dispose(); isAssertOnMainThreadEnabled = old }
+    }
+
+    @Test fun projectNameCanBeDictatedWithoutRunningItAsACommand() = runTest {
+        val old = isAssertOnMainThreadEnabled; isAssertOnMainThreadEnabled = false
+        val fake = FakeSpeech().apply { result = CommandExecutionResult.ProjectCreated(ProjectId("new"), "Закрой отчёт") }
+        val store = factory(StandardTestDispatcher(testScheduler), fake).create()
+        try {
+            advanceUntilIdle()
+            store.accept(VoiceIntent.Begin); runCurrent()
+            fake.speechState.value = SpeechState.Success("создать новый проект"); advanceUntilIdle()
+            assertTrue(store.state.ui.namingProject)
+            assertTrue(fake.executions.isEmpty())
+            store.accept(VoiceIntent.Submit)
+            assertTrue(fake.executions.isEmpty())
+            fake.speechState.value = SpeechState.Starting
+            store.accept(VoiceIntent.Begin); runCurrent()
+            fake.speechState.value = SpeechState.Success("Закрой отчёт"); advanceUntilIdle()
+            assertTrue(fake.executions.isEmpty())
+            store.accept(VoiceIntent.Submit); advanceUntilIdle()
+            assertEquals(CommandDraft.CreateProject("Закрой отчёт"), fake.executions.single().draft)
+            assertEquals(VoiceStage.Result, store.state.ui.stage)
+        } finally { store.dispose(); isAssertOnMainThreadEnabled = old }
+    }
+
+    @Test fun singleInboxTaskIsPreselectedButStillRequiresConfirmation() = runTest {
+        val old = isAssertOnMainThreadEnabled; isAssertOnMainThreadEnabled = false
+        val id = CardId("milk")
+        val fake = FakeSpeech().apply {
+            result = CommandExecutionResult.RequiresConfirmation(listOf(CardCandidate(id, "Купить молоко", null, null, null, null, CommandMatchRank.Exact)))
+            confirmation = CommandCompletionResult.Applied(id, null)
+        }
+        val store = factory(StandardTestDispatcher(testScheduler), fake).create()
+        try {
+            advanceUntilIdle()
+            store.accept(VoiceIntent.Begin); runCurrent()
+            fake.speechState.value = SpeechState.Success("Отметь выполненной купить молоко"); advanceUntilIdle()
+            assertEquals(id.value, store.state.ui.selectedCandidateId)
+            assertTrue(fake.confirmed.isEmpty())
+            store.accept(VoiceIntent.Confirm); advanceUntilIdle()
+            assertEquals(listOf(id), fake.confirmed)
+            assertEquals(VoiceStage.Result, store.state.ui.stage)
+        } finally { store.dispose(); isAssertOnMainThreadEnabled = old }
+    }
+
     @Test fun completionRequiresSelectionAndUnavailableCandidateNeverChangesAnother() = runTest {
         val old = isAssertOnMainThreadEnabled; isAssertOnMainThreadEnabled = false
         val fake = FakeSpeech()
@@ -224,6 +298,111 @@ class VoiceStoreTest {
             assertEquals(listOf(CardId("1")), fake.confirmed)
             assertEquals(listOf("2"), store.state.ui.candidates.map { it.id })
             assertEquals(null, store.state.ui.selectedCandidateId)
+        } finally { store.dispose(); isAssertOnMainThreadEnabled = old }
+    }
+
+    @Test fun archiveRequiresExplicitConfirmationAndCountsAllBoardCards() = runTest {
+        val old = isAssertOnMainThreadEnabled; isAssertOnMainThreadEnabled = false
+        val fake = FakeSpeech()
+        val project = fake.projects.single()
+        fake.board = Board(project, listOf(BoardColumn(ColumnId("current"), "Неделя", ColumnKind.CurrentWeek,
+            listOf(Card(CardId("1"), "Открытая", false), Card(CardId("2"), "Готовая", true)))))
+        val store = factory(StandardTestDispatcher(testScheduler), fake).create()
+        try {
+            advanceUntilIdle()
+            store.accept(VoiceIntent.Begin); runCurrent()
+            fake.speechState.value = SpeechState.Success("Удали проект compose"); advanceUntilIdle()
+            assertEquals(VoiceStage.ArchiveConfirmation, store.state.ui.stage)
+            assertTrue(store.state.ui.detail.contains("Compose"))
+            assertTrue(store.state.ui.detail.contains("2"))
+            store.accept(VoiceIntent.Submit); advanceUntilIdle()
+            assertTrue(fake.archived.isEmpty())
+            store.accept(VoiceIntent.Confirm); store.accept(VoiceIntent.Confirm); advanceUntilIdle()
+            assertEquals(listOf(project.id), fake.archived)
+            assertEquals(VoiceStage.Result, store.state.ui.stage)
+            assertTrue(fake.executions.isEmpty())
+        } finally { store.dispose(); isAssertOnMainThreadEnabled = old }
+    }
+
+    @Test fun archiveRejectsMissingAmbiguousOrChangedProjectsAndSupportsDismissal() = runTest {
+        val old = isAssertOnMainThreadEnabled; isAssertOnMainThreadEnabled = false
+        val fake = FakeSpeech()
+        val project = fake.projects.single()
+        fake.board = Board(project, emptyList())
+        val store = factory(StandardTestDispatcher(testScheduler), fake).create()
+        try {
+            advanceUntilIdle()
+            store.accept(VoiceIntent.Begin); runCurrent()
+            fake.speechState.value = SpeechState.Success("Удали проект"); advanceUntilIdle()
+            assertEquals(VoiceStage.Editing, store.state.ui.stage)
+            store.accept(VoiceIntent.EditText("Удали проект Марс"))
+            store.accept(VoiceIntent.Submit); advanceUntilIdle()
+            assertTrue(store.state.ui.detail.contains("не найден"))
+            fake.projects += project.copy(id = ProjectId("other"))
+            store.accept(VoiceIntent.EditText("Перемести проект Compose в архив"))
+            store.accept(VoiceIntent.Submit); advanceUntilIdle()
+            assertTrue(store.state.ui.detail.contains("несколько"))
+            fake.projects = listOf(project)
+            store.accept(VoiceIntent.Submit); advanceUntilIdle()
+            assertEquals(VoiceStage.ArchiveConfirmation, store.state.ui.stage)
+            fake.projects = listOf(project.copy(id = ProjectId("replacement")))
+            fake.board = Board(fake.projects.single(), emptyList())
+            store.accept(VoiceIntent.Confirm); advanceUntilIdle()
+            assertEquals(VoiceStage.Editing, store.state.ui.stage)
+            store.accept(VoiceIntent.Submit); advanceUntilIdle()
+            assertEquals(VoiceStage.ArchiveConfirmation, store.state.ui.stage)
+            store.accept(VoiceIntent.Dismiss); advanceUntilIdle()
+            assertTrue(fake.archived.isEmpty())
+            assertTrue(fake.executions.isEmpty())
+        } finally { store.dispose(); isAssertOnMainThreadEnabled = old }
+    }
+
+    @Test fun nextCommandAfterNamingProjectStartsWithCleanState() = runTest {
+        val old = isAssertOnMainThreadEnabled; isAssertOnMainThreadEnabled = false
+        val fake = FakeSpeech().apply { result = CommandExecutionResult.ProjectCreated(ProjectId("home"), "Дом") }
+        val store = factory(StandardTestDispatcher(testScheduler), fake).create()
+        try {
+            advanceUntilIdle()
+            store.accept(VoiceIntent.Begin); runCurrent()
+            fake.speechState.value = SpeechState.Success("Создай проект"); advanceUntilIdle()
+            store.accept(VoiceIntent.EditText("Дом"))
+            store.accept(VoiceIntent.Submit); advanceUntilIdle()
+            assertEquals(VoiceStage.Result, store.state.ui.stage)
+            fake.speechState.value = SpeechState.Listening
+            store.accept(VoiceIntent.Begin); runCurrent()
+            assertEquals(VoiceStage.Listening, store.state.ui.stage)
+            assertFalse(store.state.ui.namingProject)
+            assertEquals("", store.state.ui.text)
+            assertEquals(1, fake.executions.size)
+            fake.result = CommandExecutionResult.CardCreated(CardId("milk"), "Дом", "Текущая неделя", null, 18)
+            fake.speechState.value = SpeechState.Success("Добавь купить молоко в проект Дом"); advanceUntilIdle()
+            assertEquals(2, fake.executions.size)
+            assertEquals(CommandDraft.AddCard("Купить молоко", "Дом"), fake.executions.last().draft)
+            assertEquals(VoiceStage.Result, store.state.ui.stage)
+        } finally { store.dispose(); isAssertOnMainThreadEnabled = old }
+    }
+
+    @Test fun retryAfterNoMatchStartsFreshRecordingWithoutRepeatingFailedCommand() = runTest {
+        val old = isAssertOnMainThreadEnabled; isAssertOnMainThreadEnabled = false
+        val fake = FakeSpeech().apply { result = CommandExecutionResult.NoMatch("Марс") }
+        val store = factory(StandardTestDispatcher(testScheduler), fake).create()
+        try {
+            advanceUntilIdle()
+            store.accept(VoiceIntent.Begin); runCurrent()
+            fake.speechState.value = SpeechState.Success("Добавь купить воду в проект Марс")
+            advanceUntilIdle()
+            assertEquals(VoiceStage.Editing, store.state.ui.stage)
+            fake.speechState.value = SpeechState.Listening
+            store.accept(VoiceIntent.Begin)
+            store.accept(VoiceIntent.Begin)
+            runCurrent()
+            assertEquals(2, fake.starts.size)
+            assertEquals(VoiceStage.Listening, store.state.ui.stage)
+            assertEquals("", store.state.ui.text)
+            assertEquals(1, fake.executions.size)
+            fake.speechState.value = SpeechState.Success("Добавь купить воду в проект Работа")
+            advanceUntilIdle()
+            assertEquals(listOf("Марс", "Работа"), fake.executions.map { it.draft.project })
         } finally { store.dispose(); isAssertOnMainThreadEnabled = old }
     }
 
@@ -350,11 +529,12 @@ class VoiceStoreTest {
         DefaultParseCommandUseCase(), DefaultHighlightCommandUseCase(),
         { draft, _ -> MatchedCommand(draft, CommandMatches.NotRequested, CommandMatches.NotRequested, CommandMatches.NotRequested) },
         { draft -> CommandDates(draft, null, DeadlineResolution.None) },
-        object : ObserveBoardUseCase { override fun invoke(projectId: ProjectId) = flowOf<Board?>(null) },
+        object : ObserveBoardUseCase { override fun invoke(projectId: ProjectId) = flowOf(fake.board) },
         { request -> fake.executions += request; fake.result },
         { id, _ -> fake.confirmed += id; fake.confirmation },
         object : UndoActionUseCase { override suspend fun invoke(id: Long): UndoResult { fake.undone += id; return UndoResult.Applied } },
         { context },
-        object : ObserveProjectsUseCase { override fun invoke() = flowOf(listOf(Project(ProjectId("p"), "Compose"))) },
+        object : ObserveProjectsUseCase { override fun invoke() = flowOf(fake.projects) },
+        object : ArchiveProjectUseCase { override suspend fun invoke(projectId: ProjectId) { fake.archived += projectId } },
     )
 }

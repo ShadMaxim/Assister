@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import app.assister.core.auth.GoogleLogin
 import androidx.compose.ui.InternalComposeUiApi
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -27,6 +28,37 @@ import org.jetbrains.skia.EncodedImageFormat
 
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class SettingsRenderTest {
+    @Test fun googleOnlyAppearsInTestModeAndAllowsCancellation() {
+        val google = androidx.compose.runtime.mutableStateOf<GoogleLogin?>(null)
+        val events = mutableListOf<Boolean>()
+        val scene = ImageComposeScene(width = 440, height = 600, density = Density(1f)) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
+                val waiting = google.value == GoogleLogin.Waiting
+                val state = SettingsState(loading = false, google = google.value, accountBusy = waiting)
+                app.assister.settings.ui.account.AccountSettings(state, { _, _ -> }, {}, true, {}, {}, onGoogle = { events.add(it) })
+            }
+        }
+        try {
+            fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
+            fun button(label: String): SemanticsNode? {
+                repeat(3) { scene.render().close() }
+                return scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }.singleOrNull {
+                    it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == label
+                }
+            }
+            assertTrue(button("Войти через Google") == null)
+            google.value = GoogleLogin.Ready
+            requireNotNull(requireNotNull(button("Войти через Google")).config[SemanticsActions.OnClick].action)()
+            val dir = File(System.getProperty("assister.renderDir") ?: "build/render-preview").apply { mkdirs() }
+            scene.render().use { File(dir, "h13-settings.png").writeBytes(requireNotNull(it.encodeToData(EncodedImageFormat.PNG)).bytes) }
+            google.value = GoogleLogin.Waiting
+            requireNotNull(requireNotNull(button("Отменить вход")).config[SemanticsActions.OnClick].action)()
+            assertEquals(listOf(false, true), events)
+        } finally {
+            scene.close()
+        }
+    }
+
     @Test fun registrationRequiresMatchingPasswordsAndClearsSecrets() {
         for (factor in AssisterFormFactor.entries) {
             val state = androidx.compose.runtime.mutableStateOf(SettingsState(loading = false))

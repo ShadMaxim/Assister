@@ -3,6 +3,7 @@ package app.assister.core.auth
 import app.assister.core.platform.cloudProfileDirectoryName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -90,6 +91,24 @@ class AccountSessionCoordinator(
             RegistrationResult.DeliveryFailed -> AccountStatus.LocalError(AccountError.DeliveryFailed)
             RegistrationResult.Network -> AccountStatus.LocalError(AccountError.Network)
             RegistrationResult.InvalidResponse -> AccountStatus.LocalError(AccountError.InvalidResponse)
+        }
+    }
+
+    internal val googleEnabled get() = auth.googleTest != null
+
+    internal suspend fun googleLogin(): GoogleLogin = lock.withLock {
+        val provider = auth.googleTest ?: return@withLock GoogleLogin.Failed
+        if (session != null || (store != null && recoverDeletion(store))) return@withLock GoogleLogin.Failed
+        mutableStatus.value = AccountStatus.SigningIn
+        try {
+            val response = provider.authorize() ?: return@withLock GoogleLogin.Cancelled
+            if (response.status !in 200..299) return@withLock GoogleLogin.Failed
+            val authenticated = auth.parseSession(response.body) as? SignInResult.Success ?: return@withLock GoogleLogin.Failed
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            openSession(authenticated.session)
+            if (session != null) GoogleLogin.Ready else GoogleLogin.Failed
+        } finally {
+            if (mutableStatus.value == AccountStatus.SigningIn) mutableStatus.value = AccountStatus.Local
         }
     }
 

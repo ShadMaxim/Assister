@@ -226,6 +226,7 @@ class SearchStoreFactory(
             val command = when (draft) {
                 is CommandDraft.AddCard -> "Добавить карточку"
                 is CommandDraft.CompleteCard -> "Отметить карточку выполненной"
+                is CommandDraft.CreateProject -> "Создать проект"
                 is CommandDraft.CreateColumn -> "Создать колонку"
                 null -> if (parsed is CommandParseResult.Invalid) "Исправить команду" else null
             }

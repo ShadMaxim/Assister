@@ -7,6 +7,8 @@ import android.view.WindowManager
 import androidx.lifecycle.Lifecycle
 import app.assister.core.platform.cloudProfileDirectoryName
 import app.assister.core.system.impl.AndroidDeadlineReminders
+import app.assister.core.system.impl.ReminderAuthorization
+import app.assister.core.auth.AccountStatus
 import android.util.Log
 import app.assister.core.startup.StartupResult
 import app.assister.core.database.DatabaseProfile
@@ -39,7 +41,14 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.runBlocking
 
 /** Владеет графом на время жизни процесса: Activity пересоздаётся, база и синглтоны остаются. */
-open class AssisterApplication : Application() {
+open class AssisterApplication : Application(), ReminderAuthorization {
+    override val authorizedReminderProfile: String?
+        get() {
+            if (!::accountCoordinator.isInitialized) return null
+            val signedIn = accountCoordinator.status.value as? AccountStatus.SignedIn ?: return null
+            return "cloud_" + cloudProfileDirectoryName(signedIn.userId)
+        }
+
     lateinit var graph: AndroidAppGraph
         private set
 
@@ -135,7 +144,6 @@ open class AssisterApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        AndroidDeadlineReminders.activateProfile(applicationContext, "local")
         val authTransport = createAuthTransport()
         val auth = SupabasePasswordAuth(authTransport) { app.assister.core.time.SystemAccountTimeZoneProvider().current().id }
         val coordinator = AccountSessionCoordinator(auth, object : AccountProfileSwitcher {
@@ -165,7 +173,17 @@ open class AssisterApplication : Application() {
         firstLaunch = AndroidFirstLaunchState(this, graph.appDirectories)
         // При первом запуске профиль готовится после онбординга, чтобы не записать пояс устройства раньше выбранного.
         if (!firstLaunch.shouldShowWelcome()) prepareProfile()
-        accountScope.launch { coordinator.restore() }
+        accountScope.launch {
+            coordinator.restore()
+            profileTransition.withLock {
+                // Временная ошибка восстановления не означает выход из аккаунта.
+                val error = (coordinator.status.value as? AccountStatus.LocalError)?.reason
+                if (isLocalProfile && (error == null || error == app.assister.core.auth.AccountError.SessionExpired ||
+                        !AndroidDeadlineReminders.hasCloudSchedule(applicationContext))) {
+                    AndroidDeadlineReminders.activateProfile(applicationContext, "local")
+                }
+            }
+        }
         accountScope.launch { coordinator.monitorSession() }
     }
 

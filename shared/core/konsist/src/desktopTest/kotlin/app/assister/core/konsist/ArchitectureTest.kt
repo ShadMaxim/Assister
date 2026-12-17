@@ -71,7 +71,7 @@ class ArchitectureTest {
 
     @Test
     fun `screen implementations are bound into the app graph`() {
-        mainFiles.filter { "/shared/feature/" in it.path && ("/ui-desktop/" in it.path || "/ui-mobile/" in it.path) }
+        mainFiles.filter { "/shared/feature/" in it.path && ("/ui-desktop/" in it.path || "/ui-mobile/" in it.path || "/ui-ios/" in it.path) }
             .flatMap { it.classes(includeNested = false) }
             .filter { declaration -> declaration.parents().any { it.name.endsWith("Ui") } }
             .requireNotEmpty()

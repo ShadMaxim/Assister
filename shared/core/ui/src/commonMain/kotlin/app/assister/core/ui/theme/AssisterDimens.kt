@@ -72,6 +72,20 @@ object AssisterSizes {
         val toastIcon = 16.dp
     }
 
+    object Ios {
+        val touchTarget = 44.dp
+        val listRow = 58.dp
+        val settingsRow = 50.dp
+        val checkbox = 22.dp
+        val addButton = 55.dp
+        val button = 49.dp
+        val progressRing = 58.dp
+        val progressHeight = 5.dp
+        val pageInset = 17.dp
+        val groupRadius = 19.dp
+        val sheetRadius = 32.dp
+    }
+
     object Android {
         val touchTarget = 48.dp
         val listRow = 56.dp

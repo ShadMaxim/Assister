@@ -21,6 +21,12 @@ import app.assister.core.ui.theme.ShortcutLabels
 import app.assister.core.platform.HostOs
 import app.assister.core.platform.impl.DesktopPlatformBindings
 import app.assister.core.system.GlobalHotKeyEvent
+import app.assister.core.system.ReminderOwner
+import app.assister.core.system.impl.setDesktopReminderAuthorization
+import app.assister.core.auth.AccountStatus
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.withContext
 import app.assister.core.system.impl.macos.runMacLoginItemCommand
 import app.assister.root.api.RootLayout
 import app.assister.quickadd.ui.desktop.QuickAddWindow
@@ -80,7 +86,9 @@ internal fun startApplication(
     val coordinator = AccountSessionCoordinator(
         auth = auth,
         profiles = object : AccountProfileSwitcher {
-            override suspend fun openAccount(userId: String, workspace: app.assister.core.auth.PersonalWorkspace?) { host.switchTo(DatabaseProfile.Cloud(userId, workspace?.id, workspace?.timeZone)) }
+            override suspend fun openAccount(userId: String, workspace: app.assister.core.auth.PersonalWorkspace?) {
+                host.switchTo(DatabaseProfile.Cloud(userId, workspace?.id, workspace?.timeZone))
+            }
             override suspend fun hasUnsentChangesBeforeExit(): Boolean {
                 val session = checkNotNull(host.session.value)
                 // При быстром выходе Compose ещё может выполнять стартовые записи в Room.
@@ -99,20 +107,44 @@ internal fun startApplication(
                 checkNotNull(host.session.value).graph.appDirectories.removeDeletedProfile(id)
             }
             override fun resumeAfterBlockedExit() { checkNotNull(host.session.value).graph.revisionDownload.resumeAfterBlockedExit() }
-            override suspend fun openLocal() { host.switchTo(DatabaseProfile.Local) }
+            override suspend fun openLocal() {
+                host.switchTo(DatabaseProfile.Local)
+                ReminderOwner.select("local")
+            }
         },
         store = sessionStore,
         epochSeconds = { System.currentTimeMillis() / 1000 },
     )
     host = DesktopProfileHost(createGraphFactory<DesktopAppGraph.Factory>(), ScopedAccountController(coordinator, accountScope, discardScopes = SignOutScope.entries.toSet(), codeTransport = authTransport as? app.assister.core.auth.EmailCodeTestTransport))
     runBlocking { host.switchTo(DatabaseProfile.Local) }
+    // Временный локальный граф не должен раскрыть заголовки до окончания восстановления.
+    accountScope.launch(Dispatchers.IO) {
+        coordinator.status.map { (it as? AccountStatus.SignedIn)?.userId?.lowercase() }
+            .distinctUntilChanged().collect { userId ->
+                if (userId == null) {
+                    ReminderOwner.pauseCloud()
+                    setDesktopReminderAuthorization(null)
+                } else {
+                    val owner = "cloud_$userId"
+                    setDesktopReminderAuthorization(owner)
+                    ReminderOwner.select(owner)
+                }
+            }
+    }
     accountScope.launch { coordinator.monitorSession() }
     try {
         onAccountCoordinatorReady(coordinator)
         onProfileHostReady(host)
         application(exitProcessOnExit = false) {
             SideEffect { onExitReady { exitApplication() } }
-            LaunchedEffect(coordinator) { coordinator.restore() }
+            LaunchedEffect(coordinator) {
+                coordinator.restore()
+                val error = (coordinator.status.value as? app.assister.core.auth.AccountStatus.LocalError)?.reason
+                if (host.session.value?.profile == DatabaseProfile.Local &&
+                    (error == null || error == app.assister.core.auth.AccountError.SessionExpired)) {
+                    ReminderOwner.select("local")
+                }
+            }
             DesktopProfileHostContent(host) { session ->
                 DesktopProfileWindows(session, onMonitorReady)
             }
@@ -121,7 +153,11 @@ internal fun startApplication(
         host.compositionEnded()
         runBlocking {
             accountScope.coroutineContext[Job]?.cancelAndJoin()
-            host.close()
+            try {
+                host.close()
+            } finally {
+                withContext(Dispatchers.IO) { setDesktopReminderAuthorization(null) }
+            }
         }
     }
 }
@@ -227,6 +263,8 @@ private fun ApplicationScope.DesktopProfileWindows(
                             error = currentOnboardingError,
                             onSignIn = graph.accountController::signIn,
                             onRegister = graph.accountController::register,
+                            google = graph.accountController.google?.collectAsState()?.value,
+                            onGoogle = graph.accountController::googleLogin,
                             emailCode = graph.accountController.emailCode?.collectAsState()?.value,
                             onRequestCode = graph.accountController::requestEmailCode,
                             onVerifyCode = graph.accountController::verifyEmailCode,

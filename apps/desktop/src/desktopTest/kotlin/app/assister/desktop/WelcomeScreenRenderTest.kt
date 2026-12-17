@@ -1,5 +1,6 @@
 package app.assister.desktop
 
+import app.assister.core.auth.GoogleLogin
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsActions
@@ -19,6 +20,36 @@ import org.jetbrains.skia.EncodedImageFormat
 
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class WelcomeScreenRenderTest {
+    @Test fun googleOnlyAppearsInTestModeAndAllowsCancellation() {
+        val google = androidx.compose.runtime.mutableStateOf<GoogleLogin?>(null)
+        val events = mutableListOf<Boolean>()
+        val scene = ImageComposeScene(width = 960, height = 720, density = Density(1f)) {
+            AssisterTheme(formFactor = AssisterFormFactor.Desktop) {
+                val waiting = google.value == GoogleLogin.Waiting
+                WelcomeScreen(onContinue = {}, error = null, busy = waiting, google = google.value, onGoogle = { events.add(it) })
+            }
+        }
+        try {
+            fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
+            fun button(label: String): SemanticsNode? {
+                repeat(3) { scene.render().close() }
+                return scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }.singleOrNull {
+                    it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == label
+                }
+            }
+            assertTrue(button("Войти через Google") == null)
+            google.value = GoogleLogin.Ready
+            requireNotNull(requireNotNull(button("Войти через Google")).config[SemanticsActions.OnClick].action)()
+            val dir = File(System.getProperty("assister.renderDir") ?: "build/render-preview").apply { mkdirs() }
+            scene.render().use { File(dir, "h13-welcome.png").writeBytes(requireNotNull(it.encodeToData(EncodedImageFormat.PNG)).bytes) }
+            google.value = GoogleLogin.Waiting
+            requireNotNull(requireNotNull(button("Отменить вход")).config[SemanticsActions.OnClick].action)()
+            assertEquals(listOf(false, true), events)
+        } finally {
+            scene.close()
+        }
+    }
+
     @Test fun rendersFirstLaunchWelcome() {
         render(false)
         render(true)

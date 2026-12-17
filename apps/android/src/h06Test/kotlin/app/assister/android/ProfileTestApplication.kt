@@ -29,6 +29,13 @@ class ProfileTestApplication : AssisterApplication() {
         }
 
         override suspend fun post(path: String, body: String?, bearerToken: String?): AuthResponse {
+            if (path.endsWith("grant_type=refresh_token") &&
+                getSharedPreferences("rem01", MODE_PRIVATE).getBoolean("checkNetwork", false) &&
+                getSystemService(android.net.ConnectivityManager::class.java).activeNetwork == null
+            ) {
+                android.util.Log.i("H06Test", "REM01_REFRESH_OFFLINE")
+                throw java.net.UnknownHostException("REM01: offline")
+            }
             if (path == "/auth/v1/otp") {
                 check(bearerToken == null && !org.json.JSONObject(body!!).getBoolean("create_user"))
                 codeRequests++

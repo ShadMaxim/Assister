@@ -61,7 +61,7 @@ internal interface QuickAddStore : Store<QuickAddIntent, QuickAddStore.State, Qu
         val deadlineDraft: String = "",
         val issue: String? = null,
     ) {
-        enum class Kind { Card, Column, Complete }
+        enum class Kind { Card, Column, Project, Complete }
     }
 
     data class State(
@@ -191,7 +191,7 @@ class QuickAddStoreFactory(
             is CommandParseResult.Parsed -> parsed.draft
             is CommandParseResult.Incomplete -> parsed.draft
             CommandParseResult.Empty -> CommandDraft.AddCard(null)
-            CommandParseResult.Unsupported, is CommandParseResult.Invalid -> null
+            is CommandParseResult.ArchiveProject, CommandParseResult.Unsupported, is CommandParseResult.Invalid -> null
         }
 
         /** Черновик с учётом ручного выбора и проект, который надо считать активным. */
@@ -215,6 +215,7 @@ class QuickAddStoreFactory(
                     project != null -> draft.copy(project = project, possibleProject = null)
                     else -> draft
                 } to active
+                is CommandDraft.CreateProject -> draft to null
                 is CommandDraft.CompleteCard -> draft to active
             }
         }
@@ -222,6 +223,7 @@ class QuickAddStoreFactory(
         private suspend fun loadPreview(state: QuickAddStore.State): QuickAddStore.Preview {
             val projects = observeProjects().first().filter { it.archivedAt == null }
             val draft = draftOf(state.text) ?: CommandDraft.AddCard(null)
+            if (draft is CommandDraft.CreateProject) return QuickAddStore.Preview(kind = QuickAddStore.Preview.Kind.Project)
             if (draft is CommandDraft.CompleteCard) return QuickAddStore.Preview(kind = QuickAddStore.Preview.Kind.Complete)
             val (effective, active) = effective(draft, state)
             val matched = match(effective, active)
@@ -292,7 +294,7 @@ class QuickAddStoreFactory(
         private fun submit(current: QuickAddStore.State) {
             val draft = when (val parsed = parse(current.text, CommandInputMode.QuickAdd)) {
                 CommandParseResult.Empty -> return
-                CommandParseResult.Unsupported, is CommandParseResult.Invalid -> return fail(UNCLEAR)
+                is CommandParseResult.ArchiveProject, CommandParseResult.Unsupported, is CommandParseResult.Invalid -> return fail(UNCLEAR)
                 is CommandParseResult.Incomplete -> return fail("Введите название")
                 is CommandParseResult.Parsed -> parsed.draft
             }
@@ -312,6 +314,8 @@ class QuickAddStoreFactory(
                     is CommandExecutionResult.CardCreated -> added(
                         QuickAddResult("Добавлено «${effective.title.orEmpty()}»", destination(result.projectName, result.columnName), result.undoId),
                     )
+                    is CommandExecutionResult.ProjectCreated -> added(QuickAddResult("Проект «${result.name}» создан", "", undoId = null))
+                    is CommandExecutionResult.ProjectExists -> fail("Проект «${result.name}» уже существует")
                     is CommandExecutionResult.ColumnCreated -> added(
                         QuickAddResult("Колонка «${result.columnName}» создана", result.projectName, undoId = null),
                     )

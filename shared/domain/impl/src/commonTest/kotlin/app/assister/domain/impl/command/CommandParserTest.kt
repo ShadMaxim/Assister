@@ -13,6 +13,25 @@ import kotlin.test.assertEquals
 class CommandParserTest {
     private val parse = DefaultParseCommandUseCase()
 
+    @Test fun archiveRequestsNeverBecomeQuickAddCards() {
+        for (command in listOf("Удали проект Работа", "Удалить проект Работа.", "Перемести проект Работа в архив")) {
+            assertEquals(CommandParseResult.ArchiveProject("Работа"), parse(command, CommandInputMode.Explicit))
+            assertEquals(CommandParseResult.Unsupported, parse(command, CommandInputMode.QuickAdd))
+        }
+    }
+
+    @Test fun voiceAliasesAndProjectNames() {
+        for (verb in listOf("Заверши", "Закрой задачу", "Отметь выполненной", "Отметь выполненную", "Отметь задачу как выполненной")) {
+            assertEquals(CommandParseResult.Parsed(CommandDraft.CompleteCard("купить молоко")), parse("$verb купить молоко", CommandInputMode.Explicit))
+        }
+        for (verb in listOf("Добавить", "Создать задачу", "Добавь задачу", "Создай задачу")) {
+            assertEquals(CommandParseResult.Parsed(CommandDraft.AddCard("Купить молоко")), parse("$verb купить молоко", CommandInputMode.Explicit))
+        }
+        assertEquals(CommandParseResult.Incomplete(CommandDraft.CreateProject(null)), parse("создать новый проект.", CommandInputMode.Explicit))
+        assertEquals(CommandParseResult.Parsed(CommandDraft.CreateProject("Дом в деревне")), parse("Создай проект дом в деревне", CommandInputMode.Explicit))
+        assertEquals(CommandParseResult.Parsed(CommandDraft.CreateColumn("Планы")), parse("Добавить колонку планы", CommandInputMode.Explicit))
+    }
+
     @Test
     fun separatesExplicitProjectColumnWeekAndDeadlineFromTitle() {
         assertEquals(

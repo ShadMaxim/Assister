@@ -37,6 +37,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import app.assister.core.resources.Res
+import app.assister.core.resources.common_cancel
+import org.jetbrains.compose.resources.stringResource
 import app.assister.core.time.CardDeadlineInput
 import app.assister.core.time.formatCardDeadlineInput
 import app.assister.core.time.parseCardDeadlineInput
@@ -94,7 +97,7 @@ fun DeadlinePickerButton(value: String, onValueChange: (String) -> Unit, enabled
             title = { Text("Время дедлайна") },
             text = { TimePicker(state = timeState) },
             confirmButton = { TextButton(onClick = { chosenTime = LocalTime(timeState.hour, timeState.minute); choosingTime = false }) { Text("Готово") } },
-            dismissButton = { TextButton(onClick = { choosingTime = false }) { Text("Отмена") } },
+            dismissButton = { TextButton(onClick = { choosingTime = false }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     } else {
         DatePickerDialog(
@@ -111,7 +114,7 @@ fun DeadlinePickerButton(value: String, onValueChange: (String) -> Unit, enabled
                     content = { Text("Выбрать") },
                 )
             },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Отмена") } },
+            dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(Res.string.common_cancel)) } },
             content = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Row {

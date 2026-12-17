@@ -44,7 +44,7 @@ sealed interface VoiceIntent {
     data object Dismiss : VoiceIntent
 }
 
-enum class VoiceStage { Checking, Ready, Requesting, Listening, Finishing, Editing, Candidates, Submitting, Result, Unavailable }
+enum class VoiceStage { Checking, Ready, Requesting, Listening, Finishing, Editing, Candidates, ArchiveConfirmation, Submitting, Result, Unavailable }
 enum class VoiceTokenKind { Project, Date }
 
 @Immutable
@@ -77,8 +77,16 @@ data class VoiceUiState(
     val selectedCandidateId: String? = null,
     val canUndo: Boolean = false,
     val target: VoiceInputTarget = VoiceInputTarget.Command,
+    val namingProject: Boolean = false,
     val batchRows: ImmutableList<VoiceBatchUiRow> = persistentListOf(),
 )
 
 /** Голосовая команда. */
 interface VoiceUi : Renderer<VoiceComponent>
+
+const val VOICE_EXAMPLES = """Примеры команд
+Добавь купить молоко до пятницы
+Создай проект Работа
+Создай колонку Идеи в проекте Работа
+Заверши купить молоко
+Перемести проект Работа в архив"""

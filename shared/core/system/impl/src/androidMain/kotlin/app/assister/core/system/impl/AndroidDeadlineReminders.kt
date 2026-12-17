@@ -1,5 +1,6 @@
 package app.assister.core.system.impl
 
+import app.assister.core.system.canDeliver
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Notification
@@ -19,12 +20,21 @@ import java.util.concurrent.Executors
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Только подтверждённая сессия текущего процесса, без чтения сохранённых учётных данных. */
+interface ReminderAuthorization {
+    val authorizedReminderProfile: String?
+}
+
 /** Расписание хранится отдельно от базы, чтобы восстановить его после перезагрузки телефона. */
 class AndroidDeadlineReminders(private val context: Context) : DeadlineReminders {
-    override suspend fun replace(reminders: List<DeadlineReminder>) = synchronized(lock) {
+    override suspend fun replace(reminders: List<DeadlineReminder>) =
+        replaceForProfile(activeProfile(context), reminders)
+
+    override suspend fun replaceForProfile(owner: String, reminders: List<DeadlineReminder>) = synchronized(lock) {
+        if (owner != activeProfile(context)) return@synchronized
         val old = read(context)
         val next = reminders.associateBy { it.cardId }
-        old.keys.filter { it !in next }.forEach { cancel(context, it) }
+        old.keys.filter { old[it]?.deadlineKey != next[it]?.deadlineKey }.forEach { cancel(context, it) }
         val prefs = preferences(context)
         val scheduled = next.values.filter { prefs.getString(deliveredKey(activeProfile(context), it.cardId), null) != it.deadlineKey }
         write(context, next.values)
@@ -37,6 +47,8 @@ class AndroidDeadlineReminders(private val context: Context) : DeadlineReminders
         private val lock = Any()
         private const val CHANNEL = "deadline_reminders"
         private fun preferences(context: Context) = context.getSharedPreferences("deadline_reminders", Context.MODE_PRIVATE)
+
+        fun hasCloudSchedule(context: Context): Boolean = activeProfile(context) != "local"
 
         private fun activeProfile(context: Context): String =
             preferences(context).getString("active_profile", "local") ?: "local"
@@ -53,6 +65,7 @@ class AndroidDeadlineReminders(private val context: Context) : DeadlineReminders
                 read(context).keys.forEach { cancel(context, it, previous) }
                 check(preferences(context).edit().putString("schedule", "[]").putString("active_profile", profile).commit())
             }
+            app.assister.core.system.ReminderOwner.select(profile)
         }
 
         private fun read(context: Context): Map<String, DeadlineReminder> = runCatching {
@@ -116,18 +129,26 @@ class AndroidDeadlineReminders(private val context: Context) : DeadlineReminders
                 write(context, scheduled.values.filter { it.cardId != cardId })
                 return@synchronized
             }
+            val delivered = preferences(context).getString(deliveredKey(profile, cardId), null)
+            if (!item.canDeliver(now, delivered)) {
+                if (now < item.remindAtMillis && delivered != item.deadlineKey) arm(context, item)
+                return@synchronized
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return@synchronized
             val manager = context.getSystemService(NotificationManager::class.java)
             if (!manager.areNotificationsEnabled()) return@synchronized
             manager.createNotificationChannel(NotificationChannel(CHANNEL, "Сроки задач", NotificationManager.IMPORTANCE_DEFAULT))
+            if (manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return@synchronized
             val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
             val content = launch?.let { PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
+            val authorization = context.applicationContext as? ReminderAuthorization
+            val text = item.notificationText(profile, authorization?.authorizedReminderProfile)
             val notification = Notification.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(if (now >= item.expiresAtMillis) "Срок задачи истёк" else "Приближается срок задачи")
-                .setContentText(item.title)
-                .setStyle(Notification.BigTextStyle().bigText(item.title))
+                .setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(text))
                 .setContentIntent(content)
                 .setAutoCancel(true)
                 .build()

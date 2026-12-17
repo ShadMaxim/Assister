@@ -74,6 +74,7 @@ kotlin {
 
 compose.desktop {
     application {
+        providers.environmentVariable("JAVA_HOME").orNull?.let { javaHome = it }
         from(kotlin.targets["desktop"])
         mainClass = "app.assister.desktop.MainKt"
         jvmArgs += "--enable-native-access=ALL-UNNAMED"
@@ -134,15 +135,17 @@ val loginItemBridge = loginItemBridgeDirectory.map { it.file("liblogin-item-brid
 val compileLoginItemBridge = tasks.register<Exec>("compileLoginItemBridge") {
     // Исходник лежит рядом с Kotlin-классом моста в :shared:core:system:impl; пакет .app собирает приложение.
     val source = rootProject.layout.projectDirectory.file("shared/core/system/impl/native/macos/LoginItemBridge.m")
-    inputs.file(source)
+    val notifications = source.asFile.resolveSibling("DeadlineNotifications.m")
+    inputs.files(source, notifications)
     outputs.file(loginItemBridge)
     onlyIf { System.getProperty("os.name").startsWith("Mac") }
     doFirst { loginItemBridge.get().asFile.parentFile.mkdirs() }
     commandLine(
-        "clang", "-dynamiclib", source.asFile.absolutePath,
+        "clang", "-dynamiclib", "-fobjc-arc", source.asFile.absolutePath, notifications.absolutePath,
+        "-framework", "UserNotifications",
         "-framework", "Foundation", "-framework", "ServiceManagement",
-        "-I${System.getProperty("java.home")}/include",
-        "-I${System.getProperty("java.home")}/include/darwin",
+        "-I${System.getenv("JAVA_HOME") ?: System.getProperty("java.home")}/include",
+        "-I${System.getenv("JAVA_HOME") ?: System.getProperty("java.home")}/include/darwin",
         "-o", loginItemBridge.get().asFile.absolutePath,
     )
 }
@@ -192,6 +195,7 @@ tasks.register<JavaExec>("runAccountDebug") {
         kotlin.targets.getByName("desktop").compilations.getByName("test").runtimeDependencyFiles,
     )
     mainClass.set("app.assister.desktop.AccountDebugMainKt")
+    systemProperty("assister.testGoogle", providers.gradleProperty("assisterTestGoogle").orNull ?: "false")
     systemProperty("assister.testEmailCode", providers.gradleProperty("assisterTestEmailCode").orNull ?: "false")
 }
 

@@ -48,6 +48,9 @@ dependencies {
     implementation(projects.shared.core.di)
     implementation(projects.shared.core.time)
     implementation(projects.shared.core.ui)
+    if (providers.gradleProperty("assisterIsolatedTest").orNull == "true") {
+        debugImplementation(projects.shared.core.resources)
+    }
     implementation(projects.shared.core.speech.impl)
     implementation(projects.shared.core.platform.impl)
     implementation(projects.shared.core.files.impl)

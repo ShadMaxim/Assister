@@ -28,6 +28,8 @@ import app.assister.core.ui.preview.AssisterPreview
     confirmationEmail: String? = null,
     recovery: AccountStatus.Recovery? = null,
     onRecover: (RecoveryAction) -> Unit = {},
+    google: app.assister.core.auth.GoogleLogin? = null,
+    onGoogle: (Boolean) -> Unit = {},
     emailCode: app.assister.core.auth.EmailCodeState? = null,
     onRequestCode: (String) -> Unit = {},
     onVerifyCode: (String, String) -> Unit = { _, _ -> },
@@ -46,6 +48,7 @@ import app.assister.core.ui.preview.AssisterPreview
             Text("КАК НАЧАТЬ", style = type.meta, color = colors.textSecondary)
             WelcomeChoice("Начать без аккаунта", "Данные останутся только на этом устройстве. Аккаунт можно подключить позже.", local, enabled = !busy) { local = true }
             WelcomeChoice("Войти по email", "Вход по паролю или создание аккаунта.", !local, enabled = !busy) { local = false }
+            google?.let { app.assister.settings.ui.account.GoogleAction(it, busy, onGoogle) }
             if (local) {
                 Text("Часовой пояс", style = type.bodyStrong, color = colors.textPrimary)
                 androidx.compose.material3.OutlinedTextField(zoneText, { zoneText = it }, enabled = local && !busy, singleLine = true, label = { Text("Пояс устройства") })

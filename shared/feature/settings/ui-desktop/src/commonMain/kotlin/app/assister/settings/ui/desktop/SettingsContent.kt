@@ -75,7 +75,7 @@ fun SettingsContent(component: SettingsComponent) {
         val dataSection = remember { BringIntoViewRequester() }
         val scope = rememberCoroutineScope()
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(AssisterSpacing.xxl), verticalArrangement = Arrangement.spacedBy(AssisterSpacing.toast)) {
-            AccountSettings(state, component::signIn, component::signOut, onRegister = component::register, onRecover = component::recover, onRequestCode = component::requestEmailCode, onVerifyCode = component::verifyEmailCode, manualSync = true, onGlobalExit = component::signOutEverywhere, onData = { scope.launch { dataSection.bringIntoView() } })
+            AccountSettings(state, component::signIn, component::signOut, onRegister = component::register, onRecover = component::recover, onRequestCode = component::requestEmailCode, onGoogle = component::googleLogin, onVerifyCode = component::verifyEmailCode, manualSync = true, onGlobalExit = component::signOutEverywhere, onData = { scope.launch { dataSection.bringIntoView() } })
             app.assister.settings.api.LocalSyncSection.current?.invoke()
             if (appSelected) {
                 Text("ПРИЛОЖЕНИЕ", style = type.label, color = colors.textMuted)
